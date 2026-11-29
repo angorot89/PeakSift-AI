@@ -28,6 +28,7 @@ from app.models import (
 from app.services.caption_timing.contract import TimedWord, TimingOutputError, validate_words
 from app.services.clip_edit.caption_v2 import CaptionFontUnavailable, rules_for
 from app.services.clip_edit.captions import SourceSegment, build_cues
+from app.services.clip_edit.censor import CensorConfig, CensoredWord, check_words, mask_texts
 from app.services.clip_edit.config import CaptionPosition, CaptionTiming, DynamicPreset
 from app.services.clip_edit.cuts import CutsConfig, remap_words
 from app.services.clip_edit.dynamic_cues import (
@@ -62,6 +63,41 @@ def transcript_segments(clip: Clip, db: Session) -> list[SourceSegment]:
     return [SourceSegment(start=r.start_time, end=r.end_time, text=r.text) for r in rows]
 
 
+def censored_words(
+    clip: Clip, db: Session, settings: Settings, censor: CensorConfig
+) -> list[CensoredWord]:
+    """The words an edit censors, read from their completed word timing track of this clip
+    and re-checked (DynamicCaptionError otherwise)."""
+    track = db.get(CaptionTrack, uuid.UUID(censor.track_id))
+    if track is None or track.clip_id != clip.id or track.status != CaptionTrackStatus.COMPLETED:
+        raise DynamicCaptionError(
+            "censor_words_unavailable",
+            "The word timing of the censored words is not available; generate it again",
+        )
+    rows = db.execute(
+        select(
+            CaptionWord.sequence_index,
+            CaptionWord.start_time,
+            CaptionWord.end_time,
+            CaptionWord.text,
+        ).where(
+            CaptionWord.caption_track_id == track.id,
+            CaptionWord.sequence_index.in_(censor.words),
+        )
+    ).all()
+    try:
+        return check_words(
+            [tuple(row) for row in rows],
+            censor,
+            float(clip.duration_seconds),
+            settings.caption_timing_tolerance_seconds,
+        )
+    except ValueError:
+        raise DynamicCaptionError(
+            "censor_words_unavailable", "A censored word is not in this clip's word timing"
+        ) from None
+
+
 def dynamic_cues(
     clip: Clip,
     db: Session,
@@ -72,9 +108,11 @@ def dynamic_cues(
     timing: CaptionTiming,
     track_id: str | uuid.UUID | None,
     cuts: CutsConfig | None = None,
+    censored: list[CensoredWord] | None = None,
 ) -> list[WordCue]:
     """Cues on the Short's timeline: with ``cuts``, words and phrases are moved past the
-    removed parts *before* they are grouped, so a cue never spans a join's old pause."""
+    removed parts *before* they are grouped, so a cue never spans a join's old pause.
+    ``censored`` words are masked (``f***``) in clip time, before anything moves."""
     clip_seconds = float(clip.duration_seconds)
     duration = cuts.output_duration(clip_seconds) if cuts else clip_seconds
     try:
@@ -94,6 +132,9 @@ def dynamic_cues(
             keep_emoji=True,
         )
         spans = [(c.start, c.end, c.text) for c in phrases]
+        if censored:
+            masked = mask_texts(spans, censored)
+            spans = [(s, e, t) for (s, e, _), t in zip(spans, masked, strict=True)]
         if cuts is not None:
             spans = [(*span, text) for s, e, text in spans if (span := cuts.span(s, e)) is not None]
         return phrase_cues(spans, clip_duration=duration, rules=rules)
@@ -120,6 +161,9 @@ def dynamic_cues(
             "caption_track_invalid", "The word timing for these captions is not valid"
         ) from None
     source = [SourceWord(w.text, w.start, w.end) for w in words]
+    if censored:
+        texts = mask_texts([(w.start, w.end, w.text) for w in source], censored)
+        source = [SourceWord(t, w.start, w.end) for w, t in zip(source, texts, strict=True)]
     if cuts is not None:
         source = remap_words(cuts, source, lambda w, start, end: SourceWord(w.text, start, end))
     return build_word_cues(source, clip_duration=duration, rules=rules)

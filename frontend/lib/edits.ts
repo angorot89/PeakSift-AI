@@ -2,6 +2,7 @@ import { visualsFromConfiguration, visualsKey, visualsSummary, type VisualElemen
 import { API_URL, apiFetch, postJson } from "@/lib/api";
 import { audioFromConfiguration, audioSummary, normalizeAudio, sameAudio, type AudioRequest } from "@/lib/audio-mix";
 import type { CaptionTiming, DynamicPreset, HookPosition, HookStyle } from "@/lib/captions";
+import { censorFromConfiguration, censorKey, type CensorSound } from "@/lib/censor";
 import { cutsFromConfiguration, cutsKey, type Range } from "@/lib/cuts";
 import { stageRanks } from "@/lib/status-sync";
 
@@ -43,6 +44,8 @@ export type EditRequest = {
   brand?: Record<string, unknown>;
   /** Tighten: parts of the clip left out (clip time); everything else is on the Short's timeline. */
   cuts?: { removed: Range[] };
+  /** Censored words (their order in the clip's word timing), bleeped or silenced. */
+  censor?: { sound: CensorSound; track_id: string; words: number[] };
   /** Display only: the template these settings started from. */
   origin_template_id?: string;
 };
@@ -187,7 +190,8 @@ export function describeEdit(edit: Described) {
   const audio = audioSummary(audioFromConfiguration(edit.configuration));
   const visuals = visualsSummary(visualsFromConfiguration(edit.configuration).length);
   const tightened = cutsFromConfiguration(edit.configuration).length ? " · Tightened" : "";
-  return `${layoutLabel(edit.layout)} · ${captionSummary(edit)}${audio ? ` · ${audio}` : ""}${visuals ? ` · ${visuals}` : ""}${tightened}`;
+  const censored = censorFromConfiguration(edit.configuration).words.length ? " · Censored" : "";
+  return `${layoutLabel(edit.layout)} · ${captionSummary(edit)}${audio ? ` · ${audio}` : ""}${visuals ? ` · ${visuals}` : ""}${tightened}${censored}`;
 }
 
 const round3 = (value: number | null | undefined) => (value == null ? null : Math.round(value * 1000) / 1000);
@@ -225,7 +229,9 @@ export function sameSettings(edit: ClipEdit, request: EditRequest) {
     sameAudio(audioFromConfiguration(edit.configuration), normalizeAudio(request.audio)) &&
     visualsKey(visualsFromConfiguration(edit.configuration)) === visualsKey(request.visuals?.elements) &&
     brandKey(edit.configuration.brand) === brandKey(request.brand) &&
-    cutsKey(cutsFromConfiguration(edit.configuration)) === cutsKey(request.cuts?.removed ?? [])
+    cutsKey(cutsFromConfiguration(edit.configuration)) === cutsKey(request.cuts?.removed ?? []) &&
+    censorKey(censorFromConfiguration(edit.configuration)) ===
+      censorKey(censorFromConfiguration(request.censor ? { censor: request.censor } : null))
   );
 }
 

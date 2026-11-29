@@ -51,6 +51,7 @@ from app.services.clip_edit.config import (
     EditConfig,
     Layout,
 )
+from app.services.clip_edit.dynamic_text import DynamicCaptionError, censored_words
 from app.services.clip_edit.pipeline import is_stale
 from app.services.clip_render.storage import safe_download_filename
 from app.services.media_deletion import delete_edit as delete_edit_and_media
@@ -175,6 +176,13 @@ def _require_renderable(db: DbSession, clip: Clip, video: Video, config: EditCon
         except ValueError as error:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)
+            ) from None
+    if config.censor is not None:
+        try:  # the same check the render makes: real, completed word timing of this clip
+            censored_words(clip, db, get_settings(), config.censor)
+        except DynamicCaptionError as error:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail=error.message
             ) from None
     if config.layout == Layout.SMART_REFRAME:
         analysis = db.get(ReframeAnalysis, uuid.UUID(str(config.reframe_analysis_id)))
@@ -361,6 +369,7 @@ def create_edit(
             visuals=body.visuals.model_dump(mode="json") if body.visuals else None,
             brand=body.brand.model_dump(mode="json") if body.brand else None,
             cuts=body.cuts.model_dump(mode="json") if body.cuts else None,
+            censor=body.censor.model_dump(mode="json") if body.censor else None,
         )
     except ValueError as error:
         raise HTTPException(

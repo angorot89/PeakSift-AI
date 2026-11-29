@@ -27,6 +27,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { AudioPanel } from "@/components/app/editor/audio-panel";
 import { CaptionTimingPanel, HookPanel, PresetCards, SafeAreaToggle } from "@/components/app/editor/caption-controls";
 import { CaptionLayer, ShortTimeContext, type HookPreview, type ShortTimeMap } from "@/components/app/editor/caption-layer";
+import { CensorPanel } from "@/components/app/editor/censor-panel";
 import { TightenPanel, type TightenState } from "@/components/app/editor/tighten-panel";
 import { CaptionSwitch, LayoutPicker, PositionPicker } from "@/components/app/editor/controls";
 import { NineBySixteenFrame, PreviewStage, ReframedPreview, type Framing } from "@/components/app/editor/preview-stage";
@@ -150,6 +151,16 @@ import { mergeJobs, newer } from "@/lib/status-sync";
 import { useApi } from "@/lib/use-api";
 import { usePolling } from "@/lib/use-polling";
 import { useAudioPreview, type PreviewPlan } from "@/lib/use-audio-preview";
+import { useCensorPreview } from "@/lib/use-censor-preview";
+import {
+  censoredWords,
+  censorRanges,
+  censorRequest,
+  maskCues,
+  NO_CENSOR,
+  type CensorState,
+  type SpokenWord,
+} from "@/lib/censor";
 import { getYouTubeStatus } from "@/lib/publishing";
 import { getVisualLayout } from "@/lib/broll";
 import {
@@ -235,6 +246,9 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   // Tighten: parts of the clip left out (clip time), which came from pauses, and split marks.
   const [tighten, setTighten] = useState<TightenState>({ cuts: [], pauseCuts: [], splits: [], pauseSeconds: DEFAULT_PAUSE_SECONDS });
   const [words, setWords] = useState<TimedWord[] | null>(null);
+  // The same words with their text and order (Censor picks from them).
+  const [spoken, setSpoken] = useState<SpokenWord[] | null>(null);
+  const [censor, setCensor] = useState<CensorState>(NO_CENSOR);
   const wordsRef = useRef<TimedWord[] | null>(null);
   // V1.7: this Short's brand section (copied into the version) and where its settings came from.
   const [brand, setBrand] = useState<Record<string, unknown> | null>(null);
@@ -291,6 +305,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     // A stored version's cuts; the ones that are pauses are recognised once the words are known.
     const loaded = { cuts: draft.cuts, pauseCuts: [], splits: [], pauseSeconds: DEFAULT_PAUSE_SECONDS };
     setTighten(wordsRef.current ? withRecognizedPauses(loaded, wordsRef.current, clip.duration_seconds) : loaded);
+    setCensor(draft.censor);
   }, [clip.duration_seconds]);
   const hydrate = useCallback(
     (configuration: Record<string, unknown> | null | undefined, label: string, href?: string, from?: EditOrigin | null) => {
@@ -574,13 +589,17 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       .then((result) => {
         if (cancelled) return;
         setWords(result.words);
+        setSpoken(result.words);
         wordsRef.current = result.words;
         // A reopened version stores only its ranges: recognise its pauses, so the panel offers
         // "Put the pauses back" instead of listing every pause as a cut made by hand.
         setTighten((current) => withRecognizedPauses(current, result.words, clip.duration_seconds));
       })
       .catch(() => {
-        if (!cancelled) setWords(null);
+        if (!cancelled) {
+          setWords(null);
+          setSpoken(null);
+        }
       });
     return () => {
       cancelled = true;
@@ -756,6 +775,12 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       visuals.some((e) => elementProblems(e, visualAssetMap.get(e.asset_id), shortSeconds).length > 0),
     [visuals, visualAssetMap, shortSeconds],
   );
+  // Censor: the censored words of the current word timing (masked in the preview, bleeped there).
+  const censorSection = useMemo(() => censorRequest(censor), [censor]);
+  const censorShown = useMemo(() => censoredWords(censor, spoken, trackId), [censor, spoken, trackId]);
+  const censorAudio = useMemo(() => censorRanges(censorShown, clipSeconds), [censorShown, clipSeconds]);
+  const shownCues = useMemo(() => (cues && censorShown.length ? maskCues(cues, censorShown) : cues), [cues, censorShown]);
+  useCensorPreview(mode === "preview" ? previewVideo : null, censorAudio, censor.sound);
   const request: EditRequest = useMemo(
     () => ({
       aspect_ratio: "9:16",
@@ -784,9 +809,10 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       ...(visualsRequest ? { visuals: visualsRequest } : {}),
       ...(brand ? { brand } : {}),
       ...(cuts.length ? { cuts: { removed: cuts } } : {}),
+      ...(censorSection ? { censor: censorSection } : {}),
       ...(origin?.template ? { origin_template_id: origin.template.id } : {}),
     }),
-    [layout, manual, smart, captions, preset, position, timing, trackReady, trackId, analysisDone, analysisId, focus, hookOn, hookText, hookStyle, hookPosition, hookDuration, audioRequest, visualsRequest, brand, cuts, origin],
+    [layout, manual, smart, captions, preset, position, timing, trackReady, trackId, analysisDone, analysisId, focus, hookOn, hookText, hookStyle, hookPosition, hookDuration, audioRequest, visualsRequest, brand, cuts, censorSection, origin],
   );
   // An approximate audio preview with the video as its clock (the render is authoritative).
   const previewPlan: PreviewPlan | null = useMemo(() => {
@@ -828,7 +854,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
           spec={spec}
           preset={captions ? preset : null}
           position={position}
-          cues={captions && previewReady ? cues : null}
+          cues={captions && previewReady ? shownCues : null}
           hook={hookPreview}
           showSafeArea={showSafeArea}
         />
@@ -909,7 +935,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     hook_enabled: hookOn,
   })}${audioLabel ? ` · ${audioLabel}` : ""}${visuals.length ? ` · ${visualsSummary(visuals.length)}` : ""}${
     cuts.length ? ` · ${formatSeconds(clipSeconds - shortSeconds)} tightened` : ""
-  }`;
+  }${censorSection ? ` · ${censorSection.words.length} ${censorSection.words.length === 1 ? "word" : "words"} ${censor.sound === "bleep" ? "bleeped" : "silenced"}` : ""}`;
 
   const audioById = new Map((audioAssets ?? []).map((a) => [a.id, a]));
   const visualById = new Map((visualAssets ?? []).map((a) => [a.id, a]));
@@ -1040,9 +1066,27 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     visualsInvalid,
     audioActive,
     branded: Boolean(brand),
-    tightened: cuts.length > 0,
+    tightened: cuts.length > 0 || censor.words.length > 0,
     cutsInvalid,
   });
+  const wordTimingNote = (
+    trackRunning ? (
+      <span className="inline-flex items-center gap-2">
+        <Spinner /> Finding the timing of every word…
+      </span>
+    ) : (
+      <div className="space-y-2">
+        <p className="text-pretty">
+          Pauses and censored words come from the timing of every spoken word. Find it once; word-synced
+          captions use it too.
+        </p>
+        <Button size="sm" variant="secondary" onClick={() => void generateWordSync(!!track && track.status === "failed")} disabled={trackBusy}>
+          Find word timing
+        </Button>
+        {trackError ? <p className="text-caption text-amber-200">{trackError}</p> : null}
+      </div>
+    )
+  );
   const timingPanel = (
     <CaptionTimingPanel
       timing={timing}
@@ -1432,27 +1476,21 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                 onChange={edit(setTighten)}
                 clipSeconds={clipSeconds}
                 words={trackReady ? words : null}
-                wordsNote={
-                  trackRunning ? (
-                    <span className="inline-flex items-center gap-2">
-                      <Spinner /> Finding the timing of every word…
-                    </span>
-                  ) : (
-                    <div className="space-y-2">
-                      <p className="text-pretty">
-                        Pauses are found from the timing of every spoken word. Find it once; word-synced captions use it
-                        too.
-                      </p>
-                      <Button size="sm" variant="secondary" onClick={() => void generateWordSync(!!track && track.status === "failed")} disabled={trackBusy}>
-                        Find word timing
-                      </Button>
-                      {trackError ? <p className="text-caption text-amber-200">{trackError}</p> : null}
-                    </div>
-                  )
-                }
+                wordsNote={wordTimingNote}
                 playhead={() => previewVideo?.currentTime ?? 0}
                 onSeek={(t) => previewVideo && setMediaTime(previewVideo, t)}
               />
+              <div className="mt-6 border-t border-border pt-6">
+                <CensorPanel
+                  state={censor}
+                  onChange={edit(setCensor)}
+                  words={trackReady ? spoken : null}
+                  trackId={trackReady ? trackId : null}
+                  wordsNote={wordTimingNote}
+                  isRemoved={(t) => cuts.some(([a, b]) => t > a && t < b)}
+                  onSeek={(t) => previewVideo && setMediaTime(previewVideo, t)}
+                />
+              </div>
             </div>
             <div {...toolPanelProps(`${id}-tool`, "captions", tool === "captions")} className="space-y-4 focus-visible:outline-none">
               <CaptionSwitch checked={captions} onChange={edit(setCaptions)} />
@@ -1661,7 +1699,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
               <VisualsTrack items={items.filter((i) => i.track === "visuals")} actions={timelineActions} onAdd={onTrack("visuals")} />
               <CaptionsTrack
                 enabled={captions}
-                cues={timeMap && cues ? shortCues(cues, timeMap.toShort) : cues}
+                cues={timeMap && shownCues ? shortCues(shownCues, timeMap.toShort) : shownCues}
                 selected={timelineSelected === "captions"}
                 onSelect={() => {
                   setTimelineSelected("captions");

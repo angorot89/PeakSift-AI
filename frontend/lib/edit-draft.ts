@@ -3,6 +3,7 @@
  * never silently with defaults. Type imports only: unit-tested with node --test. */
 import type { AudioRequest, DuckingStrength } from "@/lib/audio-mix";
 import type { CaptionTiming, DynamicPreset, HookPosition, HookStyle } from "@/lib/captions";
+import { censorFromConfiguration, NO_CENSOR, type CensorState } from "./censor.ts";
 import { cutsFromConfiguration, type Range } from "./cuts.ts";
 import type { CaptionPosition, PickableLayout } from "@/lib/edits";
 import type {
@@ -39,6 +40,8 @@ export type EditorDraft = {
   brand: Record<string, unknown> | null;
   /** Tighten: the parts of the clip this Short leaves out, in the clip's own time. */
   cuts: Range[];
+  /** Censored words (bleeped or silenced, masked in the captions). */
+  censor: CensorState;
 };
 
 export const DEFAULT_DRAFT: EditorDraft = {
@@ -59,6 +62,7 @@ export const DEFAULT_DRAFT: EditorDraft = {
   visuals: [],
   brand: null,
   cuts: [],
+  censor: NO_CENSOR,
 };
 
 /** The analysis and word track the editor would use today (to say when a stored one differs). */
@@ -206,6 +210,7 @@ export function draftFromConfiguration(configuration: Snapshot | null | undefine
   draft.audioSection = obj(config.audio) !== null;
   draft.visuals = visualsFrom(config.visuals);
   draft.cuts = cutsFromConfiguration(config);
+  draft.censor = censorFromConfiguration(config);
   const brand = obj(config.brand);
   if (brand) {
     const kept = { ...brand };

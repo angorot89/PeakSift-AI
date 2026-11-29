@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
 from app.services.audio_mix.config import MAX_SFX_CUES, DuckingStrength
 from app.services.clip_edit.config import (
@@ -127,6 +127,17 @@ class CutsRequest(BaseModel):
     ]
 
 
+class CensorRequest(BaseModel):
+    """Words to bleep (or silence) and mask in the captions: their positions (``i``) in a
+    completed word timing track of this clip. Times always come from that track."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sound: Literal["bleep", "silence"] = "bleep"
+    track_id: uuid.UUID
+    words: Annotated[list[StrictInt], Field(max_length=200)]
+
+
 class EditRequest(BaseModel):
     """The only editing options a client can send. Unknown fields are rejected, and every
     value must come from an allow-list — no filters, fonts, paths, URLs or FFmpeg flags."""
@@ -167,6 +178,8 @@ class EditRequest(BaseModel):
     # Optional parts of the clip left out (pauses, deleted segments); omitted renders the whole
     # clip exactly as before. Everything else in the request is on the Short's timeline.
     cuts: CutsRequest | None = None
+    # Optional censored words (bleep or silence, masked captions); omitted keeps the speech.
+    censor: CensorRequest | None = None
     # Display only: the creator's template these settings started from (recorded as the new
     # version's origin; never part of the configuration or its fingerprint).
     origin_template_id: uuid.UUID | None = None

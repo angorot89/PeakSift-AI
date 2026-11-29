@@ -58,6 +58,7 @@ from app.services.clip_edit.caption_v2 import (
     preset_font_file,
 )
 from app.services.clip_edit.captions import Cue, SourceSegment, build_cues
+from app.services.clip_edit.censor import audio_ranges, censor_clip, mask_texts
 from app.services.clip_edit.composition import ComposedShort, compose_short
 from app.services.clip_edit.config import (
     CAPTION_RENDERER_V2,
@@ -67,7 +68,7 @@ from app.services.clip_edit.config import (
     Layout,
 )
 from app.services.clip_edit.cuts import remap_crop_points
-from app.services.clip_edit.dynamic_text import DynamicCaptionError, dynamic_cues
+from app.services.clip_edit.dynamic_text import DynamicCaptionError, censored_words, dynamic_cues
 from app.services.clip_edit.emoji import emoji_font
 from app.services.clip_edit.hook import hook_ass
 from app.services.clip_edit.safe_area import caption_placement
@@ -246,6 +247,12 @@ def _execute(
         if crop_points is not None:
             crop_points = remap_crop_points(config.cuts, crop_points, clip_seconds)
     short_seconds = config.output_seconds(clip_seconds)  # the Short's own timeline
+    censored = None
+    if config.censor is not None:  # real word timing only, re-checked before use
+        try:
+            censored = censored_words(clip, db, settings, config.censor)
+        except DynamicCaptionError as error:
+            raise PipelineFailure(error.code, error.message) from None
 
     workspace = store.workspace(edit.id, attempt)
     # Inputs are read locally: the stored file itself, or a copy fetched into the workspace.
@@ -264,10 +271,20 @@ def _execute(
             render_options_from(settings),
             heartbeat=lambda: _heartbeat(edit, db, task_id),
         )
+    if censored:
+        # Bleep (or silence) the censored words in the clip's own audio, on the Short's time.
+        source = censor_clip(
+            source,
+            workspace,
+            audio_ranges(censored, clip_seconds, config.cuts),
+            config.censor.sound,
+            render_options_from(settings),
+            heartbeat=lambda: _heartbeat(edit, db, task_id),
+        )
     dynamic = config.caption_renderer == CAPTION_RENDERER_V2
     cues: list = []
     if config.captions_enabled and dynamic:
-        cues = _dynamic_cues(edit, db, settings, config)
+        cues = _dynamic_cues(edit, db, settings, config, censored)
         edit.caption_cue_count = len(cues)
     elif config.captions_enabled:
         cues = build_cues(
@@ -277,6 +294,9 @@ def _execute(
             max_words=settings.caption_max_words,
             max_chars=settings.caption_max_chars,
         )
+        if censored:
+            texts = mask_texts([(c.start, c.end, c.text) for c in cues], censored)
+            cues = [Cue(c.start, c.end, text) for c, text in zip(cues, texts, strict=True)]
         if config.cuts is not None:
             cues = [
                 Cue(*span, cue.text)
@@ -636,7 +656,9 @@ def _install_caption_font(workspace: Path, config: EditConfig, settings: Setting
     shutil.copyfile(path, target / path.name)
 
 
-def _dynamic_cues(edit: ClipEdit, db: Session, settings: Settings, config: EditConfig) -> list:
+def _dynamic_cues(
+    edit: ClipEdit, db: Session, settings: Settings, config: EditConfig, censored: list | None
+) -> list:
     """Word-aware cues for the dynamic renderer (see ``dynamic_text.py``)."""
     try:
         return dynamic_cues(
@@ -648,6 +670,7 @@ def _dynamic_cues(edit: ClipEdit, db: Session, settings: Settings, config: EditC
             timing=config.caption_timing,
             track_id=config.caption_track_id,
             cuts=config.cuts,
+            censored=censored,
         )
     except DynamicCaptionError as error:
         raise PipelineFailure(error.code, error.message) from None

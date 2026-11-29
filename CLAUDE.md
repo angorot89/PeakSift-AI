@@ -135,8 +135,9 @@ see [docs/creator-experience.md](docs/creator-experience.md) and
 from the StreamLadder clip-editor study (28 November 2026), **Tighten**: remove the pauses
 between words and cut parts by hand ([docs/tighten.md](docs/tighten.md)), and **creator caption
 styles** — 14 presets with six pinned open-licence display fonts ([docs/caption-styles.md](docs/caption-styles.md)), and
-the **starter library** — CC0 sound effects and music, MIT stickers ([docs/media-library.md](docs/media-library.md)). The
-list below still applies to everything else.
+the **starter library** — CC0 sound effects and music, MIT stickers ([docs/media-library.md](docs/media-library.md)), and
+**Censor** — bleep or silence words picked from the clip's word timing, masked in the captions
+([docs/censor.md](docs/censor.md)). The list below still applies to everything else.
 
 **No later milestone has been defined.** Do not start new features (autonomous or scheduled publishing, multi-platform publishing,
 generated images, video, music or sound effects, voice cloning, performance or virality
@@ -263,6 +264,11 @@ split screen, speaker diarization or active-speaker detection, generic object tr
   transcript phrases, the crop path) is moved onto it (`cuts.py`). The render tightens the clip in
   the attempt workspace first (`tighten.py`), then composes as before. Pauses come only from real
   word timing; the editor mirrors the server's rules in `lib/cuts.ts`.
+- Censor (`docs/censor.md`): an edit's `censor` section names word positions of one completed word
+  timing track of the clip, only when used (old fingerprints unchanged). Times come only from that
+  track, re-checked at the API and at render — never estimated or sent by the editor. The render
+  bleeps or silences the clip's audio after Tighten (`censor.py`, video copied untouched in the
+  workspace); captions mask the word (first letter kept). No automatic profanity lists.
 - Shorts library: a Short is one rendered version (`ClipEdit`); a draft is a clip without a
   version. Its creator-level status is derived only in `services/shorts_library.py` and worded
   only in `lib/shorts-rules.ts` — never re-derive status words on a page. Never call an upload
