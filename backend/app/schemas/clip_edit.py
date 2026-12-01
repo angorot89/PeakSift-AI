@@ -201,6 +201,16 @@ class CorrectionsRequest(BaseModel):
     words: Annotated[list[CorrectedWordRequest], Field(max_length=300)]
 
 
+class HandleRequest(BaseModel):
+    """The creator's @handle as a small tag in a corner (plain text, checked by the server)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: Annotated[str, Field(max_length=60)]
+    corner: Literal["top_left", "top_right", "bottom_left", "bottom_right"] = "top_left"
+    timing: Literal["opening", "whole"] = "opening"
+
+
 class EditRequest(BaseModel):
     """The only editing options a client can send. Unknown fields are rejected, and every
     value must come from an allow-list — no filters, fonts, paths, URLs or FFmpeg flags."""
@@ -249,6 +259,8 @@ class EditRequest(BaseModel):
     effects: EffectsRequest | None = None
     # Optional caption corrections (the creator's own words); omitted shows words as recognized.
     corrections: CorrectionsRequest | None = None
+    # Optional @handle tag; omitted draws none.
+    handle: HandleRequest | None = None
     # Display only: the creator's template these settings started from (recorded as the new
     # version's origin; never part of the configuration or its fingerprint).
     origin_template_id: uuid.UUID | None = None

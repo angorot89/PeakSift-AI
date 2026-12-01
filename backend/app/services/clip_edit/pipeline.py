@@ -76,6 +76,7 @@ from app.services.clip_edit.dynamic_text import (
     dynamic_cues,
 )
 from app.services.clip_edit.emoji import emoji_font
+from app.services.clip_edit.handle import handle_ass
 from app.services.clip_edit.hook import hook_ass
 from app.services.clip_edit.safe_area import caption_placement
 from app.services.clip_edit.smart_crop import CropPoint, crop_points_from
@@ -333,6 +334,13 @@ def _execute(
     )
     extra_styles = [hook[0]] if hook else []
     extra_events = [hook[1]] if hook else []
+    if config.handle is not None:
+        # The @handle tag shares the subtitle file (a corner of the safe area).
+        tag_style, tag_event = handle_ass(
+            config.handle, font_family=settings.caption_font_family, short_seconds=short_seconds
+        )
+        extra_styles.append(tag_style)
+        extra_events.append(tag_event)
     if brand is not None and brand.end_card is not None:
         # The end card's name and line live in the same subtitle file, after the clip.
         card_styles, card_events = end_card_ass(

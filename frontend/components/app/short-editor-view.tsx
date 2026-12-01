@@ -43,6 +43,8 @@ import { setMediaTime } from "@/lib/use-audio-preview";
 import { CaptionsTrack, EffectsTrack, MusicTrack, OpeningTrack, SoundTrack, VisualsTrack, type ItemEdit } from "@/components/app/editor/timeline/tracks";
 import { EffectsPanel } from "@/components/app/editor/effects-panel";
 import { CorrectionsPanel } from "@/components/app/editor/corrections-panel";
+import { HandleLayer, HandleTagPanel } from "@/components/app/editor/handle-tag";
+import { handleInvalid, handleRequest, NO_HANDLE, type HandleState } from "@/lib/handle";
 import { correctCues, correctedWords, correctionsInvalid, correctionsRequest, NO_CORRECTIONS, type CorrectionsState } from "@/lib/corrections";
 import { PlatformOverlay, PlatformPicker } from "@/components/app/editor/platform-overlay";
 import { coveredBy, joinParts, PLATFORMS, textBand, type PlatformChoice } from "@/lib/platform-preview";
@@ -264,6 +266,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   const [spoken, setSpoken] = useState<SpokenWord[] | null>(null);
   const [censor, setCensor] = useState<CensorState>(NO_CENSOR);
   const [corrections, setCorrections] = useState<CorrectionsState>(NO_CORRECTIONS);
+  const [handle, setHandle] = useState<HandleState>(NO_HANDLE);
   const wordsRef = useRef<TimedWord[] | null>(null);
   // V1.7: this Short's brand section (copied into the version) and where its settings came from.
   const [brand, setBrand] = useState<Record<string, unknown> | null>(null);
@@ -322,6 +325,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     setTighten(wordsRef.current ? withRecognizedPauses(loaded, wordsRef.current, clip.duration_seconds) : loaded);
     setCensor(draft.censor);
     setCorrections(draft.corrections);
+    setHandle(draft.handle);
     setEffects(draft.effects);
     setRegions(draft.regions);
   }, [clip.duration_seconds]);
@@ -809,6 +813,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   // Corrections: the creator's text for misheard words (captions only), applied before masking.
   const correctionsSection = useMemo(() => correctionsRequest(corrections), [corrections]);
   const correctionsBad = correctionsInvalid(corrections);
+  const handleSection = useMemo(() => handleRequest(handle), [handle]);
   const fixedWords = useMemo(() => correctedWords(corrections, spoken, trackId), [corrections, spoken, trackId]);
   const shownCues = useMemo(() => {
     if (!cues) return cues;
@@ -855,9 +860,10 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       ...(censorSection ? { censor: censorSection } : {}),
       ...(effectsSection ? { effects: effectsSection } : {}),
       ...(correctionsSection ? { corrections: correctionsSection } : {}),
+      ...(handleSection ? { handle: handleSection } : {}),
       ...(origin?.template ? { origin_template_id: origin.template.id } : {}),
     }),
-    [layout, manual, smart, captions, preset, position, timing, trackReady, trackId, analysisDone, analysisId, focus, hookOn, hookText, hookStyle, hookPosition, hookDuration, audioRequest, visualsRequest, brand, cuts, censorSection, effectsSection, correctionsSection, facecamLayout, regions, origin],
+    [layout, manual, smart, captions, preset, position, timing, trackReady, trackId, analysisDone, analysisId, focus, hookOn, hookText, hookStyle, hookPosition, hookDuration, audioRequest, visualsRequest, brand, cuts, censorSection, effectsSection, correctionsSection, handleSection, facecamLayout, regions, origin],
   );
   // An approximate audio preview with the video as its clock (the render is authoritative).
   const previewPlan: PreviewPlan | null = useMemo(() => {
@@ -878,7 +884,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   const awaitingWords = captions && timing === "aligned_word" && !trackReady;
   const hookLength = [...normalizeHookText(hookText)].length;
   const hookInvalid = hookOn && (hookLength === 0 || hookLength > (spec?.hook.max_chars ?? 60));
-  const blocked = awaitingAnalysis || awaitingWords || hookInvalid || visualsInvalid || cutsInvalid || effectsBad || regionsInvalid || correctionsBad;
+  const blocked = awaitingAnalysis || awaitingWords || hookInvalid || visualsInvalid || cutsInvalid || effectsBad || regionsInvalid || correctionsBad || handleInvalid(handle);
   const hookPreview: HookPreview | null =
     hookOn && !hookInvalid
       ? { text: normalizeHookText(hookText), style: hookStyle, position: hookPosition, duration: hookDuration }
@@ -904,6 +910,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
           showSafeArea={showSafeArea}
         />
       ) : null}
+      {spec ? <HandleLayer state={handle} seconds={shortSeconds} area={spec.safe_area} /> : null}
       {platform !== "off" ? <PlatformOverlay platform={platform} /> : null}
     </>
   );
@@ -1152,7 +1159,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     visuals: visuals.length,
     visualsInvalid,
     audioActive,
-    branded: Boolean(brand),
+    branded: Boolean(brand) || handle.on,
     tightened: cuts.length > 0 || censor.words.length > 0,
     cutsInvalid,
     effects: effects.length,
@@ -1784,7 +1791,8 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                 selectedCue={timelineSelected?.startsWith("sfx:") ? Number(timelineSelected.slice("sfx:".length)) : null}
               />
             </div>
-            <div {...toolPanelProps(`${id}-tool`, "brand", tool === "brand")} className="focus-visible:outline-none">
+            <div {...toolPanelProps(`${id}-tool`, "brand", tool === "brand")} className="space-y-6 focus-visible:outline-none">
+              <HandleTagPanel state={handle} onChange={edit(setHandle)} />
               <BrandPanel
                 brand={brand}
                 origin={origin}

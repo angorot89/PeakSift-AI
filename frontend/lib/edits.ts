@@ -6,6 +6,7 @@ import { censorFromConfiguration, censorKey, type CensorSound } from "@/lib/cens
 import { effectsFromConfiguration, effectsKey, effectsSummary, type EffectRequest } from "@/lib/effects";
 import { regionsFromConfiguration, regionsKey, type Regions } from "@/lib/facecam";
 import { correctionsFromConfiguration, correctionsKey } from "@/lib/corrections";
+import { handleFromConfiguration, handleKey, type HandleCorner, type HandleTiming } from "@/lib/handle";
 import { cutsFromConfiguration, cutsKey, type Range } from "@/lib/cuts";
 import { stageRanks } from "@/lib/status-sync";
 
@@ -53,6 +54,8 @@ export type EditRequest = {
   regions?: Regions;
   /** Caption corrections: the creator's text for words of one word timing track. */
   corrections?: { track_id: string; words: { i: number; text: string }[] };
+  /** The @handle tag in a corner. */
+  handle?: { text: string; corner: HandleCorner; timing: HandleTiming };
   /** Zooms, flashes and shakes on the Short's timeline. */
   effects?: { items: EffectRequest[] };
   /** Display only: the template these settings started from. */
@@ -253,7 +256,8 @@ export function sameSettings(edit: ClipEdit, request: EditRequest) {
     effectsKey(effectsFromConfiguration(edit.configuration)) ===
       effectsKey(effectsFromConfiguration(request.effects ? { effects: request.effects } : null)) &&
     correctionsKey(correctionsFromConfiguration(edit.configuration)) ===
-      correctionsKey(correctionsFromConfiguration(request.corrections ? { corrections: request.corrections } : null))
+      correctionsKey(correctionsFromConfiguration(request.corrections ? { corrections: request.corrections } : null)) &&
+    handleKey(handleFromConfiguration(edit.configuration)) === handleKey(handleFromConfiguration(request.handle ? { handle: request.handle } : null))
   );
 }
 

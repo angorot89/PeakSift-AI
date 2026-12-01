@@ -144,8 +144,9 @@ Shorts or Reels buttons drawn over the editor's preview, editor only
 ([docs/platform-preview.md](docs/platform-preview.md)), and **facecam layouts** — Split facecam
 and Facecam corner from two boxes on the source ([docs/facecam-layouts.md](docs/facecam-layouts.md)),
 and **caption corrections** — the creator's text for misheard words, captions only
-([docs/caption-corrections.md](docs/caption-corrections.md)). The list below still applies to
-everything else.
+([docs/caption-corrections.md](docs/caption-corrections.md)), and the **handle tag** — the
+creator's @handle in a corner ([docs/handle-tag.md](docs/handle-tag.md)). The list below still
+applies to everything else.
 
 **No later milestone has been defined.** Do not start new features (autonomous or scheduled publishing, multi-platform publishing,
 generated images, video, music or sound effects, voice cloning, performance or virality

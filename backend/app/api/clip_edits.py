@@ -230,7 +230,8 @@ def _require_renderable(db: DbSession, clip: Clip, video: Video, config: EditCon
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Analyze the framing of this clip before rendering a smart reframe",
             )
-    if config.hook is not None and not supports_captions(get_settings().ffmpeg_path):
+    text_layer = config.hook is not None or config.handle is not None
+    if text_layer and not supports_captions(get_settings().ffmpeg_path):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Text overlays are not available on this server",
@@ -405,6 +406,7 @@ def create_edit(
             cuts=body.cuts.model_dump(mode="json") if body.cuts else None,
             regions=body.regions.model_dump(mode="json") if body.regions else None,
             corrections=body.corrections.model_dump(mode="json") if body.corrections else None,
+            handle=body.handle.model_dump(mode="json") if body.handle else None,
             effects=(
                 body.effects.model_dump(mode="json", exclude_none=True) if body.effects else None
             ),
