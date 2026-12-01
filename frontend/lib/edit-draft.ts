@@ -6,6 +6,7 @@ import type { CaptionTiming, DynamicPreset, HookPosition, HookStyle } from "@/li
 import { censorFromConfiguration, NO_CENSOR, type CensorState } from "./censor.ts";
 import { effectsFromConfiguration, type EffectItem } from "./effects.ts";
 import { regionsFromConfiguration, type Regions } from "./facecam.ts";
+import { correctionsFromConfiguration, NO_CORRECTIONS, type CorrectionsState } from "./corrections.ts";
 import { cutsFromConfiguration, type Range } from "./cuts.ts";
 import type { CaptionPosition, PickableLayout } from "@/lib/edits";
 import type {
@@ -48,6 +49,8 @@ export type EditorDraft = {
   effects: EffectItem[];
   /** Facecam layouts: the two boxes (null until chosen). */
   regions: Regions | null;
+  /** Caption corrections (captions only; the transcript is unchanged). */
+  corrections: CorrectionsState;
 };
 
 export const DEFAULT_DRAFT: EditorDraft = {
@@ -71,6 +74,7 @@ export const DEFAULT_DRAFT: EditorDraft = {
   censor: NO_CENSOR,
   effects: [],
   regions: null,
+  corrections: NO_CORRECTIONS,
 };
 
 /** The analysis and word track the editor would use today (to say when a stored one differs). */
@@ -221,6 +225,7 @@ export function draftFromConfiguration(configuration: Snapshot | null | undefine
   draft.censor = censorFromConfiguration(config);
   draft.effects = effectsFromConfiguration(config);
   draft.regions = regionsFromConfiguration(config);
+  draft.corrections = correctionsFromConfiguration(config);
   const brand = obj(config.brand);
   if (brand) {
     const kept = { ...brand };

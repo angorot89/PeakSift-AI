@@ -42,6 +42,8 @@ import { EditorTimeline, VideoTrack } from "@/components/app/editor/timeline/tim
 import { setMediaTime } from "@/lib/use-audio-preview";
 import { CaptionsTrack, EffectsTrack, MusicTrack, OpeningTrack, SoundTrack, VisualsTrack, type ItemEdit } from "@/components/app/editor/timeline/tracks";
 import { EffectsPanel } from "@/components/app/editor/effects-panel";
+import { CorrectionsPanel } from "@/components/app/editor/corrections-panel";
+import { correctCues, correctedWords, correctionsInvalid, correctionsRequest, NO_CORRECTIONS, type CorrectionsState } from "@/lib/corrections";
 import { PlatformOverlay, PlatformPicker } from "@/components/app/editor/platform-overlay";
 import { coveredBy, joinParts, PLATFORMS, textBand, type PlatformChoice } from "@/lib/platform-preview";
 import { effectName, effectProblem, effectsInvalid, effectsRequest, effectsSummary, type EffectItem } from "@/lib/effects";
@@ -261,6 +263,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   // The same words with their text and order (Censor picks from them).
   const [spoken, setSpoken] = useState<SpokenWord[] | null>(null);
   const [censor, setCensor] = useState<CensorState>(NO_CENSOR);
+  const [corrections, setCorrections] = useState<CorrectionsState>(NO_CORRECTIONS);
   const wordsRef = useRef<TimedWord[] | null>(null);
   // V1.7: this Short's brand section (copied into the version) and where its settings came from.
   const [brand, setBrand] = useState<Record<string, unknown> | null>(null);
@@ -318,6 +321,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     const loaded = { cuts: draft.cuts, pauseCuts: [], splits: [], pauseSeconds: DEFAULT_PAUSE_SECONDS };
     setTighten(wordsRef.current ? withRecognizedPauses(loaded, wordsRef.current, clip.duration_seconds) : loaded);
     setCensor(draft.censor);
+    setCorrections(draft.corrections);
     setEffects(draft.effects);
     setRegions(draft.regions);
   }, [clip.duration_seconds]);
@@ -802,7 +806,18 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   const censorSection = useMemo(() => censorRequest(censor), [censor]);
   const censorShown = useMemo(() => censoredWords(censor, spoken, trackId), [censor, spoken, trackId]);
   const censorAudio = useMemo(() => censorRanges(censorShown, clipSeconds), [censorShown, clipSeconds]);
-  const shownCues = useMemo(() => (cues && censorShown.length ? maskCues(cues, censorShown) : cues), [cues, censorShown]);
+  // Corrections: the creator's text for misheard words (captions only), applied before masking.
+  const correctionsSection = useMemo(() => correctionsRequest(corrections), [corrections]);
+  const correctionsBad = correctionsInvalid(corrections);
+  const fixedWords = useMemo(() => correctedWords(corrections, spoken, trackId), [corrections, spoken, trackId]);
+  const shownCues = useMemo(() => {
+    if (!cues) return cues;
+    const fixed = fixedWords.length ? correctCues(cues, fixedWords) : cues;
+    if (!censorShown.length) return fixed;
+    // A censored word that was also fixed is masked in its fixed spelling, as in the render.
+    const spelled = new Map(fixedWords.map((w) => [w.i, w.replacement]));
+    return maskCues(fixed, censorShown.map((w) => ({ ...w, text: spelled.get(w.i) ?? w.text })));
+  }, [cues, censorShown, fixedWords]);
   useCensorPreview(mode === "preview" ? previewVideo : null, censorAudio, censor.sound);
   // Effects: zooms, flashes and shakes on the Short's timeline (sent only when there are some).
   const effectsSection = useMemo(() => effectsRequest(effects), [effects]);
@@ -839,9 +854,10 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       ...(cuts.length ? { cuts: { removed: cuts } } : {}),
       ...(censorSection ? { censor: censorSection } : {}),
       ...(effectsSection ? { effects: effectsSection } : {}),
+      ...(correctionsSection ? { corrections: correctionsSection } : {}),
       ...(origin?.template ? { origin_template_id: origin.template.id } : {}),
     }),
-    [layout, manual, smart, captions, preset, position, timing, trackReady, trackId, analysisDone, analysisId, focus, hookOn, hookText, hookStyle, hookPosition, hookDuration, audioRequest, visualsRequest, brand, cuts, censorSection, effectsSection, facecamLayout, regions, origin],
+    [layout, manual, smart, captions, preset, position, timing, trackReady, trackId, analysisDone, analysisId, focus, hookOn, hookText, hookStyle, hookPosition, hookDuration, audioRequest, visualsRequest, brand, cuts, censorSection, effectsSection, correctionsSection, facecamLayout, regions, origin],
   );
   // An approximate audio preview with the video as its clock (the render is authoritative).
   const previewPlan: PreviewPlan | null = useMemo(() => {
@@ -862,7 +878,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   const awaitingWords = captions && timing === "aligned_word" && !trackReady;
   const hookLength = [...normalizeHookText(hookText)].length;
   const hookInvalid = hookOn && (hookLength === 0 || hookLength > (spec?.hook.max_chars ?? 60));
-  const blocked = awaitingAnalysis || awaitingWords || hookInvalid || visualsInvalid || cutsInvalid || effectsBad || regionsInvalid;
+  const blocked = awaitingAnalysis || awaitingWords || hookInvalid || visualsInvalid || cutsInvalid || effectsBad || regionsInvalid || correctionsBad;
   const hookPreview: HookPreview | null =
     hookOn && !hookInvalid
       ? { text: normalizeHookText(hookText), style: hookStyle, position: hookPosition, duration: hookDuration }
@@ -1667,6 +1683,16 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                       <div className="border-t border-border p-3">{timingPanel}</div>
                     </details>
                   )}
+                  <div className="border-t border-border pt-4">
+                    <CorrectionsPanel
+                      state={corrections}
+                      onChange={edit(setCorrections)}
+                      words={trackReady ? spoken : null}
+                      trackId={trackReady ? trackId : null}
+                      wordsNote={wordTimingNote}
+                      onSeek={(t) => previewVideo && setMediaTime(previewVideo, t)}
+                    />
+                  </div>
                 </div>
               ) : null}
             </div>

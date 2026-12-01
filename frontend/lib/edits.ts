@@ -5,6 +5,7 @@ import type { CaptionTiming, DynamicPreset, HookPosition, HookStyle } from "@/li
 import { censorFromConfiguration, censorKey, type CensorSound } from "@/lib/censor";
 import { effectsFromConfiguration, effectsKey, effectsSummary, type EffectRequest } from "@/lib/effects";
 import { regionsFromConfiguration, regionsKey, type Regions } from "@/lib/facecam";
+import { correctionsFromConfiguration, correctionsKey } from "@/lib/corrections";
 import { cutsFromConfiguration, cutsKey, type Range } from "@/lib/cuts";
 import { stageRanks } from "@/lib/status-sync";
 
@@ -50,6 +51,8 @@ export type EditRequest = {
   censor?: { sound: CensorSound; track_id: string; words: number[] };
   /** Facecam layouts: the facecam and main boxes on the source frame. */
   regions?: Regions;
+  /** Caption corrections: the creator's text for words of one word timing track. */
+  corrections?: { track_id: string; words: { i: number; text: string }[] };
   /** Zooms, flashes and shakes on the Short's timeline. */
   effects?: { items: EffectRequest[] };
   /** Display only: the template these settings started from. */
@@ -201,9 +204,10 @@ export function describeEdit(edit: Described) {
   const visuals = visualsSummary(visualsFromConfiguration(edit.configuration).length);
   const tightened = cutsFromConfiguration(edit.configuration).length ? " · Tightened" : "";
   const censored = censorFromConfiguration(edit.configuration).words.length ? " · Censored" : "";
+  const fixed = correctionsFromConfiguration(edit.configuration).trackId ? " · Words fixed" : "";
   const effectCount = effectsFromConfiguration(edit.configuration).length;
   const effects = effectCount ? ` · ${effectsSummary(effectCount)}` : "";
-  return `${layoutLabel(edit.layout)} · ${captionSummary(edit)}${audio ? ` · ${audio}` : ""}${visuals ? ` · ${visuals}` : ""}${tightened}${censored}${effects}`;
+  return `${layoutLabel(edit.layout)} · ${captionSummary(edit)}${audio ? ` · ${audio}` : ""}${visuals ? ` · ${visuals}` : ""}${tightened}${censored}${fixed}${effects}`;
 }
 
 const round3 = (value: number | null | undefined) => (value == null ? null : Math.round(value * 1000) / 1000);
@@ -247,7 +251,9 @@ export function sameSettings(edit: ClipEdit, request: EditRequest) {
     censorKey(censorFromConfiguration(edit.configuration)) ===
       censorKey(censorFromConfiguration(request.censor ? { censor: request.censor } : null)) &&
     effectsKey(effectsFromConfiguration(edit.configuration)) ===
-      effectsKey(effectsFromConfiguration(request.effects ? { effects: request.effects } : null))
+      effectsKey(effectsFromConfiguration(request.effects ? { effects: request.effects } : null)) &&
+    correctionsKey(correctionsFromConfiguration(edit.configuration)) ===
+      correctionsKey(correctionsFromConfiguration(request.corrections ? { corrections: request.corrections } : null))
   );
 }
 
