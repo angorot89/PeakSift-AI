@@ -22,13 +22,21 @@ Each item is one pull request. It lands on `main` only after its own CI run is g
 | 5 | **Handle tag** | The creator's @handle as a small tag for the opening or the whole Short | Text through `escape_ass_text` only; neutral icon, no platform logos |
 | 6 | **Hook clip** | A moment from later in the clip plays first as a teaser, then the Short | Ranges are validated clip times like Tighten's; no reordering beyond one teaser |
 
+Status (1 December 2026): all six are built. Effects (#296), the platform preview (#297) and
+facecam layouts (#298) are on `main`; caption corrections (#299), the handle tag (#300) and the
+hook clip (#301) are in pull requests stacked in that order.
+
 ## B. Ready to release
 
 7. **Docs**: `CLAUDE.md` current state (what is on `main`), `README.md`, `docs/milestones.md` and
-   the benchmark's build order.
+   the benchmark's build order — done.
 8. **Release gates**: full backend and frontend suites, the real-render acceptance scripts, and the
    browser audit (no overflow, no axe WCAG 2.1 AA violation, no console errors) of the editor and
    every new panel at 1440 / 1024 / 768 / 390.
+   Done for the editor: axe WCAG 2.1 AA, overflow, touch targets and console errors at 1440,
+   1024, 768 and 375 with every tool open and a platform preview on — clean after three fixes
+   (the phone grid column, 44 px touch targets, accent contrast). Full suites: 3,739 backend and
+   318 frontend tests pass.
 9. **Housekeeping that needs the creator's OK**: close the superseded open pull requests whose work
    already reached `main`, and tag a release.
 

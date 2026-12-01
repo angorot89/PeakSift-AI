@@ -23,23 +23,20 @@ Long-term:
 
 **Milestones 1–10 are complete** (see [docs/milestones.md](docs/milestones.md)): landing page, email/password auth, owner-scoped projects, dashboard, source-video upload with ffprobe metadata and preview, background transcription (Redis + Celery, normalized audio, chunking, faster-whisper / OpenAI providers, timestamped transcript API and viewer), and AI clip detection (transcript windows → Ollama / OpenAI structured output → validation → ranking → candidates with preview and save/dismiss; see [docs/clip-detection.md](docs/clip-detection.md)), clip generation (candidate → background FFmpeg render → validated private MP4 with preview and download; see [docs/clip-generation.md](docs/clip-generation.md)), and short-form editing (ready clip → 9:16 center crop / blur background / fit with transcript captions burned in by libass → validated private short with preview and download; see [docs/short-form-editing.md](docs/short-form-editing.md)), and smart reframing (sampled frames → local YuNet face detection → tracking → smooth 9:16 crop path → moving FFmpeg crop, with centre and manual focal-point fallbacks; see [docs/smart-reframing.md](docs/smart-reframing.md)), and dynamic captions (faster-whisper word timing per clip → validated `caption_words` → word-aware cues → `caption_v2` libass captions with the active word emphasised, four creator presets, a social safe area and an opening hook, previewed live in the editor; see [docs/dynamic-captions.md](docs/dynamic-captions.md)), and audio & sound design (private project audio uploads validated by ffprobe with waveform peaks → an edit's `audio` section: levels, music start/loop/fades, `sidechaincompress` ducking presets, timed sound effects → FFmpeg mix in the attempt workspace → −1 dBFS limiter + two-pass `loudnorm` to −14 LUFS → AAC in the short; editor Audio section with a video-clocked preview; see [docs/audio-sound-design.md](docs/audio-sound-design.md)), and production & publishing V1.0 (private S3-compatible media storage behind one storage contract, deletion and cleanup, strict production configuration, health checks, redacted JSON logs with request ids, Redis rate limits, security headers, verifiable backups, production containers behind HTTPS, and YouTube publishing with upload-only OAuth, encrypted tokens and duplicate-free resumable uploads; see [docs/production.md](docs/production.md) and [docs/publishing.md](docs/publishing.md)), with tests and CI; V1.0 is released as v1.0.0.
 
-**V1.1 B-roll & Visual Enrichment: implementation complete, pending CI/merge/release** (stacked
-PRs waiting for GitHub Actions; not merged, not tagged): a per-project visual library
+**V1.1 B-roll & Visual Enrichment: on `main`, not tagged**: a per-project visual library
 (validated, normalized images and B-roll videos with thumbnails, descriptions and tags),
 local-AI B-roll suggestions with a keyword fallback, grounding and density rules, matching to
 the creator's own assets, and an edit `visuals` section (cutaway, picture-in-picture, overlay,
 fades) composited between framing and captions; see
 [docs/broll-visual-enrichment.md](docs/broll-visual-enrichment.md).
 
-**V1.2 Auto Edit & Creator Intelligence: implementation complete locally, pending
-CI/merge/release** (stacked PRs on top of the unmerged V1.1 stack; not merged, not tagged):
+**V1.2 Auto Edit & Creator Intelligence: on `main`, not tagged**:
 versioned creator recipes, a local Ollama planner and a deterministic fallback behind a
 handle-based contract, an authoritative server validator, a fenced planning job, the Auto
 Edit API and review page, editor hydration from versions and plans, B-roll "used" state from
 current visuals and a fresh asset chooser; see [docs/auto-edit.md](docs/auto-edit.md).
 
-**V1.3 Semantic Asset Intelligence: implementation complete locally, pending
-CI/merge/release** (stacked PRs on top of the unmerged V1.2 stack; not merged, not tagged): local
+**V1.3 Semantic Asset Intelligence: on `main`, not tagged**: local
 CLIP ViT-B/32 embeddings of every visual asset (onnxruntime, pinned model, pgvector storage, model
 identity and stale detection), background image indexing and bounded video frame sampling, hybrid
 search ("Search your visuals") with strong / possible tiers and benchmark-calibrated thresholds,
@@ -47,16 +44,14 @@ semantic B-roll matching with scene offsets, Auto Edit placing strong matches on
 contract v2), match previews, index states and retries; see
 [docs/semantic-assets.md](docs/semantic-assets.md).
 
-**V1.4 Performance Analytics & Learning: implementation complete locally, pending
-CI/merge/release** (stacked PRs on top of the unmerged V1.3 stack; not merged, not tagged):
+**V1.4 Performance Analytics & Learning: on `main`, not tagged**:
 published content linked from publish jobs with immutable provenance, an explicit read-only
 YouTube analytics permission upgrade, YouTube Data + Analytics providers and a deterministic
 fake, a fenced sync pipeline with Celery beat, the Analytics pages, early windows and the
 creator's own baseline, a deterministic insights engine with a corrected significance test, and
 optional Auto Edit hints; see [docs/performance-analytics.md](docs/performance-analytics.md).
 
-**V1.5 Creator Experience & Modern Workspace: implementation complete locally, pending
-CI/merge/release** (stacked PRs on top of the unmerged V1.4 stack; not merged, not tagged): one
+**V1.5 Creator Experience & Modern Workspace: on `main`, not tagged**: one
 workspace navigation (sidebar, Home, project tabs), a refined design system and status language,
 Home and project overviews from owner-scoped summaries with tested next-best-action rules,
 guided Short creation (Start → Style → Review → Render), the editor with a dominant preview and
@@ -65,17 +60,13 @@ analytics that answer "How are my Shorts doing?", a terminology/feedback pass, r
 accessibility hardening (112/112 browser checks), and creator-journey acceptance; see
 [docs/creator-experience.md](docs/creator-experience.md) and [docs/design-system.md](docs/design-system.md).
 
-**V1.6 Creator Copilot & Content Strategy: implementation complete locally, pending
-CI/merge/release** (stacked PRs #216–#227 on top of the unmerged V1.5 stack; not merged, not
-tagged): *Ask PeakSift* — a bounded owner-scoped context with handles, per-project conversations,
+**V1.6 Creator Copilot & Content Strategy: on `main`, not tagged**: *Ask PeakSift* — a bounded owner-scoped context with handles, per-project conversations,
 a local Ollama assistant behind a strict JSON contract, allow-listed actions re-checked on click,
 one next-best-action engine shared with Home, content strategy and grounded Short idea cards,
 the panel and a ⌘K command menu, prompt-injection hardening, and PeakSift's own answers for what
 it knows exactly; see [docs/creator-copilot.md](docs/creator-copilot.md).
 
-**V1.7 Brand Studio & Reusable Templates: implementation complete locally, pending
-CI/merge/release** (stacked PRs #228–#238 on top of the unmerged V1.6 stack; not merged, not
-tagged): brands (colours with contrast checks, a logo from the creator's images, an end-card
+**V1.7 Brand Studio & Reusable Templates: on `main`, not tagged**: brands (colours with contrast checks, a logo from the creator's images, an end-card
 line) and versioned templates (allow-listed framing, captions, hook, visuals, sound, logo and
 end-card settings), brand rendering from the edit snapshot (logo placement policy, caption
 emphasis, hook accent, silent end card), Auto Edit with frozen templates and a documented
@@ -83,8 +74,7 @@ precedence, Brand Studio, the template builder and library, the create flow and 
 integration (Save as / Update template, explicit only), Ask PeakSift about brands and
 templates, hardening and a real-render release gate; see [docs/brand-studio.md](docs/brand-studio.md).
 
-**Visual UI/UX overhaul: implementation complete locally, pending CI/merge/release** (stacked PRs
-#239–#246 on top of the unmerged V1.7 stack; not merged, not tagged): warm design tokens and
+**Visual UI/UX overhaul: on `main`, not tagged**: warm design tokens and
 primitives (`VideoFrame`, `PeakArt`, tinted status pills), a new app shell, Home and the project
 workspace (creator workflow, moment cards with real frames), the editor (Template/Brand chips, a
 Brand tool), Brand Studio library cards, Ask PeakSift tiles and idea cards, creator analytics, a
@@ -92,8 +82,7 @@ feature-gated **Morocco Mode preview** (UI architecture only; superseded by V1.8
 browser audit; see
 [docs/creator-experience.md](docs/creator-experience.md) and [docs/design-system.md](docs/design-system.md).
 
-**Visual timeline & editor pass: implementation complete locally, pending CI/merge/release**
-(stacked PRs #247–#255 on top of the unmerged UI/UX stack; not merged, not tagged): the Short
+**Visual timeline & editor pass: on `main`, not tagged**: the Short
 editor's timeline — a duration-aware scale, an animation-frame playhead, seeking by click, drag
 or keyboard, Video / Opening / Visuals / Captions / Sound / Music tracks derived from the edit's
 settings, drag, resize and snapping of supported timing with validation and keyboard editing,
@@ -101,8 +90,7 @@ preview sync, tooltips and an honest render state, panels that follow the select
 touch screens, and a real-render release gate (`scripts/timeline_acceptance.py`); see
 [docs/editor-timeline.md](docs/editor-timeline.md).
 
-**Shorts Library & Publishing Center: implementation complete locally, pending CI/merge/release**
-(stacked PRs #257–#264 on top of the unmerged #256; not merged, not tagged): the Short as a
+**Shorts Library & Publishing Center: on `main`, not tagged**: the Short as a
 first-class object — `/shorts` (every Short and draft with one creator-level status derived in
 `services/shorts_library.py`, filters, search, sort, valid actions only), `/shorts/[id]` (player,
 the state's one next action, provenance as recorded, versions, a publishing panel with
@@ -110,8 +98,7 @@ connect-and-return, real stages and safe retry, and performance from V1.4 analyt
 project, Analytics, the editor and the next step leading to it, phones and accessibility; see
 [docs/shorts-library.md](docs/shorts-library.md).
 
-**V1.8 Morocco Mode: implementation complete locally, pending CI/merge/release** (stacked PRs
-#265–#274 on top of the unmerged #264; not merged, not tagged): markets and content languages
+**V1.8 Morocco Mode: on `main`, not tagged**: markets and content languages
 (`global`/`ma`, creator default, per project, frozen in each Short), hedged language detection
 with Darija markers, grounded hook ideas (the clip's own lines; Darija across scripts by
 transliteration only; the local model rewrites only French ↔ English), seven curated Morocco

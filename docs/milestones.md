@@ -167,8 +167,7 @@ Definition of done — an operator can deploy PeakSift over HTTPS with private o
 
 ## V1.1 — B-roll & Visual Enrichment
 
-Status: **implementation complete, pending CI/merge/release** — stacked pull requests wait for
-GitHub Actions (unavailable because of account billing); nothing is merged or tagged.
+Status: **complete — on `main`, not tagged.**
 
 Creators add their own pictures and footage to a short: B-roll cutaways, picture-in-picture
 and image overlays, with local-AI suggestions of where a visual helps and matches from their own
@@ -200,9 +199,7 @@ Delivered:
 
 ## V1.2 — Auto Edit & Creator Intelligence
 
-Status: **implementation complete locally — pending CI/merge/release.** Stacked pull requests on
-top of the unmerged V1.1 stack wait for GitHub Actions (unavailable because of account
-billing); nothing is merged or tagged. V1.1 must be merged and released first.
+Status: **complete — on `main`, not tagged.**
 
 A generated clip becomes a reviewable first draft: PeakSift reads what it already knows, a
 planner chooses options inside a creator recipe, the server validates every choice, the creator
@@ -232,10 +229,7 @@ Delivered:
 
 ## V1.3 — Semantic Asset Intelligence
 
-Status: **implementation complete locally — pending CI/merge/release.** Stacked pull requests on
-top of the unmerged V1.2 stack (itself on V1.1) wait for GitHub Actions (unavailable because of
-account billing); nothing is merged or tagged. V1.1 and then V1.2 must be merged and released
-first.
+Status: **complete — on `main`, not tagged.**
 
 PeakSift understands what a creator's own images and videos show, locally: untagged visuals are
 found by content, matched to B-roll suggestions and placed by Auto Edit when the match is
@@ -267,9 +261,7 @@ Delivered:
 
 ## V1.4 — Performance Analytics & Learning
 
-Status: **implementation complete locally — pending CI/merge/release.** Stacked pull requests on
-top of the unmerged V1.3 stack wait for GitHub Actions (unavailable because of account billing);
-nothing is merged or tagged. V1.1, V1.2 and V1.3 must be merged and released first.
+Status: **complete — on `main`, not tagged.**
 
 Creators see how the shorts they published from PeakSift are doing, and which of their own
 editing choices have tended to go with stronger first weeks — observed, never predicted. See
@@ -295,9 +287,7 @@ Delivered:
 
 ## V1.5 — Creator Experience & Modern Workspace
 
-Status: **implementation complete locally — pending CI/merge/release.** Stacked pull requests on
-top of the unmerged V1.4 stack wait for GitHub Actions (unavailable because of account billing);
-nothing is merged or tagged. V1.1–V1.4 must be merged and released first.
+Status: **complete — on `main`, not tagged.**
 
 PeakSift's features become one coherent creator workspace: every screen answers *where am I,
 what is happening, what should I do next*, in the creator's words. No pipeline, model or render
@@ -329,9 +319,7 @@ Delivered:
 
 ## V1.6 — Creator Copilot & Content Strategy
 
-Status: **implementation complete locally — pending CI/merge/release.** Stacked pull requests
-(#216–#227) on top of the unmerged V1.5 stack wait for GitHub Actions (unavailable because of
-account billing); nothing is merged or tagged. V1.1–V1.5 must be merged and released first.
+Status: **complete — on `main`, not tagged.**
 
 **Ask PeakSift**: a contextual assistant that answers from the creator's own data and helps
 decide what to do next and why — never a general chatbot, never the internet, never acting on
@@ -361,9 +349,7 @@ Delivered:
 
 ## V1.7 — Brand Studio & Reusable Templates
 
-Status: **implementation complete locally — pending CI/merge/release.** Stacked pull requests
-(#228–#238) on top of the unmerged V1.6 stack wait for GitHub Actions (unavailable because of
-account billing); nothing is merged or tagged. V1.1–V1.6 must be merged and released first.
+Status: **complete — on `main`, not tagged.**
 
 **Brand Studio**: a creator sets up *how their Shorts look* (a brand) and *how their Shorts are
 edited* (templates) once, and every new Short starts from them — while each Short stays
@@ -428,16 +414,23 @@ Goal: Global PeakSift with Moroccan context, from real sources only (see
 - V0.8 Dynamic Captions & Creator Polish — COMPLETE
 - V0.9 Audio & Sound Design — COMPLETE
 - V1.0 Production & Publishing — COMPLETE (released as v1.0.0 after a live private YouTube upload)
-- V1.1 B-roll & Visual Enrichment — IMPLEMENTATION COMPLETE, pending CI/merge/release
-- V1.2 Auto Edit & Creator Intelligence — IMPLEMENTATION COMPLETE LOCALLY, pending CI/merge/release
-- V1.3 Semantic Asset Intelligence — IMPLEMENTATION COMPLETE LOCALLY, pending CI/merge/release
-- V1.4 Performance Analytics & Learning — IMPLEMENTATION COMPLETE LOCALLY, pending CI/merge/release
-- V1.5 Creator Experience & Modern Workspace — IMPLEMENTATION COMPLETE LOCALLY, pending CI/merge/release
-- V1.6 Creator Copilot & Content Strategy — IMPLEMENTATION COMPLETE LOCALLY, pending CI/merge/release
-- V1.7 Brand Studio & Reusable Templates — IMPLEMENTATION COMPLETE LOCALLY, pending CI/merge/release
-- V1.8 Morocco Mode — IMPLEMENTATION COMPLETE LOCALLY, pending CI/merge/release (see [morocco-mode.md](morocco-mode.md))
+- V1.1 B-roll & Visual Enrichment — COMPLETE (on `main`, not tagged)
+- V1.2 Auto Edit & Creator Intelligence — COMPLETE (on `main`, not tagged)
+- V1.3 Semantic Asset Intelligence — COMPLETE (on `main`, not tagged)
+- V1.4 Performance Analytics & Learning — COMPLETE (on `main`, not tagged)
+- V1.5 Creator Experience & Modern Workspace — COMPLETE (on `main`, not tagged)
+- V1.6 Creator Copilot & Content Strategy — COMPLETE (on `main`, not tagged)
+- V1.7 Brand Studio & Reusable Templates — COMPLETE (on `main`, not tagged)
+- V1.8 Morocco Mode — COMPLETE (on `main`, not tagged) (see [morocco-mode.md](morocco-mode.md))
 
-No later milestone has been defined or started.
+- After V1.8, at the creator's instruction (26 November – 1 December 2026; on `main` or in pull
+  requests, not tagged): quick start, Find Clips, scheduled publishing and posting times,
+  TikTok / Reels publishing behind the same contract, Tighten, creator caption styles, the
+  starter library with animated overlays, Censor, Effects, the platform preview, facecam layouts,
+  caption corrections, the handle tag and the hook clip — see the
+  [completion plan](completion-plan.md).
+
+No later milestone has been defined.
 
 ## Later (opportunities, not committed scope)
 
