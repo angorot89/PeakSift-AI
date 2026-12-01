@@ -141,8 +141,9 @@ the **starter library** — CC0 sound effects and music, MIT stickers ([docs/med
 ([docs/completion-plan.md](docs/completion-plan.md)), **Effects** — zoom, flash and shake on the
 Short's timeline ([docs/effects.md](docs/effects.md)), and the **platform preview** — TikTok,
 Shorts or Reels buttons drawn over the editor's preview, editor only
-([docs/platform-preview.md](docs/platform-preview.md)). The list below still applies to everything
-else.
+([docs/platform-preview.md](docs/platform-preview.md)), and **facecam layouts** — Split facecam
+and Facecam corner from two boxes on the source ([docs/facecam-layouts.md](docs/facecam-layouts.md)).
+The list below still applies to everything else.
 
 **No later milestone has been defined.** Do not start new features (autonomous or scheduled publishing, multi-platform publishing,
 generated images, video, music or sound effects, voice cloning, performance or virality
@@ -280,6 +281,11 @@ split screen, speaker diarization or active-speaker detection, generic object tr
   (`with_effects`: `zoompan` + `eq` before visuals, the brand and text); only module-formatted
   numbers reach the filtergraph. The editor mirrors the rules and math in `lib/effects.ts`. No
   keyframed pan, rotation or motion graphics.
+- Facecam layouts (`docs/facecam-layouts.md`): layouts `split` and `facecam` carry a `regions`
+  section (facecam and main boxes, fractions of the source), only for them. Each box keeps its
+  slot's shape on the real source — checked at the API (clip size) and at render (probed size),
+  never stretched or repaired; exact crop → cover → crop graphs. No per-scene layouts or
+  automatic face boxes.
 - Shorts library: a Short is one rendered version (`ClipEdit`); a draft is a clip without a
   version. Its creator-level status is derived only in `services/shorts_library.py` and worded
   only in `lib/shorts-rules.ts` — never re-derive status words on a page. Never call an upload

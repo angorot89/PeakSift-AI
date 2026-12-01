@@ -4,11 +4,12 @@ import { audioFromConfiguration, audioSummary, normalizeAudio, sameAudio, type A
 import type { CaptionTiming, DynamicPreset, HookPosition, HookStyle } from "@/lib/captions";
 import { censorFromConfiguration, censorKey, type CensorSound } from "@/lib/censor";
 import { effectsFromConfiguration, effectsKey, effectsSummary, type EffectRequest } from "@/lib/effects";
+import { regionsFromConfiguration, regionsKey, type Regions } from "@/lib/facecam";
 import { cutsFromConfiguration, cutsKey, type Range } from "@/lib/cuts";
 import { stageRanks } from "@/lib/status-sync";
 
 export type EditStatus = "queued" | "rendering" | "validating" | "ready" | "failed";
-export type Layout = "center_crop" | "blur_background" | "fit" | "smart_reframe" | "manual_crop";
+export type Layout = "center_crop" | "blur_background" | "fit" | "smart_reframe" | "manual_crop" | "split" | "facecam";
 /** Clean / Bold / Creator: V0.6 phrase captions (caption_v1, still rendered for existing
  * versions); Focus / Punch / Minimal / Boxed: dynamic word-aware captions (caption_v2). */
 export type CaptionStyle = "clean" | "bold" | "creator" | DynamicPreset;
@@ -47,6 +48,8 @@ export type EditRequest = {
   cuts?: { removed: Range[] };
   /** Censored words (their order in the clip's word timing), bleeped or silenced. */
   censor?: { sound: CensorSound; track_id: string; words: number[] };
+  /** Facecam layouts: the facecam and main boxes on the source frame. */
+  regions?: Regions;
   /** Zooms, flashes and shakes on the Short's timeline. */
   effects?: { items: EffectRequest[] };
   /** Display only: the template these settings started from. */
@@ -109,13 +112,15 @@ export type ClipEdit = {
 export type ClipEditPage = { total: number; offset: number; limit: number; edits: ClipEdit[] };
 
 /** What the layout picker offers; manual crop is chosen inside the Smart reframe panel. */
-export type PickableLayout = "center_crop" | "blur_background" | "fit" | "smart_reframe";
+export type PickableLayout = "center_crop" | "blur_background" | "fit" | "smart_reframe" | "split" | "facecam";
 
 export const LAYOUT_OPTIONS: Array<{ value: PickableLayout; label: string; hint: string }> = [
   { value: "smart_reframe", label: "Smart reframe", hint: "Follows faces with a smooth vertical crop" },
   { value: "center_crop", label: "Center crop", hint: "Fills the vertical screen, edges cropped" },
   { value: "blur_background", label: "Blur background", hint: "Full original frame over a blurred fill" },
   { value: "fit", label: "Fit", hint: "Full original frame on a dark background" },
+  { value: "split", label: "Split facecam", hint: "Your camera on top, the game or screen below" },
+  { value: "facecam", label: "Facecam corner", hint: "The game fills the screen, your camera on top" },
 ];
 
 const LAYOUT_LABELS: Record<Layout, string> = {
@@ -124,6 +129,8 @@ const LAYOUT_LABELS: Record<Layout, string> = {
   center_crop: "Center crop",
   blur_background: "Blur background",
   fit: "Fit",
+  split: "Split facecam",
+  facecam: "Facecam corner",
 };
 
 export const STYLE_OPTIONS: Array<{ value: CaptionStyle; label: string; hint: string }> = [
@@ -220,6 +227,8 @@ export function sameSettings(edit: ClipEdit, request: EditRequest) {
     (!request.captions_enabled ||
       (edit.caption_style === request.caption_style && edit.caption_position === request.caption_position)) &&
     (request.layout !== "smart_reframe" || edit.reframe_analysis_id === request.reframe_analysis_id) &&
+    ((request.layout !== "split" && request.layout !== "facecam") ||
+      regionsKey(regionsFromConfiguration(edit.configuration)) === regionsKey(request.regions)) &&
     (request.layout !== "manual_crop" ||
       (round3(edit.focus_x) === round3(request.focus_x) && round3(edit.focus_y) === round3(request.focus_y))) &&
     (!request.captions_enabled ||

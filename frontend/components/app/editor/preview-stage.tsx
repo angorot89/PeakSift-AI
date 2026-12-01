@@ -5,6 +5,7 @@ import { VideoClockContext } from "@/components/app/editor/caption-layer";
 import { PreviewControls } from "@/components/app/editor/preview-controls";
 import type { Layout } from "@/lib/edits";
 import type { EffectItem } from "@/lib/effects";
+import { INSET_BORDER, SLOTS, type Box, type FacecamLayout, type Regions } from "@/lib/facecam";
 import { clampedCenter, cropCenterAt, cropGeometry, type CropKeyframe } from "@/lib/reframe";
 import { useEffectsPreview } from "@/lib/use-effects-preview";
 
@@ -148,6 +149,115 @@ export function PreviewStage({ clipSrc, layout, overlay, onVideo, effects }: Pre
       </Picture>
       <VideoClockContext.Provider value={front}>{overlay}</VideoClockContext.Provider>
     </NineBySixteenFrame>
+    </PreviewShell>
+  );
+}
+
+/** One slot of a facecam layout: the box of the source shown exactly filling the slot. */
+function SlotVideo({ box, clipSrc, videoRef, label, onClick }: { box: Box; clipSrc: string; videoRef?: (node: HTMLVideoElement | null) => void; label?: string; onClick?: () => void }) {
+  return (
+    <video
+      ref={videoRef}
+      playsInline
+      muted={!label}
+      aria-hidden={label ? undefined : true}
+      aria-label={label}
+      tabIndex={label ? undefined : -1}
+      preload="metadata"
+      src={`${clipSrc}#t=0.1`}
+      onClick={onClick}
+      className={`absolute max-w-none object-fill ${onClick ? "cursor-pointer" : ""}`}
+      style={{
+        width: `${100 / box.w}%`,
+        height: `${100 / box.h}%`,
+        left: `${(-box.x / box.w) * 100}%`,
+        top: `${(-box.y / box.h) * 100}%`,
+      }}
+    />
+  );
+}
+
+/**
+ * Preview of a facecam layout: the main box and the facecam box of the clip, each filling its
+ * slot as the render does (split: camera on top; facecam: camera inset near the top). The main
+ * video is the clock and carries the sound; the facecam copy follows it.
+ */
+export function FacecamPreview({
+  clipSrc,
+  layout,
+  regions,
+  overlay,
+  onVideo,
+  effects,
+}: {
+  clipSrc: string;
+  layout: FacecamLayout;
+  regions: Regions;
+  overlay?: ReactNode;
+  onVideo?: (video: HTMLVideoElement | null) => void;
+  effects?: PreviewEffects;
+}) {
+  const main = useRef<HTMLVideoElement | null>(null);
+  const face = useRef<HTMLVideoElement | null>(null);
+  const [video, setVideo] = useState<HTMLVideoElement | null>(null);
+  const mainRef = useCallback((node: HTMLVideoElement | null) => {
+    main.current = node;
+    setVideo(node);
+  }, []);
+  const faceRef = useCallback((node: HTMLVideoElement | null) => {
+    face.current = node;
+  }, []);
+  useEffect(() => {
+    onVideo?.(main.current);
+    return () => onVideo?.(null);
+  }, [onVideo]);
+  useEffect(() => {
+    const fg = main.current;
+    const copy = face.current;
+    if (!fg || !copy) return;
+    const sync = () => {
+      if (Math.abs(copy.currentTime - fg.currentTime) > 0.15) copy.currentTime = fg.currentTime;
+    };
+    const play = () => {
+      sync();
+      void copy.play().catch(() => {});
+    };
+    const pause = () => {
+      copy.pause();
+      sync();
+    };
+    fg.addEventListener("play", play);
+    fg.addEventListener("pause", pause);
+    fg.addEventListener("seeked", sync);
+    fg.addEventListener("timeupdate", sync);
+    return () => {
+      fg.removeEventListener("play", play);
+      fg.removeEventListener("pause", pause);
+      fg.removeEventListener("seeked", sync);
+      fg.removeEventListener("timeupdate", sync);
+    };
+  }, [layout]);
+  const slot = (name: "face" | "main") => {
+    const s = SLOTS[layout][name];
+    return { left: `${s.left * 100}%`, top: `${s.top * 100}%`, width: `${(s.w / 1080) * 100}%`, height: `${(s.h / 1920) * 100}%` };
+  };
+  const border = `${(INSET_BORDER / 1080) * 100}cqw`;
+  return (
+    <PreviewShell video={video}>
+      <NineBySixteenFrame label="Live preview of the edit settings">
+        <Picture video={video} effects={effects}>
+          <div className="absolute overflow-hidden" style={slot("main")}>
+            <SlotVideo box={regions.main} clipSrc={clipSrc} videoRef={mainRef} label="Preview playback" onClick={() => togglePlayback(main.current)} />
+          </div>
+          <div
+            className="absolute overflow-hidden"
+            style={{ ...slot("face"), ...(layout === "facecam" ? { outline: `${border} solid white` } : {}) }}
+          >
+            <SlotVideo box={regions.face} clipSrc={clipSrc} videoRef={faceRef} />
+          </div>
+        </Picture>
+        <VideoClockContext.Provider value={main}>{overlay}</VideoClockContext.Provider>
+      </NineBySixteenFrame>
     </PreviewShell>
   );
 }

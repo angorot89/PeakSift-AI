@@ -31,7 +31,9 @@ import { CaptionLayer, ShortTimeContext, type HookPreview, type ShortTimeMap } f
 import { CensorPanel } from "@/components/app/editor/censor-panel";
 import { TightenPanel, type TightenState } from "@/components/app/editor/tighten-panel";
 import { CaptionSwitch, LayoutPicker, PositionPicker } from "@/components/app/editor/controls";
-import { NineBySixteenFrame, PreviewStage, ReframedPreview, type Framing } from "@/components/app/editor/preview-stage";
+import { FacecamPreview, NineBySixteenFrame, PreviewStage, ReframedPreview, type Framing } from "@/components/app/editor/preview-stage";
+import { FacecamBoxes } from "@/components/app/editor/facecam-boxes";
+import { defaultRegions, isFacecamLayout, refit, regionsProblem, type Regions } from "@/lib/facecam";
 import { SmartReframePanel, type FramingMode } from "@/components/app/editor/smart-reframe";
 import { HookIdeas } from "@/components/app/editor/hook-ideas";
 import { PublishToYouTube } from "@/components/app/editor/publish-dialog";
@@ -252,6 +254,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   const [audioLimits, setAudioLimits] = useState<AudioUploadLimits | null>(null);
   const [visuals, setVisuals] = useState<VisualElementDraft[]>([]);
   const [effects, setEffects] = useState<EffectItem[]>([]);
+  const [regions, setRegions] = useState<Regions | null>(null);
   // Tighten: parts of the clip left out (clip time), which came from pauses, and split marks.
   const [tighten, setTighten] = useState<TightenState>({ cuts: [], pauseCuts: [], splits: [], pauseSeconds: DEFAULT_PAUSE_SECONDS });
   const [words, setWords] = useState<TimedWord[] | null>(null);
@@ -316,6 +319,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     setTighten(wordsRef.current ? withRecognizedPauses(loaded, wordsRef.current, clip.duration_seconds) : loaded);
     setCensor(draft.censor);
     setEffects(draft.effects);
+    setRegions(draft.regions);
   }, [clip.duration_seconds]);
   const hydrate = useCallback(
     (configuration: Record<string, unknown> | null | undefined, label: string, href?: string, from?: EditOrigin | null) => {
@@ -693,9 +697,18 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   }
 
   const smart = layout === "smart_reframe";
+  // Facecam layouts: two boxes on the source frame (their shapes depend on the source's size).
+  const facecamLayout = isFacecamLayout(layout) ? layout : null;
   const manual = smart && framingMode === "manual";
   const sourceWidth = clip.width ?? cropPath?.source_width ?? analysis?.source_width ?? null;
   const sourceHeight = clip.height ?? cropPath?.source_height ?? analysis?.source_height ?? null;
+  const regionsInvalid =
+    !!facecamLayout && (!regions || !sourceWidth || !sourceHeight || regionsProblem(facecamLayout, regions, sourceWidth, sourceHeight) !== null);
+  const chooseLayout = (next: PickableLayout) => {
+    edit(setLayout)(next);
+    if (isFacecamLayout(next) && sourceWidth && sourceHeight)
+      setRegions((current) => (current ? refit(next, current, sourceWidth, sourceHeight) : defaultRegions(next, sourceWidth, sourceHeight)));
+  };
   const pathKeyframes = analysisDone && cropPath?.analysis_id === analysisId ? cropPath.keyframes : null;
   const framing: Framing = useMemo(
     () =>
@@ -810,6 +823,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
         : {}),
       ...(smart && !manual && analysisDone && analysisId ? { reframe_analysis_id: analysisId } : {}),
       ...(manual ? { focus_x: focus.x, focus_y: focus.y } : {}),
+      ...(facecamLayout && regions ? { regions } : {}),
       ...(hookOn
         ? {
             hook_enabled: true,
@@ -827,7 +841,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       ...(effectsSection ? { effects: effectsSection } : {}),
       ...(origin?.template ? { origin_template_id: origin.template.id } : {}),
     }),
-    [layout, manual, smart, captions, preset, position, timing, trackReady, trackId, analysisDone, analysisId, focus, hookOn, hookText, hookStyle, hookPosition, hookDuration, audioRequest, visualsRequest, brand, cuts, censorSection, effectsSection, origin],
+    [layout, manual, smart, captions, preset, position, timing, trackReady, trackId, analysisDone, analysisId, focus, hookOn, hookText, hookStyle, hookPosition, hookDuration, audioRequest, visualsRequest, brand, cuts, censorSection, effectsSection, facecamLayout, regions, origin],
   );
   // An approximate audio preview with the video as its clock (the render is authoritative).
   const previewPlan: PreviewPlan | null = useMemo(() => {
@@ -848,7 +862,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   const awaitingWords = captions && timing === "aligned_word" && !trackReady;
   const hookLength = [...normalizeHookText(hookText)].length;
   const hookInvalid = hookOn && (hookLength === 0 || hookLength > (spec?.hook.max_chars ?? 60));
-  const blocked = awaitingAnalysis || awaitingWords || hookInvalid || visualsInvalid || cutsInvalid || effectsBad;
+  const blocked = awaitingAnalysis || awaitingWords || hookInvalid || visualsInvalid || cutsInvalid || effectsBad || regionsInvalid;
   const hookPreview: HookPreview | null =
     hookOn && !hookInvalid
       ? { text: normalizeHookText(hookText), style: hookStyle, position: hookPosition, duration: hookDuration }
@@ -1424,7 +1438,16 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
             ) : (
               <div className="space-y-3">
                 <div className="relative">
-                  {smart && sourceWidth && sourceHeight ? (
+                  {facecamLayout && regions ? (
+                    <FacecamPreview
+                      clipSrc={clipContentUrl(clip.id)}
+                      layout={facecamLayout}
+                      regions={regions}
+                      overlay={overlay}
+                      onVideo={setPreviewVideo}
+                      effects={previewEffects}
+                    />
+                  ) : smart && sourceWidth && sourceHeight ? (
                     <ReframedPreview
                       clipSrc={clipContentUrl(clip.id)}
                       sourceWidth={sourceWidth}
@@ -1534,7 +1557,23 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
           </div>
           <div data-scroll-panel className="min-h-0 flex-1 px-4 py-5 sm:px-5 lg:overflow-y-auto">
             <div {...toolPanelProps(`${id}-tool`, "style", tool === "style")} className="space-y-3 focus-visible:outline-none">
-              <LayoutPicker value={layout} onChange={edit(setLayout)} name={`${id}-layout`} />
+              <LayoutPicker value={layout} onChange={chooseLayout} name={`${id}-layout`} />
+              {facecamLayout ? (
+                regions && sourceWidth && sourceHeight ? (
+                  <div className="animate-fade-in">
+                    <FacecamBoxes
+                      layout={facecamLayout}
+                      regions={regions}
+                      onChange={edit(setRegions)}
+                      sourceWidth={sourceWidth}
+                      sourceHeight={sourceHeight}
+                      clipSrc={clipContentUrl(clip.id)}
+                    />
+                  </div>
+                ) : (
+                  <p className="text-small text-muted">The clip&apos;s size is not known yet; generate the clip again to place a facecam.</p>
+                )
+              ) : null}
               {smart ? (
                 <div className="animate-fade-in space-y-2">
                   <SmartReframePanel

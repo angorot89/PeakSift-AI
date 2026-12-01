@@ -5,6 +5,7 @@ import type { AudioRequest, DuckingStrength } from "@/lib/audio-mix";
 import type { CaptionTiming, DynamicPreset, HookPosition, HookStyle } from "@/lib/captions";
 import { censorFromConfiguration, NO_CENSOR, type CensorState } from "./censor.ts";
 import { effectsFromConfiguration, type EffectItem } from "./effects.ts";
+import { regionsFromConfiguration, type Regions } from "./facecam.ts";
 import { cutsFromConfiguration, type Range } from "./cuts.ts";
 import type { CaptionPosition, PickableLayout } from "@/lib/edits";
 import type {
@@ -45,6 +46,8 @@ export type EditorDraft = {
   censor: CensorState;
   /** Zooms, flashes and shakes (the Short's timeline). */
   effects: EffectItem[];
+  /** Facecam layouts: the two boxes (null until chosen). */
+  regions: Regions | null;
 };
 
 export const DEFAULT_DRAFT: EditorDraft = {
@@ -67,6 +70,7 @@ export const DEFAULT_DRAFT: EditorDraft = {
   cuts: [],
   censor: NO_CENSOR,
   effects: [],
+  regions: null,
 };
 
 /** The analysis and word track the editor would use today (to say when a stored one differs). */
@@ -92,7 +96,7 @@ const DYNAMIC = new Set<string>([
   "marker",
   "bold_arabic",
 ]);
-const LAYOUTS = new Set<string>(["center_crop", "blur_background", "fit", "smart_reframe"]);
+const LAYOUTS = new Set<string>(["center_crop", "blur_background", "fit", "smart_reframe", "split", "facecam"]);
 const DUCKING = new Set<string>(["off", "light", "medium", "strong"]);
 
 type Snapshot = Record<string, unknown>;
@@ -216,6 +220,7 @@ export function draftFromConfiguration(configuration: Snapshot | null | undefine
   draft.cuts = cutsFromConfiguration(config);
   draft.censor = censorFromConfiguration(config);
   draft.effects = effectsFromConfiguration(config);
+  draft.regions = regionsFromConfiguration(config);
   const brand = obj(config.brand);
   if (brand) {
     const kept = { ...brand };

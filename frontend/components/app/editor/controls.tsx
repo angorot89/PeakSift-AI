@@ -104,6 +104,16 @@ function LayoutDiagram({ layout }: { layout: PickableLayout }) {
           <span className="absolute inset-0 bg-gradient-to-b from-subtle/55 to-subtle/30" />
           <span className="absolute inset-y-0 -left-2 w-2 border-r border-dashed border-white/40" />
         </>
+      ) : layout === "split" ? (
+        <>
+          <span className="absolute inset-x-0 top-0 h-[40%] border-b border-white/50 bg-gradient-to-b from-accent/50 to-accent/30" />
+          <span className="absolute inset-x-0 bottom-0 h-[60%] bg-gradient-to-b from-subtle/55 to-subtle/30" />
+        </>
+      ) : layout === "facecam" ? (
+        <>
+          <span className="absolute inset-0 bg-gradient-to-b from-subtle/55 to-subtle/30" />
+          <span className="absolute top-[7%] left-1/2 h-[22%] w-[48%] -translate-x-1/2 rounded-[2px] border border-white/80 bg-accent/50" />
+        </>
       ) : layout === "blur_background" ? (
         <>
           <span className="absolute inset-0 bg-subtle/25 blur-[2px]" />
