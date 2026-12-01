@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 from app.services.audio_mix.config import AudioMix
 from app.services.clip_edit.censor import CensorConfig
 from app.services.clip_edit.cuts import CutsConfig
+from app.services.clip_edit.effects import EffectsConfig
 from app.services.visuals.config import VisualsConfig
 
 if TYPE_CHECKING:
@@ -144,6 +145,9 @@ class EditConfig:
     # Optional words bleeped or silenced and masked in the captions (from real word timing);
     # None renders the clip's speech exactly as before.
     censor: CensorConfig | None = None
+    # Optional zooms, flashes and shakes on the Short's timeline (applied to the framed
+    # picture, under visuals and text); None renders the picture exactly as before.
+    effects: EffectsConfig | None = None
 
     @property
     def caption_renderer(self) -> str | None:
@@ -179,6 +183,7 @@ class EditConfig:
         brand: "dict[str, Any] | BrandConfig | None" = None,
         cuts: "dict[str, Any] | list | CutsConfig | None" = None,
         censor: "dict[str, Any] | CensorConfig | None" = None,
+        effects: "dict[str, Any] | list | EffectsConfig | None" = None,
     ) -> "EditConfig":
         """Validate against the allow-lists (ValueError otherwise) and normalize."""
         from app.services.clip_edit.brand import BrandConfig
@@ -200,6 +205,7 @@ class EditConfig:
         mix = audio if isinstance(audio, AudioMix) else AudioMix.create(audio)
         removed = CutsConfig.create(cuts)
         bleeped = CensorConfig.create(censor)
+        moves = EffectsConfig.create(effects)
         shown = visuals if isinstance(visuals, VisualsConfig) else VisualsConfig.create(visuals)
         ratio = AspectRatio(aspect_ratio)
         chosen_layout = Layout(layout)
@@ -222,7 +228,7 @@ class EditConfig:
                 branded = branded.without(emphasis=True)
             return cls(
                 ratio, chosen_layout, False, None, None, analysis, *focus, hook, audio=mix,
-                visuals=shown, brand=branded, cuts=removed, censor=bleeped,
+                visuals=shown, brand=branded, cuts=removed, censor=bleeped, effects=moves,
             )  # fmt: skip
         style: CaptionStyle | DynamicPreset
         if not caption_style:
@@ -249,7 +255,7 @@ class EditConfig:
                 track = str(uuid.UUID(str(caption_track_id)))
         return cls(
             ratio, chosen_layout, True, style, position, analysis, *focus, hook, timing, track,
-            audio=mix, visuals=shown, brand=branded, cuts=removed, censor=bleeped,
+            audio=mix, visuals=shown, brand=branded, cuts=removed, censor=bleeped, effects=moves,
         )  # fmt: skip
 
     @classmethod
@@ -279,16 +285,16 @@ class EditConfig:
             brand=_brand_from_snapshot(snapshot.get("brand")),
             cuts=CutsConfig.from_snapshot(snapshot.get("cuts")),
             censor=CensorConfig.from_snapshot(snapshot.get("censor")),
+            effects=EffectsConfig.from_snapshot(snapshot.get("effects")),
         )
 
     def snapshot(self) -> dict[str, Any]:
         """The exact parameters a render uses, stored on the edit (never future defaults).
 
-        The ``reframe``, ``focus``, ``hook``, ``audio``, ``visuals``, ``brand``, ``cuts`` and
-        ``censor`` keys — and the dynamic-caption keys (renderer, timing, track, safe area) —
-        exist only when used, so every earlier configuration keeps exactly its previous
-        snapshot and fingerprint
-        (repeat requests still deduplicate).
+        The ``reframe``, ``focus``, ``hook``, ``audio``, ``visuals``, ``brand``, ``cuts``,
+        ``censor`` and ``effects`` keys — and the dynamic-caption keys (renderer, timing,
+        track, safe area) — exist only when used, so every earlier configuration keeps exactly
+        its previous snapshot and fingerprint (repeat requests still deduplicate).
         """
         snapshot: dict[str, Any] = {
             "version": CONFIG_VERSION,
@@ -326,6 +332,8 @@ class EditConfig:
             snapshot["cuts"] = self.cuts.snapshot()
         if self.censor is not None:
             snapshot["censor"] = self.censor.snapshot()
+        if self.effects is not None:
+            snapshot["effects"] = self.effects.snapshot()
         return snapshot
 
     def output_seconds(self, clip_seconds: float) -> float:

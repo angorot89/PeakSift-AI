@@ -1,6 +1,6 @@
 // The editor's tool groups and how links (e.g. from an Auto Edit review) open one of them.
 
-export type ToolKey = "style" | "tighten" | "captions" | "opening" | "visuals" | "sound" | "brand";
+export type ToolKey = "style" | "tighten" | "captions" | "opening" | "visuals" | "effects" | "sound" | "brand";
 
 export const TOOLS: { key: ToolKey; label: string }[] = [
   { key: "style", label: "Style" },
@@ -8,6 +8,7 @@ export const TOOLS: { key: ToolKey; label: string }[] = [
   { key: "captions", label: "Captions" },
   { key: "opening", label: "Opening" },
   { key: "visuals", label: "Visuals" },
+  { key: "effects", label: "Effects" },
   { key: "sound", label: "Sound" },
   { key: "brand", label: "Brand" },
 ];
@@ -37,6 +38,9 @@ export function toolMarks(state: {
   /** Tighten: whether parts are left out, and whether they can be rendered. */
   tightened?: boolean;
   cutsInvalid?: boolean;
+  /** Effects: how many, and whether one cannot render. */
+  effects?: number;
+  effectsInvalid?: boolean;
 }): Record<ToolKey, ToolMark> {
   return {
     style: state.awaitingAnalysis ? "attention" : null,
@@ -44,6 +48,7 @@ export function toolMarks(state: {
     captions: state.awaitingWords ? "attention" : null,
     opening: state.hookInvalid ? "attention" : state.hookOn ? "on" : null,
     visuals: state.visualsInvalid ? "attention" : state.visuals > 0 ? "on" : null,
+    effects: state.effectsInvalid ? "attention" : (state.effects ?? 0) > 0 ? "on" : null,
     sound: state.audioActive ? "on" : null,
     brand: state.branded ? "on" : null,
   };

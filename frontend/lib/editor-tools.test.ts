@@ -17,7 +17,7 @@ describe("editor tools", () => {
 
   it("marks what blocks rendering before what is merely in use", () => {
     const idle = { awaitingAnalysis: false, awaitingWords: false, hookOn: false, hookInvalid: false, visuals: 0, visualsInvalid: false, audioActive: false, branded: false };
-    assert.deepEqual(toolMarks(idle), { style: null, tighten: null, captions: null, opening: null, visuals: null, sound: null, brand: null });
+    assert.deepEqual(toolMarks(idle), { style: null, tighten: null, captions: null, opening: null, visuals: null, effects: null, sound: null, brand: null });
     const busy = toolMarks({ ...idle, awaitingWords: true, hookOn: true, hookInvalid: true, visuals: 2, audioActive: true, branded: true });
     assert.equal(busy.captions, "attention");
     assert.equal(busy.opening, "attention");

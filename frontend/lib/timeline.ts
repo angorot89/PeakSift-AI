@@ -85,11 +85,16 @@ export function filmFrameTimes(duration: number, count: number): number[] {
 
 // --- Items: everything a track shows, derived from the editor's own settings -------------------
 
-export type TrackKey = "opening" | "visuals" | "captions" | "sound" | "music";
-export type ItemKind = "hook" | "cutaway" | "pip" | "overlay" | "sfx" | "music";
+export type TrackKey = "opening" | "visuals" | "effects" | "captions" | "sound" | "music";
+export type ItemKind = "hook" | "cutaway" | "pip" | "overlay" | "zoom" | "flash" | "shake" | "sfx" | "music";
 
 /** What an item stands for in the editor's state (never a database id or a copy of it). */
-export type ItemRef = { type: "hook" } | { type: "visual"; key: string } | { type: "sfx"; index: number } | { type: "music" };
+export type ItemRef =
+  | { type: "hook" }
+  | { type: "visual"; key: string }
+  | { type: "effect"; key: string }
+  | { type: "sfx"; index: number }
+  | { type: "music" };
 
 export type TimelineItem = {
   id: string;
@@ -112,6 +117,8 @@ export type TimelineInput = {
   visuals: { key: string; mode: "cutaway" | "pip" | "overlay"; start: number; end: number; name: string }[];
   sfx: { name: string; at: number; seconds: number | null }[];
   music: { name: string; end: number } | null;
+  /** Zooms, flashes and shakes (optional: older callers have none). */
+  effects?: { key: string; kind: "zoom" | "flash" | "shake"; start: number; end: number; name: string }[];
 };
 
 export const KIND_LABELS: Record<ItemKind, string> = {
@@ -119,6 +126,9 @@ export const KIND_LABELS: Record<ItemKind, string> = {
   cutaway: "B-roll",
   pip: "PiP",
   overlay: "Overlay",
+  zoom: "Zoom",
+  flash: "Flash",
+  shake: "Shake",
   sfx: "Sound effect",
   music: "Music",
 };
@@ -156,6 +166,19 @@ export function timelineItems(input: TimelineInput): TimelineItem[] {
       label: KIND_LABELS[v.mode],
       name: v.name,
       ref: { type: "visual", key: v.key },
+    });
+  }
+  for (const e of input.effects ?? []) {
+    items.push({
+      id: `effect:${e.key}`,
+      track: "effects",
+      lane: 0,
+      kind: e.kind,
+      start: clamp(e.start),
+      end: clamp(Math.max(e.start, e.end)),
+      label: KIND_LABELS[e.kind],
+      name: e.name,
+      ref: { type: "effect", key: e.key },
     });
   }
   input.sfx.forEach((cue, index) => {
@@ -213,9 +236,10 @@ export function captionRegions(cues: { start: number; end: number }[], gap = 0.6
 }
 
 /** The editor tool that edits an item. */
-export function toolForItem(ref: ItemRef): "opening" | "visuals" | "sound" {
+export function toolForItem(ref: ItemRef): "opening" | "visuals" | "effects" | "sound" {
   if (ref.type === "hook") return "opening";
   if (ref.type === "visual") return "visuals";
+  if (ref.type === "effect") return "effects";
   return "sound";
 }
 
@@ -228,8 +252,9 @@ export type Edges = { move: boolean; start: boolean; end: boolean };
  * whole file); the hook always starts at 0, so only its end moves; music and captions follow
  * the Short and do not drag. */
 export function editableEdges(kind: ItemKind): Edges {
-  if (kind === "cutaway" || kind === "pip" || kind === "overlay") return { move: true, start: true, end: true };
-  if (kind === "sfx") return { move: true, start: false, end: false };
+  if (kind === "cutaway" || kind === "pip" || kind === "overlay" || kind === "zoom" || kind === "shake")
+    return { move: true, start: true, end: true };
+  if (kind === "sfx" || kind === "flash") return { move: true, start: false, end: false };
   if (kind === "hook") return { move: false, start: false, end: true };
   return { move: false, start: false, end: false };
 }
@@ -285,6 +310,7 @@ export function keyEdit(key: string, shift: boolean, alt: boolean, edges: Edges)
  * captions keep the current time. */
 export function representativeTime(item: Pick<TimelineItem, "start" | "end" | "ref">): number | null {
   if (item.ref.type === "visual") return (item.start + item.end) / 2;
+  if (item.ref.type === "effect") return Math.max(0, item.start - 0.3);
   if (item.ref.type === "sfx") return Math.max(0, item.start - 0.5);
   if (item.ref.type === "hook") return 0;
   return null;
@@ -295,7 +321,7 @@ export const activeAt = (start: number, end: number, t: number) => t >= start &&
 
 /** A tooltip for an item: "B-roll · 0:12.4–0:15.2", "Whoosh · 0:10.2", "Music · Full Short". */
 export function itemTooltip(item: Pick<TimelineItem, "kind" | "label" | "start" | "end">, duration: number): string {
-  if (item.kind === "sfx") return `${item.label} · ${timecode(item.start)}`;
+  if (item.kind === "sfx" || item.kind === "flash") return `${item.label} · ${timecode(item.start)}`;
   if (item.kind === "music" && item.start <= 0.01 && item.end >= duration - 0.01) return `${item.label} · Full Short`;
   return `${item.label} · ${timeRange(item.start, item.end)}`;
 }

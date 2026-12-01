@@ -382,6 +382,13 @@ def _execute(
     if brand is not None:
         extra["brand"] = _prepare_brand(edit, db, store, inputs, config, short_seconds)
 
+    if config.effects is not None:
+        try:  # the same check the API made, against the Short this render produces
+            config.effects.check(short_seconds)
+        except ValueError as error:
+            raise PipelineFailure("invalid_effects", str(error)) from None
+        extra["effects"] = config.effects
+
     composed = composer(
         source,
         store.render_path(edit.id, attempt),

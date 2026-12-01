@@ -137,7 +137,10 @@ between words and cut parts by hand ([docs/tighten.md](docs/tighten.md)), and **
 styles** — 14 presets with six pinned open-licence display fonts ([docs/caption-styles.md](docs/caption-styles.md)), and
 the **starter library** — CC0 sound effects and music, MIT stickers ([docs/media-library.md](docs/media-library.md)), and
 **Censor** — bleep or silence words picked from the clip's word timing, masked in the captions
-([docs/censor.md](docs/censor.md)). The list below still applies to everything else.
+([docs/censor.md](docs/censor.md)). Then, from the completion plan of 1 December 2026
+([docs/completion-plan.md](docs/completion-plan.md)), **Effects** — zoom, flash and shake on the
+Short's timeline ([docs/effects.md](docs/effects.md)). The list below still applies to everything
+else.
 
 **No later milestone has been defined.** Do not start new features (autonomous or scheduled publishing, multi-platform publishing,
 generated images, video, music or sound effects, voice cloning, performance or virality
@@ -269,6 +272,12 @@ split screen, speaker diarization or active-speaker detection, generic object tr
   track, re-checked at the API and at render — never estimated or sent by the editor. The render
   bleeps or silences the clip's audio after Tighten (`censor.py`, video copied untouched in the
   workspace); captions mask the word (first letter kept). No automatic profanity lists.
+- Effects (`docs/effects.md`): an edit's `effects` section lists zooms, flashes and shakes on the
+  Short's timeline, only when used (old fingerprints unchanged); validated and normalized, never
+  repaired (zooms never overlap, nor do shakes). They move the framed picture only
+  (`with_effects`: `zoompan` + `eq` before visuals, the brand and text); only module-formatted
+  numbers reach the filtergraph. The editor mirrors the rules and math in `lib/effects.ts`. No
+  keyframed pan, rotation or motion graphics.
 - Shorts library: a Short is one rendered version (`ClipEdit`); a draft is a clip without a
   version. Its creator-level status is derived only in `services/shorts_library.py` and worded
   only in `lib/shorts-rules.ts` — never re-derive status words on a page. Never call an upload

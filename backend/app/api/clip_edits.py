@@ -41,7 +41,11 @@ from app.schemas.clip_edit import ClipEditPage, ClipEditRead, EditRequest
 from app.schemas.project import MediaDeletionRead
 from app.services import markets
 from app.services.clip_edit.caption_v2 import CaptionFontUnavailable, preset_font_file
-from app.services.clip_edit.composition import supports_captions, supports_visuals
+from app.services.clip_edit.composition import (
+    supports_captions,
+    supports_effects,
+    supports_visuals,
+)
 from app.services.clip_edit.config import (
     OUTPUT_HEIGHT,
     OUTPUT_WIDTH,
@@ -173,6 +177,18 @@ def _require_renderable(db: DbSession, clip: Clip, video: Video, config: EditCon
     if config.cuts is not None:
         try:
             config.cuts.check(float(clip.duration_seconds))
+        except ValueError as error:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)
+            ) from None
+    if config.effects is not None:
+        if not supports_effects(get_settings().ffmpeg_path):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Effects are not available on this server",
+            )
+        try:
+            config.effects.check(config.output_seconds(float(clip.duration_seconds)))
         except ValueError as error:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)
@@ -369,6 +385,9 @@ def create_edit(
             visuals=body.visuals.model_dump(mode="json") if body.visuals else None,
             brand=body.brand.model_dump(mode="json") if body.brand else None,
             cuts=body.cuts.model_dump(mode="json") if body.cuts else None,
+            effects=(
+                body.effects.model_dump(mode="json", exclude_none=True) if body.effects else None
+            ),
             censor=body.censor.model_dump(mode="json") if body.censor else None,
         )
     except ValueError as error:

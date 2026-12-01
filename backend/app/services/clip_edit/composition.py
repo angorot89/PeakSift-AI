@@ -28,6 +28,7 @@ from pathlib import Path
 from app.services.clip_edit.brand_render import BrandLayers, brand_graph, brand_inputs
 from app.services.clip_edit.caption_fonts import WORKSPACE_FONTS_DIR
 from app.services.clip_edit.config import OUTPUT_HEIGHT, OUTPUT_WIDTH, Layout
+from app.services.clip_edit.effects import EffectsConfig, effects_graph
 from app.services.clip_edit.smart_crop import CropPoint, smart_crop_filter
 from app.services.clip_render.renderer import (
     AUDIO_CODEC,
@@ -172,6 +173,23 @@ def supports_visuals(ffmpeg_path: str) -> bool:
     """Whether this FFmpeg build has every filter the visual compositor uses."""
     filters = ffmpeg_filters(ffmpeg_path)
     return filters is not None and VISUAL_FILTERS <= filters
+
+
+EFFECT_FILTERS = frozenset({"zoompan", "eq", "fps", "setsar"})
+
+
+def supports_effects(ffmpeg_path: str) -> bool:
+    """Whether this FFmpeg can draw zooms, flashes and shakes."""
+    filters = ffmpeg_filters(ffmpeg_path)
+    return filters is not None and EFFECT_FILTERS <= filters
+
+
+def with_effects(graph: str, effects: EffectsConfig, fps: float) -> str:
+    """The framing graph with the effects applied to its output (still labelled ``[framed]``)."""
+    if not graph.endswith("[framed]"):
+        raise ValueError("The framing graph must end in [framed]")
+    chain = effects_graph(effects, fps, OUTPUT_WIDTH, OUTPUT_HEIGHT)
+    return f"{graph[: -len('[framed]')]}[base];[base]{chain}[framed]"
 
 
 def require_caption_rendering(ffmpeg_path: str, font_family: str) -> None:
@@ -344,6 +362,7 @@ def compose_short(
     audio: Path | None = None,
     visuals: Sequence[VisualLayer] | None = None,
     brand: BrandLayers | None = None,
+    effects: EffectsConfig | None = None,
 ) -> ComposedShort:
     """Render ``source`` (a generated clip) as a 1080 × 1920 short into ``target``.
 
@@ -386,6 +405,13 @@ def compose_short(
             )
         except ValueError:
             raise RenderError("invalid_path", "The framing path is not valid") from None
+
+    if effects is not None:
+        # Zoom, flash and shake move the framed picture only: visuals and text stay put.
+        if not supports_effects(options.ffmpeg_path):
+            raise RenderError("effects_unavailable", "This server's FFmpeg cannot draw effects")
+        fps = source_meta.fps if source_meta.fps and source_meta.fps > 0 else 30.0
+        video_graph = with_effects(video_graph or layout_filter(layout), effects, fps)
 
     visual_inputs: list[str] = []
     visual_graph, visual_label = None, "[framed]"

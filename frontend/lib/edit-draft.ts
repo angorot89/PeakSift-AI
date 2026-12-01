@@ -4,6 +4,7 @@
 import type { AudioRequest, DuckingStrength } from "@/lib/audio-mix";
 import type { CaptionTiming, DynamicPreset, HookPosition, HookStyle } from "@/lib/captions";
 import { censorFromConfiguration, NO_CENSOR, type CensorState } from "./censor.ts";
+import { effectsFromConfiguration, type EffectItem } from "./effects.ts";
 import { cutsFromConfiguration, type Range } from "./cuts.ts";
 import type { CaptionPosition, PickableLayout } from "@/lib/edits";
 import type {
@@ -42,6 +43,8 @@ export type EditorDraft = {
   cuts: Range[];
   /** Censored words (bleeped or silenced, masked in the captions). */
   censor: CensorState;
+  /** Zooms, flashes and shakes (the Short's timeline). */
+  effects: EffectItem[];
 };
 
 export const DEFAULT_DRAFT: EditorDraft = {
@@ -63,6 +66,7 @@ export const DEFAULT_DRAFT: EditorDraft = {
   brand: null,
   cuts: [],
   censor: NO_CENSOR,
+  effects: [],
 };
 
 /** The analysis and word track the editor would use today (to say when a stored one differs). */
@@ -211,6 +215,7 @@ export function draftFromConfiguration(configuration: Snapshot | null | undefine
   draft.visuals = visualsFrom(config.visuals);
   draft.cuts = cutsFromConfiguration(config);
   draft.censor = censorFromConfiguration(config);
+  draft.effects = effectsFromConfiguration(config);
   const brand = obj(config.brand);
   if (brand) {
     const kept = { ...brand };

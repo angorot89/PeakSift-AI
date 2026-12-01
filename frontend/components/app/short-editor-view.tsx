@@ -20,6 +20,7 @@ import {
   Sparkles,
   Type,
   Wand2,
+  Zap,
 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
@@ -37,7 +38,9 @@ import { PublishToYouTube } from "@/components/app/editor/publish-dialog";
 import { VersionList } from "@/components/app/editor/versions";
 import { EditorTimeline, VideoTrack } from "@/components/app/editor/timeline/timeline";
 import { setMediaTime } from "@/lib/use-audio-preview";
-import { CaptionsTrack, MusicTrack, OpeningTrack, SoundTrack, VisualsTrack, type ItemEdit } from "@/components/app/editor/timeline/tracks";
+import { CaptionsTrack, EffectsTrack, MusicTrack, OpeningTrack, SoundTrack, VisualsTrack, type ItemEdit } from "@/components/app/editor/timeline/tracks";
+import { EffectsPanel } from "@/components/app/editor/effects-panel";
+import { effectName, effectProblem, effectsInvalid, effectsRequest, effectsSummary, type EffectItem } from "@/lib/effects";
 import { heardPeaks } from "@/components/app/editor/audio-timeline";
 import {
   editableEdges,
@@ -180,6 +183,7 @@ const TOOL_ICONS: Record<ToolKey, typeof Crop> = {
   captions: Captions,
   opening: Type,
   visuals: ImageIcon,
+  effects: Zap,
   sound: Music,
   brand: Palette,
 };
@@ -243,6 +247,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   const [waveforms, setWaveforms] = useState<Record<string, number[]>>({});
   const [audioLimits, setAudioLimits] = useState<AudioUploadLimits | null>(null);
   const [visuals, setVisuals] = useState<VisualElementDraft[]>([]);
+  const [effects, setEffects] = useState<EffectItem[]>([]);
   // Tighten: parts of the clip left out (clip time), which came from pauses, and split marks.
   const [tighten, setTighten] = useState<TightenState>({ cuts: [], pauseCuts: [], splits: [], pauseSeconds: DEFAULT_PAUSE_SECONDS });
   const [words, setWords] = useState<TimedWord[] | null>(null);
@@ -306,6 +311,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     const loaded = { cuts: draft.cuts, pauseCuts: [], splits: [], pauseSeconds: DEFAULT_PAUSE_SECONDS };
     setTighten(wordsRef.current ? withRecognizedPauses(loaded, wordsRef.current, clip.duration_seconds) : loaded);
     setCensor(draft.censor);
+    setEffects(draft.effects);
   }, [clip.duration_seconds]);
   const hydrate = useCallback(
     (configuration: Record<string, unknown> | null | undefined, label: string, href?: string, from?: EditOrigin | null) => {
@@ -781,6 +787,10 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   const censorAudio = useMemo(() => censorRanges(censorShown, clipSeconds), [censorShown, clipSeconds]);
   const shownCues = useMemo(() => (cues && censorShown.length ? maskCues(cues, censorShown) : cues), [cues, censorShown]);
   useCensorPreview(mode === "preview" ? previewVideo : null, censorAudio, censor.sound);
+  // Effects: zooms, flashes and shakes on the Short's timeline (sent only when there are some).
+  const effectsSection = useMemo(() => effectsRequest(effects), [effects]);
+  const effectsBad = useMemo(() => effectsInvalid(effects, shortSeconds), [effects, shortSeconds]);
+  const previewEffects = useMemo(() => ({ items: effects, toShort: timeMap?.toShort }), [effects, timeMap]);
   const request: EditRequest = useMemo(
     () => ({
       aspect_ratio: "9:16",
@@ -810,9 +820,10 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       ...(brand ? { brand } : {}),
       ...(cuts.length ? { cuts: { removed: cuts } } : {}),
       ...(censorSection ? { censor: censorSection } : {}),
+      ...(effectsSection ? { effects: effectsSection } : {}),
       ...(origin?.template ? { origin_template_id: origin.template.id } : {}),
     }),
-    [layout, manual, smart, captions, preset, position, timing, trackReady, trackId, analysisDone, analysisId, focus, hookOn, hookText, hookStyle, hookPosition, hookDuration, audioRequest, visualsRequest, brand, cuts, censorSection, origin],
+    [layout, manual, smart, captions, preset, position, timing, trackReady, trackId, analysisDone, analysisId, focus, hookOn, hookText, hookStyle, hookPosition, hookDuration, audioRequest, visualsRequest, brand, cuts, censorSection, effectsSection, origin],
   );
   // An approximate audio preview with the video as its clock (the render is authoritative).
   const previewPlan: PreviewPlan | null = useMemo(() => {
@@ -833,7 +844,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   const awaitingWords = captions && timing === "aligned_word" && !trackReady;
   const hookLength = [...normalizeHookText(hookText)].length;
   const hookInvalid = hookOn && (hookLength === 0 || hookLength > (spec?.hook.max_chars ?? 60));
-  const blocked = awaitingAnalysis || awaitingWords || hookInvalid || visualsInvalid || cutsInvalid;
+  const blocked = awaitingAnalysis || awaitingWords || hookInvalid || visualsInvalid || cutsInvalid || effectsBad;
   const hookPreview: HookPreview | null =
     hookOn && !hookInvalid
       ? { text: normalizeHookText(hookText), style: hookStyle, position: hookPosition, duration: hookDuration }
@@ -935,7 +946,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     hook_enabled: hookOn,
   })}${audioLabel ? ` · ${audioLabel}` : ""}${visuals.length ? ` · ${visualsSummary(visuals.length)}` : ""}${
     cuts.length ? ` · ${formatSeconds(clipSeconds - shortSeconds)} tightened` : ""
-  }${censorSection ? ` · ${censorSection.words.length} ${censorSection.words.length === 1 ? "word" : "words"} ${censor.sound === "bleep" ? "bleeped" : "silenced"}` : ""}`;
+  }${effects.length ? ` · ${effectsSummary(effects.length)}` : ""}${censorSection ? ` · ${censorSection.words.length} ${censorSection.words.length === 1 ? "word" : "words"} ${censor.sound === "bleep" ? "bleeped" : "silenced"}` : ""}`;
 
   const audioById = new Map((audioAssets ?? []).map((a) => [a.id, a]));
   const visualById = new Map((visualAssets ?? []).map((a) => [a.id, a]));
@@ -954,6 +965,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       const asset = audioById.get(cue.asset_id);
       return { name: asset?.display_name.replace(/\.[a-z0-9]+$/i, "") ?? "Sound effect", at: cue.at_seconds, seconds: asset?.duration_seconds ?? null };
     }),
+    effects: effects.map((e) => ({ key: e.key, kind: e.kind, start: e.start, end: e.end, name: effectName(e) })),
     music: audio.music
       ? {
           name: musicAsset?.display_name ?? "Music",
@@ -1006,6 +1018,33 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
         },
       };
     }
+    if (ref.type === "effect") {
+      const effect = effects.find((e) => e.key === ref.key);
+      if (!effect) return null;
+      const length = item.end - item.start;
+      const flash = effect.kind === "flash";
+      const at = (s: number, e: number) =>
+        effects.map((x) => (x.key === ref.key ? { ...x, start: s, end: flash ? Math.round((s + length) * 100) / 100 : e } : x));
+      return {
+        edges,
+        // A flash may start up to the very end (it is cut there), like a sound effect.
+        bounds: flash ? { duration: shortSeconds + length, minLength: 0 } : { duration: shortSeconds, minLength: effect.kind === "zoom" ? 0.3 : 0.2, ...(effect.kind === "shake" ? { maxLength: 5 } : {}) },
+        snapPoints,
+        validate: (s, e) => {
+          const next = at(s, e);
+          return effectProblem(next.find((x) => x.key === ref.key)!, next, shortSeconds);
+        },
+        commit: (s, e) => {
+          setTimelineMessage("");
+          edit(setEffects)(at(s, e));
+        },
+        remove: () => {
+          edit(setEffects)(effects.filter((x) => x.key !== ref.key));
+          setTimelineSelected(null);
+          setTimelineMessage(`${item.label} removed.`);
+        },
+      };
+    }
     if (ref.type === "sfx") {
       const length = item.end - item.start;
       return {
@@ -1047,7 +1086,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       setTool(toolForItem(item.ref));
       // The preview shows it: a visual on screen, a sound effect about to play, the hook.
       const at = representativeTime(item);
-      if (at !== null && previewVideo) setMediaTime(previewVideo, at);
+      if (at !== null && previewVideo) setMediaTime(previewVideo, timeMap ? timeMap.toClip(at) : at);
     },
     editFor,
     onMessage: setTimelineMessage,
@@ -1068,6 +1107,8 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     branded: Boolean(brand),
     tightened: cuts.length > 0 || censor.words.length > 0,
     cutsInvalid,
+    effects: effects.length,
+    effectsInvalid: effectsBad,
   });
   const wordTimingNote = (
     trackRunning ? (
@@ -1372,6 +1413,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                       framing={framing}
                       overlay={overlay}
                       onVideo={setPreviewVideo}
+                      effects={previewEffects}
                       badge={
                         framing.kind === "center" ? (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-caption font-medium text-white backdrop-blur-sm">
@@ -1387,6 +1429,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                       layout={smart ? "center_crop" : layout}
                       overlay={overlay}
                       onVideo={setPreviewVideo}
+                      effects={previewEffects}
                     />
                   )}
                 </div>
@@ -1586,6 +1629,19 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                 />
               </div>
             </div>
+            <div {...toolPanelProps(`${id}-tool`, "effects", tool === "effects")} className="focus-visible:outline-none">
+              <EffectsPanel
+                effects={effects}
+                onChange={edit(setEffects)}
+                duration={shortSeconds}
+                playhead={nowOnShort}
+                selectedKey={timelineSelected?.startsWith("effect:") ? timelineSelected.slice("effect:".length) : null}
+                onSelect={(key) => setTimelineSelected(`effect:${key}`)}
+                onSeek={(t) => {
+                  if (previewVideo) setMediaTime(previewVideo, timeMap ? timeMap.toClip(t) : t);
+                }}
+              />
+            </div>
             <div {...toolPanelProps(`${id}-tool`, "visuals", tool === "visuals")} className="focus-visible:outline-none">
               <VisualsPanel
                 projectId={project.id}
@@ -1697,6 +1753,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
               />
               <OpeningTrack items={items.filter((i) => i.track === "opening")} actions={timelineActions} onAdd={onTrack("opening")} />
               <VisualsTrack items={items.filter((i) => i.track === "visuals")} actions={timelineActions} onAdd={onTrack("visuals")} />
+              <EffectsTrack items={items.filter((i) => i.track === "effects")} actions={timelineActions} onAdd={onTrack("effects")} />
               <CaptionsTrack
                 enabled={captions}
                 cues={timeMap && shownCues ? shortCues(shownCues, timeMap.toShort) : shownCues}

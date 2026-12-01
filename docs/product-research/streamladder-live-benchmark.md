@@ -190,5 +190,6 @@ Particle Pack, Fluent Emoji's formats.
    timeline → more caption styles and open-licence fonts → the built-in starter library (sounds,
    loops, stickers, overlays) → zoom, flash and shake → word censoring and the platform preview.
    Built so far: Tighten ([tighten.md](../tighten.md)), caption styles
-   ([caption-styles.md](../caption-styles.md)) and the starter library without animated overlays
-   ([media-library.md](../media-library.md)).
+   ([caption-styles.md](../caption-styles.md)), the starter library with animated overlays
+   ([media-library.md](../media-library.md)), Censor ([censor.md](../censor.md)) and Effects
+   ([effects.md](../effects.md)). The rest is in the [completion plan](../completion-plan.md).

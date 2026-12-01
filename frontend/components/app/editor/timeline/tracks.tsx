@@ -1,6 +1,6 @@
 "use client";
 
-import { Captions, ImageIcon, Music, Plus, Sparkles, Type, type LucideIcon } from "lucide-react";
+import { Captions, ImageIcon, Music, Plus, Sparkles, Type, Zap, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { Waveform } from "@/components/app/editor/audio-timeline";
 import { TimelineTrack, useTimelineScale } from "@/components/app/editor/timeline/timeline";
@@ -27,6 +27,9 @@ const KIND_STYLE: Record<ItemKind, string> = {
   cutaway: "border-info/60 bg-info/20 text-sky-50",
   pip: "border-violet/60 bg-violet/20 text-violet-50",
   overlay: "border-violet/60 bg-violet/20 text-violet-50",
+  zoom: "border-warning/70 bg-warning/20 text-amber-50",
+  flash: "border-white/70 bg-white/25 text-white",
+  shake: "border-danger/60 bg-danger/20 text-rose-50",
   sfx: "border-success/70 bg-success/30 text-emerald-50",
   music: "border-success/40 bg-success/10 text-emerald-100",
 };
@@ -306,6 +309,10 @@ export function VisualsTrack({ items, actions, onAdd }: { items: TimelineItem[];
       empty={{ text: "No visuals added", action: "Add visual", onAction: onAdd }}
     />
   );
+}
+
+export function EffectsTrack({ items, actions, onAdd }: { items: TimelineItem[]; actions: TrackActions; onAdd: () => void }) {
+  return <ItemsTrack label="Effects" icon={Zap} items={items} actions={actions} empty={{ text: "No effects", action: "Add effect", onAction: onAdd }} />;
 }
 
 export function SoundTrack({ items, actions, onAdd }: { items: TimelineItem[]; actions: TrackActions; onAdd: () => void }) {

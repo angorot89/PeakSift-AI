@@ -203,6 +203,7 @@ class SpyComposer:
         heartbeat,
         crop_points=None,
         focus=None,
+        effects=None,
     ):
         self.calls.append(
             {
@@ -214,6 +215,7 @@ class SpyComposer:
                 "caption_font": caption_font,
                 "crop_points": crop_points,
                 "focus": focus,
+                "effects": effects,
             }
         )
         self.captions_text = (workspace / "captions.ass").read_text() if captions else None

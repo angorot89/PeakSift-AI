@@ -138,6 +138,31 @@ class CensorRequest(BaseModel):
     words: Annotated[list[StrictInt], Field(max_length=200)]
 
 
+class EffectItem(BaseModel):
+    """One zoom, flash or shake on the Short's timeline (seconds). The server checks the rest:
+    lengths, levels, overlaps and that it fits the Short."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["zoom", "flash", "shake"]
+    at: Annotated[float, Field(allow_inf_nan=False)] | None = None  # flash
+    start: Annotated[float, Field(allow_inf_nan=False)] | None = None
+    end: Annotated[float, Field(allow_inf_nan=False)] | None = None
+    level: Annotated[float, Field(allow_inf_nan=False)] | None = None  # zoom
+    x: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] | None = None
+    y: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] | None = None
+    style: Literal["punch", "smooth"] | None = None  # zoom
+    strength: Literal["light", "strong"] | None = None  # shake
+
+
+class EffectsRequest(BaseModel):
+    """Zooms, flashes and shakes, applied to the framed picture under visuals and text."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    items: Annotated[list[EffectItem], Field(max_length=40)]
+
+
 class EditRequest(BaseModel):
     """The only editing options a client can send. Unknown fields are rejected, and every
     value must come from an allow-list — no filters, fonts, paths, URLs or FFmpeg flags."""
@@ -180,6 +205,8 @@ class EditRequest(BaseModel):
     cuts: CutsRequest | None = None
     # Optional censored words (bleep or silence, masked captions); omitted keeps the speech.
     censor: CensorRequest | None = None
+    # Optional zooms, flashes and shakes; omitted renders the picture exactly as before.
+    effects: EffectsRequest | None = None
     # Display only: the creator's template these settings started from (recorded as the new
     # version's origin; never part of the configuration or its fingerprint).
     origin_template_id: uuid.UUID | None = None

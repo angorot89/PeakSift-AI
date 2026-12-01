@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { VideoClockContext } from "@/components/app/editor/caption-layer";
 import { PreviewControls } from "@/components/app/editor/preview-controls";
 import type { Layout } from "@/lib/edits";
+import type { EffectItem } from "@/lib/effects";
 import { clampedCenter, cropCenterAt, cropGeometry, type CropKeyframe } from "@/lib/reframe";
+import { useEffectsPreview } from "@/lib/use-effects-preview";
 
 /** The 9:16 frame both the live preview and the rendered short sit in. */
 export function NineBySixteenFrame({ children, label }: { children: ReactNode; label: string }) {
@@ -30,6 +32,7 @@ type PreviewProps = {
   overlay?: ReactNode;
   /** Receives the playing preview video (the editor's audio preview follows its clock). */
   onVideo?: (video: HTMLVideoElement | null) => void;
+  effects?: PreviewEffects;
 };
 
 /**
@@ -37,6 +40,27 @@ type PreviewProps = {
  * It shows layout and caption placement; it is labelled as a preview because the server's
  * FFmpeg render (blur strength, exact glyph shapes) is the authoritative result.
  */
+/** Zooms, flashes and shakes shown in the preview, on the Short's timeline. */
+export type PreviewEffects = { items: readonly EffectItem[]; toShort?: (clipTime: number) => number };
+
+/** The picture layer (the video and its framing): effects move it, never the text and visuals
+ * drawn over it — as in the render. The flash is a white layer inside it. */
+function Picture({ video, effects, children }: { video: HTMLVideoElement | null; effects?: PreviewEffects; children: ReactNode }) {
+  const [picture, setPicture] = useState<HTMLDivElement | null>(null);
+  const [flash, setFlash] = useState<HTMLDivElement | null>(null);
+  useEffectsPreview(video, picture, flash, effects?.items ?? NO_EFFECTS, effects?.toShort);
+  return (
+    <div ref={setPicture} className="absolute inset-0 overflow-hidden" style={{ transformOrigin: "0 0" }}>
+      {children}
+      {effects?.items.some((e) => e.kind === "flash") ? (
+        <div ref={setFlash} aria-hidden="true" className="pointer-events-none absolute inset-0 bg-white" style={{ opacity: 0 }} />
+      ) : null}
+    </div>
+  );
+}
+
+const NO_EFFECTS: readonly EffectItem[] = [];
+
 /** The frame plus its controls; this is what goes full screen, so overlays come along. */
 function PreviewShell({ video, children }: { video: HTMLVideoElement | null; children: ReactNode }) {
   const [shell, setShell] = useState<HTMLDivElement | null>(null);
@@ -57,7 +81,7 @@ function togglePlayback(element: HTMLVideoElement | null) {
   else element.pause();
 }
 
-export function PreviewStage({ clipSrc, layout, overlay, onVideo }: PreviewProps) {
+export function PreviewStage({ clipSrc, layout, overlay, onVideo, effects }: PreviewProps) {
   const front = useRef<HTMLVideoElement | null>(null);
   const back = useRef<HTMLVideoElement>(null);
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
@@ -98,6 +122,7 @@ export function PreviewStage({ clipSrc, layout, overlay, onVideo }: PreviewProps
   return (
     <PreviewShell video={video}>
     <NineBySixteenFrame label="Live preview of the edit settings">
+      <Picture video={video} effects={effects}>
       {layout === "blur_background" ? (
         <video
           ref={back}
@@ -120,6 +145,7 @@ export function PreviewStage({ clipSrc, layout, overlay, onVideo }: PreviewProps
         onClick={() => togglePlayback(front.current)}
         className={`absolute inset-0 size-full cursor-pointer ${layout === "center_crop" ? "object-cover" : "object-contain"}`}
       />
+      </Picture>
       <VideoClockContext.Provider value={front}>{overlay}</VideoClockContext.Provider>
     </NineBySixteenFrame>
     </PreviewShell>
@@ -150,6 +176,7 @@ export function ReframedPreview({
   overlay,
   badge,
   onVideo,
+  effects,
 }: {
   clipSrc: string;
   sourceWidth: number;
@@ -159,6 +186,7 @@ export function ReframedPreview({
   overlay?: ReactNode;
   badge?: ReactNode;
   onVideo?: (video: HTMLVideoElement | null) => void;
+  effects?: PreviewEffects;
 }) {
   const video = useRef<HTMLVideoElement | null>(null);
   const [element, setElement] = useState<HTMLVideoElement | null>(null);
@@ -219,6 +247,7 @@ export function ReframedPreview({
   return (
     <PreviewShell video={element}>
       <NineBySixteenFrame label="Live preview of the edit settings">
+        <Picture video={element} effects={effects}>
         <video
           ref={videoRef}
           playsInline
@@ -233,6 +262,7 @@ export function ReframedPreview({
               : { left: 0, top: "50%", width: "100%", aspectRatio: `${sourceWidth} / ${sourceHeight}` }
           }
         />
+        </Picture>
         <VideoClockContext.Provider value={video}>{overlay}</VideoClockContext.Provider>
         {badge ? <div className="absolute top-2.5 left-2.5 max-w-[calc(100%-1.25rem)]">{badge}</div> : null}
       </NineBySixteenFrame>
