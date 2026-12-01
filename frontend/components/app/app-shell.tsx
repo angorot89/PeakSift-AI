@@ -262,7 +262,7 @@ function SidebarContent({
         <AskButton collapsed={collapsed} onNavigate={onNavigate} />
         {user ? (
           <Menu
-            label={`Account: ${user.email}`}
+            label={collapsed ? `Account: ${user.email}` : `${name} ${user.email}, account menu`}
             side="above"
             align="start"
             className="w-full"

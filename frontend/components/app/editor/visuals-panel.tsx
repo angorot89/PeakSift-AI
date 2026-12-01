@@ -904,7 +904,7 @@ function ElementEditor({
             max={asset?.duration_seconds ?? undefined}
             onChange={(v) => set({ asset_offset_seconds: v })}
           />
-          <label className="flex h-9 cursor-pointer items-center gap-2 text-caption text-foreground">
+          <label className="flex h-9 cursor-pointer items-center gap-2 text-caption text-foreground pointer-coarse:h-11">
             <input type="checkbox" checked={element.loop} onChange={(event) => set({ loop: event.target.checked })} className="size-4 accent-[var(--accent)]" />
             Loop the video
           </label>

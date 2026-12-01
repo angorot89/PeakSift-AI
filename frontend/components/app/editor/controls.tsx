@@ -1,5 +1,6 @@
 "use client";
 
+import { Switch } from "@/components/ui/switch";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import {
@@ -174,25 +175,7 @@ export function CaptionSwitch({ checked, onChange }: { checked: boolean; onChang
           Burned in, with the spoken word emphasised
         </p>
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-labelledby="captions-switch-label"
-        aria-describedby="captions-switch-hint"
-        onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-          checked ? "border-accent bg-accent" : "border-border-strong bg-surface-3"
-        }`}
-      >
-        <span className="sr-only">{checked ? "On" : "Off"}</span>
-        <span
-          aria-hidden="true"
-          className={`inline-block size-[18px] rounded-full bg-white shadow transition-transform duration-150 ${
-            checked ? "translate-x-[22px]" : "translate-x-[2px]"
-          }`}
-        />
-      </button>
+      <Switch checked={checked} onChange={onChange} labelledBy="captions-switch-label" describedBy="captions-switch-hint" />
     </div>
   );
 }

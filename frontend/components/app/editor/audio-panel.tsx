@@ -1,5 +1,6 @@
 "use client";
 
+import { Switch } from "@/components/ui/switch";
 import { revealInPanel } from "@/lib/reveal";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useShortTime } from "@/components/app/editor/caption-layer";
@@ -56,23 +57,7 @@ function SwitchRow({ label, hint, checked, onChange, icon }: { label: string; hi
           {hint}
         </p>
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-labelledby={`${id}-label`}
-        aria-describedby={`${id}-hint`}
-        onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
-          checked ? "border-accent bg-accent" : "border-border-strong bg-surface-3"
-        }`}
-      >
-        <span className="sr-only">{checked ? "On" : "Off"}</span>
-        <span
-          aria-hidden="true"
-          className={`inline-block size-[18px] rounded-full bg-white shadow transition-transform duration-150 ${checked ? "translate-x-[22px]" : "translate-x-[2px]"}`}
-        />
-      </button>
+      <Switch checked={checked} onChange={onChange} labelledBy={`${id}-label`} describedBy={`${id}-hint`} />
     </div>
   );
 }
@@ -408,7 +393,7 @@ export function AudioPanel({
                       type="button"
                       onClick={() => set({ sfx: value.sfx.filter((_, i) => i !== index) })}
                       aria-label={`Remove sound effect ${index + 1}`}
-                      className="inline-flex size-9 shrink-0 items-center justify-center rounded-control text-muted transition-colors hover:bg-surface-3 hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
+                      className="inline-flex size-9 shrink-0 items-center justify-center rounded-control text-muted transition-colors hover:bg-surface-3 hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:size-11"
                     >
                       <Trash2 aria-hidden="true" className="size-4" />
                     </button>
@@ -450,7 +435,7 @@ export function AudioPanel({
                 ],
               })
             }
-            className="inline-flex h-9 items-center gap-1.5 rounded-control border border-border-strong bg-surface-2 px-3 text-small font-medium text-foreground transition-colors hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-9 items-center gap-1.5 rounded-control border border-border-strong bg-surface-2 px-3 text-small font-medium text-foreground transition-colors hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:h-11"
           >
             <Plus aria-hidden="true" className="size-3.5" />
             Add sound effect

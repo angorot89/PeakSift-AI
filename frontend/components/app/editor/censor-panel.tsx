@@ -105,7 +105,7 @@ export function CensorPanel({
                     key={word.i}
                     type="button"
                     aria-pressed={on}
-                    aria-label={`${word.text}${cut ? ", cut by Tighten" : ""}`}
+                    aria-label={`${on ? `${maskWord(word.text)}, ` : ""}${word.text}${cut ? ", cut by Tighten" : ""}`}
                     onClick={() => {
                       onChange(toggleWord(state, word.i, trackId));
                       onSeek(word.start);

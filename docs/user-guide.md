@@ -40,12 +40,9 @@ step.
     choice and a one-line reason, with **Edit** to open that tool in the editor. Then **Use this
     edit** (renders it), **Continue to editor** (change things first) or **Try another**.
 11. **Fine-tune in the editor.** The preview is the centre of the screen (play, seek, mute, full
-    screen). Five tools: **Style** (layout and framing — Smart reframe follows visible faces,
-    or set a focal point), **Captions** (on/off, Focus · Punch · Minimal · Boxed, position;
-    word-synced captions need **Generate word sync** once), **Opening** (a short hook line),
-    **Visuals** (your images and B-roll as cutaways, picture-in-picture or overlays) and
-    **Sound** (levels, music with ducking, sound effects). A dot on a tool means it adds
-    something, or needs attention before rendering.
+    screen), with the timeline below it. Eight tools: **Style**, **Tighten**, **Captions**,
+    **Opening**, **Visuals**, **Effects**, **Sound** and **Brand** (see *The editor's tools*
+    below). A dot on a tool means it adds something, or needs attention before rendering.
 12. **Render.** **Render Short** produces a 1080 × 1920 MP4. Nothing is saved until you render:
     each render is kept as its own **version**, and earlier versions stay. When it is ready,
     play it and **Download short**.
@@ -59,6 +56,38 @@ step.
 Coming back later, **Home** shows **Continue working** (one card per project with its next
 step), your recent Shorts and projects. A short **Getting started** checklist appears until your
 first Short is ready (dismiss it any time; it does not come back).
+
+## The editor's tools
+
+- **Style** — the layout. **Smart reframe** follows visible faces (or set a focal point),
+  **Center crop**, **Blur background**, **Fit**, and for streams and gameplay **Split facecam**
+  (your camera on top, the game below) or **Facecam corner** (the game fills the screen, your
+  camera on top). For the facecam layouts, drag the two boxes over your camera and over the game
+  (or move them with the arrow keys) and size them with their sliders; they keep their shape, so
+  nothing is stretched.
+- **Tighten** — **Remove pauses** cuts the silences between words (choose how long a pause must
+  be), and you can split and delete parts by hand. **Censor words** below it: tap words to bleep
+  or silence them; the captions show them as `f***`.
+- **Captions** — on or off, 14 styles, and their position. Word-synced styles need **Generate
+  word sync** once. **Fix words**: tap a word the captions got wrong and type how it should read —
+  only the captions change, never your transcript.
+- **Opening** — a short hook line over the first seconds, and **Play a moment first**: find your
+  best moment in the preview, **Use the preview's moment**, and it plays as a 2–5 s teaser before
+  the Short starts from the beginning.
+- **Visuals** — your images and B-roll as cutaways, picture-in-picture or overlays, plus the
+  built-in stickers and animated overlays of the starter library.
+- **Effects** — **Add zoom**, **Add flash** or **Add shake** at the playhead, then drag them on
+  the timeline. A zoom can punch in or ease in, towards any part of the frame. Captions and the
+  hook never move.
+- **Sound** — levels, music with ducking, sound effects; your own uploads or the starter
+  library's sounds and music.
+- **Brand** — your brand and templates, and the **Handle tag**: your @handle in a corner for the
+  first 3 seconds or the whole Short.
+
+**See it in** (above the preview) draws TikTok, Shorts or Reels buttons over the preview and
+tells you if your captions or hook may sit under them — it is never part of the video. The
+**timeline** shows the Short: drag and resize visuals and effects, move sound effects, change the
+hook's end; anything that cannot work goes back with the reason.
 
 ## Auto Edit — what it does
 
@@ -232,7 +261,8 @@ changes a template for you.
   touch anything already published to YouTube.
 - **Your media is private:** only you can play or download your uploads, visuals, clips and
   shorts. Upload only footage, images and music you own or are allowed to use — PeakSift
-  never searches or downloads media for you.
+  never searches the internet for media. Its starter library (sounds, music, stickers,
+  overlays) is CC0 or MIT: free to use in your videos without a credit.
 - **The editor continues where you were:** it opens with your newest version's settings (or
   the version or draft you came from); **Reset** starts over. Settings are kept only by
   rendering — each render is a new version.
