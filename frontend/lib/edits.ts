@@ -7,6 +7,7 @@ import { effectsFromConfiguration, effectsKey, effectsSummary, type EffectReques
 import { regionsFromConfiguration, regionsKey, type Regions } from "@/lib/facecam";
 import { correctionsFromConfiguration, correctionsKey } from "@/lib/corrections";
 import { handleFromConfiguration, handleKey, type HandleCorner, type HandleTiming } from "@/lib/handle";
+import { teaserFromConfiguration, teaserKey } from "@/lib/teaser";
 import { cutsFromConfiguration, cutsKey, type Range } from "@/lib/cuts";
 import { stageRanks } from "@/lib/status-sync";
 
@@ -56,6 +57,8 @@ export type EditRequest = {
   corrections?: { track_id: string; words: { i: number; text: string }[] };
   /** The @handle tag in a corner. */
   handle?: { text: string; corner: HandleCorner; timing: HandleTiming };
+  /** The hook clip: a range of the clip (clip time) played first. */
+  teaser?: { start: number; end: number };
   /** Zooms, flashes and shakes on the Short's timeline. */
   effects?: { items: EffectRequest[] };
   /** Display only: the template these settings started from. */
@@ -208,9 +211,10 @@ export function describeEdit(edit: Described) {
   const tightened = cutsFromConfiguration(edit.configuration).length ? " · Tightened" : "";
   const censored = censorFromConfiguration(edit.configuration).words.length ? " · Censored" : "";
   const fixed = correctionsFromConfiguration(edit.configuration).trackId ? " · Words fixed" : "";
+  const teased = teaserFromConfiguration(edit.configuration) ? " · Teaser" : "";
   const effectCount = effectsFromConfiguration(edit.configuration).length;
   const effects = effectCount ? ` · ${effectsSummary(effectCount)}` : "";
-  return `${layoutLabel(edit.layout)} · ${captionSummary(edit)}${audio ? ` · ${audio}` : ""}${visuals ? ` · ${visuals}` : ""}${tightened}${censored}${fixed}${effects}`;
+  return `${layoutLabel(edit.layout)} · ${captionSummary(edit)}${audio ? ` · ${audio}` : ""}${visuals ? ` · ${visuals}` : ""}${tightened}${censored}${fixed}${teased}${effects}`;
 }
 
 const round3 = (value: number | null | undefined) => (value == null ? null : Math.round(value * 1000) / 1000);
@@ -257,7 +261,8 @@ export function sameSettings(edit: ClipEdit, request: EditRequest) {
       effectsKey(effectsFromConfiguration(request.effects ? { effects: request.effects } : null)) &&
     correctionsKey(correctionsFromConfiguration(edit.configuration)) ===
       correctionsKey(correctionsFromConfiguration(request.corrections ? { corrections: request.corrections } : null)) &&
-    handleKey(handleFromConfiguration(edit.configuration)) === handleKey(handleFromConfiguration(request.handle ? { handle: request.handle } : null))
+    handleKey(handleFromConfiguration(edit.configuration)) === handleKey(handleFromConfiguration(request.handle ? { handle: request.handle } : null)) &&
+    teaserKey(teaserFromConfiguration(edit.configuration)) === teaserKey(teaserFromConfiguration(request.teaser ? { teaser: request.teaser } : null))
   );
 }
 

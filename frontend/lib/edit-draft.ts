@@ -8,6 +8,7 @@ import { effectsFromConfiguration, type EffectItem } from "./effects.ts";
 import { regionsFromConfiguration, type Regions } from "./facecam.ts";
 import { correctionsFromConfiguration, NO_CORRECTIONS, type CorrectionsState } from "./corrections.ts";
 import { handleFromConfiguration, NO_HANDLE, type HandleState } from "./handle.ts";
+import { teaserFromConfiguration, type Teaser } from "./teaser.ts";
 import { cutsFromConfiguration, type Range } from "./cuts.ts";
 import type { CaptionPosition, PickableLayout } from "@/lib/edits";
 import type {
@@ -54,6 +55,8 @@ export type EditorDraft = {
   corrections: CorrectionsState;
   /** The @handle tag. */
   handle: HandleState;
+  /** The hook clip played first (clip time), or null. */
+  teaser: Teaser | null;
 };
 
 export const DEFAULT_DRAFT: EditorDraft = {
@@ -79,6 +82,7 @@ export const DEFAULT_DRAFT: EditorDraft = {
   regions: null,
   corrections: NO_CORRECTIONS,
   handle: NO_HANDLE,
+  teaser: null,
 };
 
 /** The analysis and word track the editor would use today (to say when a stored one differs). */
@@ -231,6 +235,7 @@ export function draftFromConfiguration(configuration: Snapshot | null | undefine
   draft.regions = regionsFromConfiguration(config);
   draft.corrections = correctionsFromConfiguration(config);
   draft.handle = handleFromConfiguration(config);
+  draft.teaser = teaserFromConfiguration(config);
   const brand = obj(config.brand);
   if (brand) {
     const kept = { ...brand };

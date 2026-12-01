@@ -44,6 +44,8 @@ import { CaptionsTrack, EffectsTrack, MusicTrack, OpeningTrack, SoundTrack, Visu
 import { EffectsPanel } from "@/components/app/editor/effects-panel";
 import { CorrectionsPanel } from "@/components/app/editor/corrections-panel";
 import { HandleLayer, HandleTagPanel } from "@/components/app/editor/handle-tag";
+import { TeaserPanel } from "@/components/app/editor/teaser-panel";
+import { teaserCues, teaserProblem, teaserRequest, teaserSeconds, type Teaser } from "@/lib/teaser";
 import { handleInvalid, handleRequest, NO_HANDLE, type HandleState } from "@/lib/handle";
 import { correctCues, correctedWords, correctionsInvalid, correctionsRequest, NO_CORRECTIONS, type CorrectionsState } from "@/lib/corrections";
 import { PlatformOverlay, PlatformPicker } from "@/components/app/editor/platform-overlay";
@@ -258,6 +260,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   const [audioLimits, setAudioLimits] = useState<AudioUploadLimits | null>(null);
   const [visuals, setVisuals] = useState<VisualElementDraft[]>([]);
   const [effects, setEffects] = useState<EffectItem[]>([]);
+  const [teaser, setTeaser] = useState<Teaser | null>(null);
   const [regions, setRegions] = useState<Regions | null>(null);
   // Tighten: parts of the clip left out (clip time), which came from pauses, and split marks.
   const [tighten, setTighten] = useState<TightenState>({ cuts: [], pauseCuts: [], splits: [], pauseSeconds: DEFAULT_PAUSE_SECONDS });
@@ -326,6 +329,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     setCensor(draft.censor);
     setCorrections(draft.corrections);
     setHandle(draft.handle);
+    setTeaser(draft.teaser);
     setEffects(draft.effects);
     setRegions(draft.regions);
   }, [clip.duration_seconds]);
@@ -730,29 +734,59 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   // Tighten: the Short's own timeline (what is kept, back to back). Everything placed on the
   // timeline — the hook, visuals, sounds — uses it; captions come from the clip's words.
   const clipSeconds = clip.duration_seconds;
-  const { cuts, kept, shortSeconds, timeMap, cutsInvalid } = useMemo(() => {
+  // Hook clip: a teaser plays first. Its clip moment may also play later, so the preview tracks
+  // which part is playing (`playingTeaser`) and every seek goes through `timeMap.seek`.
+  const playingTeaser = useRef(false);
+  const { cuts, kept, shortSeconds, timeMap, cutsInvalid, place } = useMemo(() => {
     const removed = tighten.cuts;
-    const seconds = removed.length ? outputDuration(removed, clipSeconds) : clipSeconds;
-    const map: ShortTimeMap | null = removed.length
-      ? { toShort: (t: number) => toOutput(removed, t), toClip: (t: number) => toSource(removed, clipSeconds, t), seconds }
-      : null;
+    const base = removed.length ? outputDuration(removed, clipSeconds) : clipSeconds;
+    const mainToShort = (t: number) => (removed.length ? toOutput(removed, t) : t);
+    const mainToClip = (s: number) => (removed.length ? toSource(removed, clipSeconds, s) : s);
+    const shift = teaserSeconds(teaser);
+    let map: ShortTimeMap | null = null;
+    if (teaser) {
+      map = {
+        toShort: (t: number) =>
+          playingTeaser.current && t >= teaser.start - 0.05 && t <= teaser.end + 0.05
+            ? Math.min(shift, Math.max(0, t - teaser.start))
+            : shift + mainToShort(t),
+        toClip: (s: number) => (s < shift ? teaser.start + s : mainToClip(s - shift)),
+        seek: (video: HTMLMediaElement, s: number) => {
+          playingTeaser.current = s < shift;
+          setMediaTime(video, s < shift ? teaser.start + s : mainToClip(s - shift));
+        },
+        seconds: shift + base,
+      };
+    } else if (removed.length) {
+      map = { toShort: mainToShort, toClip: mainToClip, seconds: base };
+    }
     return {
       cuts: removed,
       kept: keptRanges(removed, clipSeconds),
-      shortSeconds: seconds,
+      shortSeconds: shift + base,
       timeMap: map,
       cutsInvalid: cutsProblem(removed, clipSeconds) !== null,
+      // Clip time → Short time for drawing (the clip's own place, after any teaser): pure.
+      place: (t: number) => shift + mainToShort(t),
     };
-  }, [tighten.cuts, clipSeconds]);
+  }, [tighten.cuts, clipSeconds, teaser]);
   // The preview plays only what is kept: a removed part is skipped, and playback stops at the end.
   useEffect(() => {
     const video = previewVideo;
-    if (!video || !cuts.length || mode !== "preview") return;
+    if (!video || (!cuts.length && !teaser) || mode !== "preview") return;
     if (!kept.length) return;
     const lastEnd = kept[kept.length - 1][1];
     let frame = 0;
     const check = () => {
       const t = video.currentTime;
+      if (teaser && playingTeaser.current) {
+        // The teaser plays first; at its end the clip starts from its first kept moment.
+        if (t >= teaser.end - 0.02 || t < teaser.start - 0.1) {
+          playingTeaser.current = false;
+          setMediaTime(video, kept[0][0]);
+        }
+        return;
+      }
       if (t >= lastEnd - 0.02 && lastEnd < clipSeconds - 0.02) {
         if (!video.paused) video.pause();
         if (Math.abs(t - lastEnd) > 0.03) setMediaTime(video, lastEnd);
@@ -767,7 +801,11 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     };
     const onPlay = () => {
       cancelAnimationFrame(frame);
-      if (video.currentTime >= lastEnd - 0.05) setMediaTime(video, kept[0][0]);
+      if (!playingTeaser.current && video.currentTime >= lastEnd - 0.05) {
+        // From the end, play again from the start of the Short (the teaser, if there is one).
+        playingTeaser.current = !!teaser;
+        setMediaTime(video, teaser ? teaser.start : kept[0][0]);
+      }
       frame = requestAnimationFrame(loop);
     };
     const onPause = () => cancelAnimationFrame(frame);
@@ -782,10 +820,22 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       video.removeEventListener("pause", onPause);
       video.removeEventListener("seeked", check);
     };
-  }, [previewVideo, cuts, kept, mode, clipSeconds]);
+  }, [previewVideo, cuts, kept, mode, clipSeconds, teaser]);
+  // A new teaser starts the preview at the beginning of the Short, where it plays.
+  useEffect(() => {
+    if (!previewVideo || !teaser || mode !== "preview") return;
+    playingTeaser.current = true;
+    setMediaTime(previewVideo, teaser.start);
+  }, [previewVideo, teaser, mode]);
   const nowOnShort = () => {
     const t = previewVideo?.currentTime ?? 0;
     return timeMap ? timeMap.toShort(t) : t;
+  };
+  /** Moves the preview to a moment of the Short (through the teaser when there is one). */
+  const seekShort = (t: number) => {
+    if (!previewVideo) return;
+    if (timeMap?.seek) timeMap.seek(previewVideo, t);
+    else setMediaTime(previewVideo, timeMap ? timeMap.toClip(t) : t);
   };
 
   // Automatic framing can render only from a completed analysis of this clip.
@@ -861,9 +911,10 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       ...(effectsSection ? { effects: effectsSection } : {}),
       ...(correctionsSection ? { corrections: correctionsSection } : {}),
       ...(handleSection ? { handle: handleSection } : {}),
+      ...(teaser ? { teaser: teaserRequest(teaser)! } : {}),
       ...(origin?.template ? { origin_template_id: origin.template.id } : {}),
     }),
-    [layout, manual, smart, captions, preset, position, timing, trackReady, trackId, analysisDone, analysisId, focus, hookOn, hookText, hookStyle, hookPosition, hookDuration, audioRequest, visualsRequest, brand, cuts, censorSection, effectsSection, correctionsSection, handleSection, facecamLayout, regions, origin],
+    [layout, manual, smart, captions, preset, position, timing, trackReady, trackId, analysisDone, analysisId, focus, hookOn, hookText, hookStyle, hookPosition, hookDuration, audioRequest, visualsRequest, brand, cuts, censorSection, effectsSection, correctionsSection, handleSection, teaser, facecamLayout, regions, origin],
   );
   // An approximate audio preview with the video as its clock (the render is authoritative).
   const previewPlan: PreviewPlan | null = useMemo(() => {
@@ -884,7 +935,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   const awaitingWords = captions && timing === "aligned_word" && !trackReady;
   const hookLength = [...normalizeHookText(hookText)].length;
   const hookInvalid = hookOn && (hookLength === 0 || hookLength > (spec?.hook.max_chars ?? 60));
-  const blocked = awaitingAnalysis || awaitingWords || hookInvalid || visualsInvalid || cutsInvalid || effectsBad || regionsInvalid || correctionsBad || handleInvalid(handle);
+  const blocked = awaitingAnalysis || awaitingWords || hookInvalid || visualsInvalid || cutsInvalid || effectsBad || regionsInvalid || correctionsBad || handleInvalid(handle) || teaserProblem(teaser, clipSeconds) !== null;
   const hookPreview: HookPreview | null =
     hookOn && !hookInvalid
       ? { text: normalizeHookText(hookText), style: hookStyle, position: hookPosition, duration: hookDuration }
@@ -1141,7 +1192,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       setTool(toolForItem(item.ref));
       // The preview shows it: a visual on screen, a sound effect about to play, the hook.
       const at = representativeTime(item);
-      if (at !== null && previewVideo) setMediaTime(previewVideo, timeMap ? timeMap.toClip(at) : at);
+      if (at !== null) seekShort(at);
     },
     editFor,
     onMessage: setTimelineMessage,
@@ -1728,6 +1779,19 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
               ) : (
                 <Skeleton className="h-24 rounded-block" />
               )}
+              <div className="mt-6 border-t border-border pt-6">
+                <TeaserPanel
+                  teaser={teaser}
+                  onChange={edit(setTeaser)}
+                  clipSeconds={clipSeconds}
+                  clipTime={() => previewVideo?.currentTime ?? 0}
+                  onPreview={() => {
+                    if (!previewVideo) return;
+                    seekShort(0);
+                    void previewVideo.play().catch(() => {});
+                  }}
+                />
+              </div>
               <div className="mt-4">
                 <HookIdeas
                   projectId={project.id}
@@ -1755,7 +1819,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                 selectedKey={timelineSelected?.startsWith("effect:") ? timelineSelected.slice("effect:".length) : null}
                 onSelect={(key) => setTimelineSelected(`effect:${key}`)}
                 onSeek={(t) => {
-                  if (previewVideo) setMediaTime(previewVideo, timeMap ? timeMap.toClip(t) : t);
+                  seekShort(t);
                 }}
               />
             </div>
@@ -1865,8 +1929,9 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                 src={clipContentUrl(clip.id)}
                 toClip={timeMap?.toClip}
                 marks={timeMap ? [
-                  ...kept.slice(1).map(([start]) => ({ at: timeMap.toShort(start), kind: "join" as const })),
-                  ...tighten.splits.filter((s) => !cuts.some(([a, b]) => s > a && s < b)).map((s) => ({ at: timeMap.toShort(s), kind: "split" as const })),
+                  ...(teaser ? [{ at: teaserSeconds(teaser), kind: "join" as const }] : []),
+                  ...kept.slice(1).map(([start]) => ({ at: place(start), kind: "join" as const })),
+                  ...tighten.splits.filter((s) => !cuts.some(([a, b]) => s > a && s < b)).map((s) => ({ at: place(s), kind: "split" as const })),
                 ] : tighten.splits.map((s) => ({ at: s, kind: "split" as const }))}
               />
               <OpeningTrack items={items.filter((i) => i.track === "opening")} actions={timelineActions} onAdd={onTrack("opening")} />
@@ -1874,7 +1939,13 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
               <EffectsTrack items={items.filter((i) => i.track === "effects")} actions={timelineActions} onAdd={onTrack("effects")} />
               <CaptionsTrack
                 enabled={captions}
-                cues={timeMap && shownCues ? shortCues(shownCues, timeMap.toShort) : shownCues}
+                cues={
+                  shownCues && teaser
+                    ? teaserCues(shownCues, teaser, (t) => place(t) - teaserSeconds(teaser), (cue) => place(cue.end) - place(cue.start) >= 0.001)
+                    : timeMap && shownCues
+                      ? shortCues(shownCues, place)
+                      : shownCues
+                }
                 selected={timelineSelected === "captions"}
                 onSelect={() => {
                   setTimelineSelected("captions");

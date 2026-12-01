@@ -114,7 +114,8 @@ export function PreviewControls({
         aria-valuetext={`${clock(time)} of ${clock(duration)}`}
         onChange={(event) => {
           const value = Number(event.target.value);
-          if (video) seek(video, map ? map.toClip(value) : value);
+          if (video && map?.seek) map.seek(video, value);
+          else if (video) seek(video, map ? map.toClip(value) : value);
         }}
         className="h-1.5 min-w-0 flex-1 cursor-pointer accent-[var(--accent)] pointer-coarse:h-11"
       />

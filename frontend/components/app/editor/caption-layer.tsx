@@ -19,7 +19,13 @@ export const VideoClockContext = createContext<RefObject<HTMLVideoElement | null
 /** With Tighten: how the clip's time maps onto the Short's (shorter) timeline. The hook,
  * visuals, logo, sounds and the timeline are on the Short's timeline; captions come from the
  * clip's own words, in the clip's time. Absent when nothing is cut. */
-export type ShortTimeMap = { toShort: (t: number) => number; toClip: (t: number) => number; seconds: number };
+export type ShortTimeMap = {
+  toShort: (t: number) => number;
+  toClip: (t: number) => number;
+  seconds: number;
+  /** With a teaser a clip moment plays twice: seek through this so the preview knows which. */
+  seek?: (video: HTMLMediaElement, shortTime: number) => void;
+};
 export const ShortTimeContext = createContext<ShortTimeMap | null>(null);
 
 /** The Short's time of a clip time (the same time when nothing is cut). */

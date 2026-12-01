@@ -145,8 +145,9 @@ Shorts or Reels buttons drawn over the editor's preview, editor only
 and Facecam corner from two boxes on the source ([docs/facecam-layouts.md](docs/facecam-layouts.md)),
 and **caption corrections** — the creator's text for misheard words, captions only
 ([docs/caption-corrections.md](docs/caption-corrections.md)), and the **handle tag** — the
-creator's @handle in a corner ([docs/handle-tag.md](docs/handle-tag.md)). The list below still
-applies to everything else.
+creator's @handle in a corner ([docs/handle-tag.md](docs/handle-tag.md)), and the **hook clip** —
+a moment of the clip plays first as a teaser ([docs/hook-clip.md](docs/hook-clip.md)). The list
+below still applies to everything else.
 
 **No later milestone has been defined.** Do not start new features (autonomous or scheduled publishing, multi-platform publishing,
 generated images, video, music or sound effects, voice cloning, performance or virality
@@ -289,6 +290,11 @@ split screen, speaker diarization or active-speaker detection, generic object tr
   slot's shape on the real source — checked at the API (clip size) and at render (probed size),
   never stretched or repaired; exact crop → cover → crop graphs. No per-scene layouts or
   automatic face boxes.
+- Hook clip (`docs/hook-clip.md`): an edit's `teaser` section is a 1–5 s clip range played first,
+  only when used (old fingerprints and render paths unchanged). It is the start of the Short's
+  timeline: placed items keep Short time; source data (words, phrases, crop path, censored
+  ranges) is copied into every piece it falls in (`ShortTimeline`). In the editor every preview
+  seek goes through `timeMap.seek` (a clip moment can play twice).
 - Caption corrections (`docs/caption-corrections.md`): an edit's `corrections` section maps word
   positions of one completed word timing track to the creator's text, only when used. Only the
   captions change (never the transcript or timing); times come from the track, re-checked at the

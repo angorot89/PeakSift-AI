@@ -195,7 +195,7 @@ export function EditorTimeline({
   duration: number;
   video: HTMLVideoElement | null;
   /** Tighten: the timeline shows the Short (what is kept, back to back) over the clip's video. */
-  timeMap?: { toShort: (t: number) => number; toClip: (t: number) => number } | null;
+  timeMap?: { toShort: (t: number) => number; toClip: (t: number) => number; seek?: (video: HTMLMediaElement, t: number) => void } | null;
   /** A short status after an edit on the timeline (e.g. a move that was undone). */
   message?: string;
   /** Small screens: what is selected, and a way to its settings (they sit above the timeline). */
@@ -248,7 +248,8 @@ export function EditorTimeline({
 
   const seek = (seconds: number) => {
     const at = Math.min(safe, Math.max(0, seconds));
-    if (video) setMediaTime(video, toClip ? toClip(at) : at);
+    if (video && timeMap?.seek) timeMap.seek(video, at);
+    else if (video) setMediaTime(video, toClip ? toClip(at) : at);
   };
   const timeAt = (clientX: number) => {
     const box = canvasRef.current?.getBoundingClientRect();
