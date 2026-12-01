@@ -135,14 +135,21 @@ def check_words(
 
 
 def audio_ranges(
-    words: Sequence[CensoredWord], clip_seconds: float, cuts: CutsConfig | None = None
+    words: Sequence[CensoredWord],
+    clip_seconds: float,
+    cuts: CutsConfig | None = None,
+    timeline: Any = None,
 ) -> list[tuple[float, float]]:
     """Where the audio is censored, on the Short's timeline: padded, merged, clipped; a word
-    that Tighten removed needs nothing."""
+    that Tighten removed needs nothing. With a teaser (``timeline``), a word is censored in
+    every place it is heard."""
     spans: list[tuple[float, float]] = []
     for word in words:
         start = max(0.0, word.start - PAD_BEFORE_SECONDS)
         end = min(clip_seconds, word.end + PAD_AFTER_SECONDS)
+        if timeline is not None:
+            spans += [(round(s, 3), round(e, 3)) for s, e in timeline.spans(start, end)]
+            continue
         if cuts is not None:
             span = cuts.span(start, end)
             if span is None:

@@ -251,8 +251,17 @@ def _execute(
             config.cuts.check(clip_seconds)
         except ValueError as error:
             raise PipelineFailure("invalid_cuts", str(error)) from None
-        if crop_points is not None:
+        if crop_points is not None and config.teaser is None:
             crop_points = remap_crop_points(config.cuts, crop_points, clip_seconds)
+    timeline = None
+    if config.teaser is not None:  # the hook clip plays first, then the (tightened) clip
+        try:
+            config.teaser.check(clip_seconds)
+        except ValueError as error:
+            raise PipelineFailure("invalid_teaser", str(error)) from None
+        timeline = config.timeline(clip_seconds)
+        if crop_points is not None:
+            crop_points = timeline.remap_crop_points(crop_points)
     short_seconds = config.output_seconds(clip_seconds)  # the Short's own timeline
     censored = None
     if config.censor is not None:  # real word timing only, re-checked before use
@@ -276,12 +285,13 @@ def _execute(
         source = store.storage.fetch(clip.storage_key, inputs)
     except (ObjectNotFound, InvalidStorageKey):
         raise PipelineFailure("clip_missing", "The source clip file is missing") from None
-    if config.cuts is not None:
-        # Tighten first: everything after this works on the kept parts, back to back.
+    if config.cuts is not None or timeline is not None:
+        # Tighten first: everything after this works on the kept parts, back to back (with a
+        # teaser, its range plays first).
         source = tighten_clip(
             source,
             workspace,
-            config.cuts.kept(clip_seconds),
+            timeline.kept if timeline is not None else config.cuts.kept(clip_seconds),
             render_options_from(settings),
             heartbeat=lambda: _heartbeat(edit, db, task_id),
         )
@@ -290,7 +300,7 @@ def _execute(
         source = censor_clip(
             source,
             workspace,
-            audio_ranges(censored, clip_seconds, config.cuts),
+            audio_ranges(censored, clip_seconds, config.cuts, timeline),
             config.censor.sound,
             render_options_from(settings),
             heartbeat=lambda: _heartbeat(edit, db, task_id),
@@ -312,7 +322,16 @@ def _execute(
             spans = [(c.start, c.end, c.text) for c in cues]
             texts = caption_texts(spans, corrected, shown_censored)
             cues = [Cue(c.start, c.end, text) for c, text in zip(cues, texts, strict=True)]
-        if config.cuts is not None:
+        if timeline is not None:
+            cues = sorted(
+                (
+                    Cue(*span, cue.text)
+                    for cue in cues
+                    for span in timeline.spans(cue.start, cue.end)
+                ),
+                key=lambda cue: cue.start,
+            )
+        elif config.cuts is not None:
             cues = [
                 Cue(*span, cue.text)
                 for cue in cues
@@ -719,6 +738,7 @@ def _dynamic_cues(
             timing=config.caption_timing,
             track_id=config.caption_track_id,
             cuts=config.cuts,
+            timeline=config.timeline(float(edit.clip.duration_seconds)),
             censored=censored,
             corrected=corrected,
         )

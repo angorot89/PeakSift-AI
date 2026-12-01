@@ -21,6 +21,7 @@ from app.services.clip_edit.cuts import CutsConfig
 from app.services.clip_edit.effects import EffectsConfig
 from app.services.clip_edit.facecam import FACECAM_LAYOUTS, FacecamRegions
 from app.services.clip_edit.handle import HandleConfig
+from app.services.clip_edit.teaser import ShortTimeline, TeaserConfig
 from app.services.visuals.config import VisualsConfig
 
 if TYPE_CHECKING:
@@ -160,6 +161,9 @@ class EditConfig:
     corrections: CorrectionsConfig | None = None
     # Optional @handle tag in a corner (the opening or the whole Short); None draws none.
     handle: HandleConfig | None = None
+    # Optional hook clip: a range of the clip played first, as the start of the Short's
+    # timeline (see teaser.py); None starts with the clip, exactly as before.
+    teaser: TeaserConfig | None = None
 
     @property
     def caption_renderer(self) -> str | None:
@@ -199,6 +203,7 @@ class EditConfig:
         regions: "dict[str, Any] | FacecamRegions | None" = None,
         corrections: "dict[str, Any] | CorrectionsConfig | None" = None,
         handle: "dict[str, Any] | HandleConfig | None" = None,
+        teaser: "dict[str, Any] | TeaserConfig | None" = None,
     ) -> "EditConfig":
         """Validate against the allow-lists (ValueError otherwise) and normalize."""
         from app.services.clip_edit.brand import BrandConfig
@@ -223,6 +228,7 @@ class EditConfig:
         moves = EffectsConfig.create(effects)
         fixes = CorrectionsConfig.create(corrections)
         tag = HandleConfig.create(handle)
+        first = TeaserConfig.create(teaser)
         shown = visuals if isinstance(visuals, VisualsConfig) else VisualsConfig.create(visuals)
         ratio = AspectRatio(aspect_ratio)
         chosen_layout = Layout(layout)
@@ -249,7 +255,7 @@ class EditConfig:
             return cls(
                 ratio, chosen_layout, False, None, None, analysis, *focus, hook, audio=mix,
                 visuals=shown, brand=branded, cuts=removed, censor=bleeped, effects=moves,
-                regions=boxes, corrections=fixes, handle=tag,
+                regions=boxes, corrections=fixes, handle=tag, teaser=first,
             )  # fmt: skip
         style: CaptionStyle | DynamicPreset
         if not caption_style:
@@ -277,7 +283,7 @@ class EditConfig:
         return cls(
             ratio, chosen_layout, True, style, position, analysis, *focus, hook, timing, track,
             audio=mix, visuals=shown, brand=branded, cuts=removed, censor=bleeped, effects=moves,
-            regions=boxes, corrections=fixes, handle=tag,
+            regions=boxes, corrections=fixes, handle=tag, teaser=first,
         )  # fmt: skip
 
     @classmethod
@@ -315,6 +321,7 @@ class EditConfig:
             ),
             corrections=CorrectionsConfig.from_snapshot(snapshot.get("corrections")),
             handle=HandleConfig.from_snapshot(snapshot.get("handle")),
+            teaser=TeaserConfig.from_snapshot(snapshot.get("teaser")),
         )
 
     def snapshot(self) -> dict[str, Any]:
@@ -369,11 +376,22 @@ class EditConfig:
             snapshot["corrections"] = self.corrections.snapshot()
         if self.handle is not None:
             snapshot["handle"] = self.handle.snapshot()
+        if self.teaser is not None:
+            snapshot["teaser"] = self.teaser.snapshot()
         return snapshot
 
     def output_seconds(self, clip_seconds: float) -> float:
         """How long the Short's own timeline is (before an appended end card)."""
+        timeline = self.timeline(clip_seconds)
+        if timeline is not None:
+            return timeline.duration
         return self.cuts.output_duration(clip_seconds) if self.cuts else clip_seconds
+
+    def timeline(self, clip_seconds: float) -> ShortTimeline | None:
+        """With a teaser: the Short as pieces of the clip (teaser first); None otherwise."""
+        if self.teaser is None:
+            return None
+        return ShortTimeline.build(clip_seconds, self.cuts, self.teaser)
 
     def fingerprint(self) -> str:
         """sha256 of the canonical JSON snapshot: equal configurations, equal fingerprints."""

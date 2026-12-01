@@ -12,6 +12,7 @@ Lines are fitted to the preset's real rendered width inside the General Social S
 """
 
 import uuid
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -163,6 +164,7 @@ def dynamic_cues(
     timing: CaptionTiming,
     track_id: str | uuid.UUID | None,
     cuts: CutsConfig | None = None,
+    timeline: Any = None,
     censored: list[CensoredWord] | None = None,
     corrected: list[CorrectedWord] | None = None,
 ) -> list[WordCue]:
@@ -170,7 +172,10 @@ def dynamic_cues(
     removed parts *before* they are grouped, so a cue never spans a join's old pause.
     ``censored`` words are masked (``f***``) in clip time, before anything moves."""
     clip_seconds = float(clip.duration_seconds)
-    duration = cuts.output_duration(clip_seconds) if cuts else clip_seconds
+    if timeline is not None:  # a teaser: source data is copied into every piece it falls in
+        duration = timeline.duration
+    else:
+        duration = cuts.output_duration(clip_seconds) if cuts else clip_seconds
     try:
         rules = rules_for(preset, caption_placement(position).margin_h, settings.caption_fonts_dir)
     except CaptionFontUnavailable:
@@ -191,7 +196,9 @@ def dynamic_cues(
         if corrected or censored:
             texts = caption_texts(spans, corrected, censored)
             spans = [(s, e, t) for (s, e, _), t in zip(spans, texts, strict=True)]
-        if cuts is not None:
+        if timeline is not None:
+            spans = sorted((*span, text) for s, e, text in spans for span in timeline.spans(s, e))
+        elif cuts is not None:
             spans = [(*span, text) for s, e, text in spans if (span := cuts.span(s, e)) is not None]
         return phrase_cues(spans, clip_duration=duration, rules=rules)
     track = db.get(CaptionTrack, uuid.UUID(str(track_id))) if track_id else None
@@ -220,6 +227,8 @@ def dynamic_cues(
     if corrected or censored:
         texts = caption_texts([(w.start, w.end, w.text) for w in source], corrected, censored)
         source = [SourceWord(t, w.start, w.end) for w, t in zip(source, texts, strict=True)]
-    if cuts is not None:
+    if timeline is not None:
+        source = timeline.remap_words(source, lambda w, start, end: SourceWord(w.text, start, end))
+    elif cuts is not None:
         source = remap_words(cuts, source, lambda w, start, end: SourceWord(w.text, start, end))
     return build_word_cues(source, clip_duration=duration, rules=rules)

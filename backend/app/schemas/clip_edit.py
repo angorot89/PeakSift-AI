@@ -211,6 +211,15 @@ class HandleRequest(BaseModel):
     timing: Literal["opening", "whole"] = "opening"
 
 
+class TeaserRequest(BaseModel):
+    """The hook clip: a range of the clip (seconds of the clip) played first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    start: Annotated[float, Field(allow_inf_nan=False)]
+    end: Annotated[float, Field(allow_inf_nan=False)]
+
+
 class EditRequest(BaseModel):
     """The only editing options a client can send. Unknown fields are rejected, and every
     value must come from an allow-list — no filters, fonts, paths, URLs or FFmpeg flags."""
@@ -261,6 +270,8 @@ class EditRequest(BaseModel):
     corrections: CorrectionsRequest | None = None
     # Optional @handle tag; omitted draws none.
     handle: HandleRequest | None = None
+    # Optional hook clip (teaser) played first; omitted starts with the clip.
+    teaser: TeaserRequest | None = None
     # Display only: the creator's template these settings started from (recorded as the new
     # version's origin; never part of the configuration or its fingerprint).
     origin_template_id: uuid.UUID | None = None
