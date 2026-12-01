@@ -184,6 +184,23 @@ class EffectsRequest(BaseModel):
     items: Annotated[list[EffectItem], Field(max_length=40)]
 
 
+class CorrectedWordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    i: StrictInt
+    text: Annotated[str, Field(max_length=200)]
+
+
+class CorrectionsRequest(BaseModel):
+    """The creator's text for words of a completed word timing track of this clip (by position
+    ``i``). Only the captions change; times always come from that track."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    track_id: uuid.UUID
+    words: Annotated[list[CorrectedWordRequest], Field(max_length=300)]
+
+
 class EditRequest(BaseModel):
     """The only editing options a client can send. Unknown fields are rejected, and every
     value must come from an allow-list — no filters, fonts, paths, URLs or FFmpeg flags."""
@@ -230,6 +247,8 @@ class EditRequest(BaseModel):
     censor: CensorRequest | None = None
     # Optional zooms, flashes and shakes; omitted renders the picture exactly as before.
     effects: EffectsRequest | None = None
+    # Optional caption corrections (the creator's own words); omitted shows words as recognized.
+    corrections: CorrectionsRequest | None = None
     # Display only: the creator's template these settings started from (recorded as the new
     # version's origin; never part of the configuration or its fingerprint).
     origin_template_id: uuid.UUID | None = None

@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from app.services.audio_mix.config import AudioMix
 from app.services.clip_edit.censor import CensorConfig
+from app.services.clip_edit.corrections import CorrectionsConfig
 from app.services.clip_edit.cuts import CutsConfig
 from app.services.clip_edit.effects import EffectsConfig
 from app.services.clip_edit.facecam import FACECAM_LAYOUTS, FacecamRegions
@@ -153,6 +154,9 @@ class EditConfig:
     effects: EffectsConfig | None = None
     # Facecam layouts only: the two boxes on the source frame (see facecam.py).
     regions: FacecamRegions | None = None
+    # Optional caption corrections: the creator's text for words of a word timing track (the
+    # captions change, never the transcript); None shows the words as recognized.
+    corrections: CorrectionsConfig | None = None
 
     @property
     def caption_renderer(self) -> str | None:
@@ -190,6 +194,7 @@ class EditConfig:
         censor: "dict[str, Any] | CensorConfig | None" = None,
         effects: "dict[str, Any] | list | EffectsConfig | None" = None,
         regions: "dict[str, Any] | FacecamRegions | None" = None,
+        corrections: "dict[str, Any] | CorrectionsConfig | None" = None,
     ) -> "EditConfig":
         """Validate against the allow-lists (ValueError otherwise) and normalize."""
         from app.services.clip_edit.brand import BrandConfig
@@ -212,6 +217,7 @@ class EditConfig:
         removed = CutsConfig.create(cuts)
         bleeped = CensorConfig.create(censor)
         moves = EffectsConfig.create(effects)
+        fixes = CorrectionsConfig.create(corrections)
         shown = visuals if isinstance(visuals, VisualsConfig) else VisualsConfig.create(visuals)
         ratio = AspectRatio(aspect_ratio)
         chosen_layout = Layout(layout)
@@ -238,7 +244,7 @@ class EditConfig:
             return cls(
                 ratio, chosen_layout, False, None, None, analysis, *focus, hook, audio=mix,
                 visuals=shown, brand=branded, cuts=removed, censor=bleeped, effects=moves,
-                regions=boxes,
+                regions=boxes, corrections=fixes,
             )  # fmt: skip
         style: CaptionStyle | DynamicPreset
         if not caption_style:
@@ -266,7 +272,7 @@ class EditConfig:
         return cls(
             ratio, chosen_layout, True, style, position, analysis, *focus, hook, timing, track,
             audio=mix, visuals=shown, brand=branded, cuts=removed, censor=bleeped, effects=moves,
-            regions=boxes,
+            regions=boxes, corrections=fixes,
         )  # fmt: skip
 
     @classmethod
@@ -302,6 +308,7 @@ class EditConfig:
                 if snapshot.get("layout") in FACECAM_LAYOUTS
                 else None
             ),
+            corrections=CorrectionsConfig.from_snapshot(snapshot.get("corrections")),
         )
 
     def snapshot(self) -> dict[str, Any]:
@@ -352,6 +359,8 @@ class EditConfig:
             snapshot["censor"] = self.censor.snapshot()
         if self.effects is not None:
             snapshot["effects"] = self.effects.snapshot()
+        if self.corrections is not None:
+            snapshot["corrections"] = self.corrections.snapshot()
         return snapshot
 
     def output_seconds(self, clip_seconds: float) -> float:

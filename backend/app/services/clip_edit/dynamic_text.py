@@ -30,6 +30,12 @@ from app.services.clip_edit.caption_v2 import CaptionFontUnavailable, rules_for
 from app.services.clip_edit.captions import SourceSegment, build_cues
 from app.services.clip_edit.censor import CensorConfig, CensoredWord, check_words, mask_texts
 from app.services.clip_edit.config import CaptionPosition, CaptionTiming, DynamicPreset
+from app.services.clip_edit.corrections import (
+    CorrectedWord,
+    CorrectionsConfig,
+    check_corrections,
+    correct_texts,
+)
 from app.services.clip_edit.cuts import CutsConfig, remap_words
 from app.services.clip_edit.dynamic_cues import (
     SourceWord,
@@ -98,6 +104,55 @@ def censored_words(
         ) from None
 
 
+def corrected_words(
+    clip: Clip, db: Session, settings: Settings, corrections: CorrectionsConfig
+) -> list[CorrectedWord]:
+    """The words an edit corrects, read from their completed word timing track of this clip
+    and re-checked (DynamicCaptionError otherwise)."""
+    track = db.get(CaptionTrack, uuid.UUID(corrections.track_id))
+    if track is None or track.clip_id != clip.id or track.status != CaptionTrackStatus.COMPLETED:
+        raise DynamicCaptionError(
+            "corrected_words_unavailable",
+            "The word timing of the corrected words is not available; generate it again",
+        )
+    rows = db.execute(
+        select(
+            CaptionWord.sequence_index,
+            CaptionWord.start_time,
+            CaptionWord.end_time,
+            CaptionWord.text,
+        ).where(
+            CaptionWord.caption_track_id == track.id,
+            CaptionWord.sequence_index.in_(corrections.positions),
+        )
+    ).all()
+    try:
+        return check_corrections(
+            [tuple(row) for row in rows],
+            corrections,
+            float(clip.duration_seconds),
+            settings.caption_timing_tolerance_seconds,
+        )
+    except ValueError:
+        raise DynamicCaptionError(
+            "corrected_words_unavailable", "A corrected word is not in this clip's word timing"
+        ) from None
+
+
+def caption_texts(
+    spans: list[tuple[float, float, str]],
+    corrected: list[CorrectedWord] | None,
+    censored: list[CensoredWord] | None,
+) -> list[str]:
+    """Caption texts with the creator's corrections, then the censored words masked."""
+    texts = [text for _, _, text in spans]
+    if corrected:
+        texts = correct_texts(spans, corrected)
+    if censored:
+        texts = mask_texts([(s, e, t) for (s, e, _), t in zip(spans, texts, strict=True)], censored)
+    return texts
+
+
 def dynamic_cues(
     clip: Clip,
     db: Session,
@@ -109,6 +164,7 @@ def dynamic_cues(
     track_id: str | uuid.UUID | None,
     cuts: CutsConfig | None = None,
     censored: list[CensoredWord] | None = None,
+    corrected: list[CorrectedWord] | None = None,
 ) -> list[WordCue]:
     """Cues on the Short's timeline: with ``cuts``, words and phrases are moved past the
     removed parts *before* they are grouped, so a cue never spans a join's old pause.
@@ -132,9 +188,9 @@ def dynamic_cues(
             keep_emoji=True,
         )
         spans = [(c.start, c.end, c.text) for c in phrases]
-        if censored:
-            masked = mask_texts(spans, censored)
-            spans = [(s, e, t) for (s, e, _), t in zip(spans, masked, strict=True)]
+        if corrected or censored:
+            texts = caption_texts(spans, corrected, censored)
+            spans = [(s, e, t) for (s, e, _), t in zip(spans, texts, strict=True)]
         if cuts is not None:
             spans = [(*span, text) for s, e, text in spans if (span := cuts.span(s, e)) is not None]
         return phrase_cues(spans, clip_duration=duration, rules=rules)
@@ -161,8 +217,8 @@ def dynamic_cues(
             "caption_track_invalid", "The word timing for these captions is not valid"
         ) from None
     source = [SourceWord(w.text, w.start, w.end) for w in words]
-    if censored:
-        texts = mask_texts([(w.start, w.end, w.text) for w in source], censored)
+    if corrected or censored:
+        texts = caption_texts([(w.start, w.end, w.text) for w in source], corrected, censored)
         source = [SourceWord(t, w.start, w.end) for w, t in zip(source, texts, strict=True)]
     if cuts is not None:
         source = remap_words(cuts, source, lambda w, start, end: SourceWord(w.text, start, end))

@@ -55,7 +55,11 @@ from app.services.clip_edit.config import (
     EditConfig,
     Layout,
 )
-from app.services.clip_edit.dynamic_text import DynamicCaptionError, censored_words
+from app.services.clip_edit.dynamic_text import (
+    DynamicCaptionError,
+    censored_words,
+    corrected_words,
+)
 from app.services.clip_edit.pipeline import is_stale
 from app.services.clip_render.storage import safe_download_filename
 from app.services.media_deletion import delete_edit as delete_edit_and_media
@@ -199,6 +203,13 @@ def _require_renderable(db: DbSession, clip: Clip, video: Video, config: EditCon
         except ValueError as error:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)
+            ) from None
+    if config.corrections is not None:
+        try:  # the same check the render makes: real, completed word timing of this clip
+            corrected_words(clip, db, get_settings(), config.corrections)
+        except DynamicCaptionError as error:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail=error.message
             ) from None
     if config.censor is not None:
         try:  # the same check the render makes: real, completed word timing of this clip
@@ -393,6 +404,7 @@ def create_edit(
             brand=body.brand.model_dump(mode="json") if body.brand else None,
             cuts=body.cuts.model_dump(mode="json") if body.cuts else None,
             regions=body.regions.model_dump(mode="json") if body.regions else None,
+            corrections=body.corrections.model_dump(mode="json") if body.corrections else None,
             effects=(
                 body.effects.model_dump(mode="json", exclude_none=True) if body.effects else None
             ),
