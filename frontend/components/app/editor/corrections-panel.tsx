@@ -87,7 +87,7 @@ export function CorrectionsPanel({
                     onClick={() => open(w)}
                     className={`min-h-11 rounded-control px-2 text-small transition-colors pointer-fine:min-h-8 ${
                       editing === w.i
-                        ? "bg-accent text-accent-ink"
+                        ? "bg-accent-fill text-accent-ink"
                         : fixed !== undefined
                           ? "bg-info/15 font-semibold text-sky-100 ring-1 ring-info/50"
                           : "text-muted hover:bg-surface-3 hover:text-foreground"

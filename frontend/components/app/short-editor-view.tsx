@@ -1417,7 +1417,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
         }
       />
 
-      <div className="grid gap-6 max-lg:pb-16 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_440px] xl:gap-8">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 max-lg:pb-16 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_440px] xl:gap-8">
         {/* Stage: the video is the focal point. */}
         <section aria-label="Stage" ref={stageRef} className="min-w-0 scroll-mt-20 lg:col-start-1 lg:row-start-1">
           <div className="rounded-card border border-border bg-surface p-4 shadow-card sm:p-6">

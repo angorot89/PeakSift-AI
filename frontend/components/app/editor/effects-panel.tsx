@@ -167,7 +167,7 @@ function EffectRow({
           </div>
           <div role="group" aria-label="Zoom towards" className="space-y-1">
             <p className="text-small text-muted">Zoom towards</p>
-            <div className="grid w-28 grid-cols-3 gap-1 rounded-control border border-border bg-black/40 p-1">
+            <div className="grid w-28 grid-cols-3 gap-1 rounded-control border border-border bg-black/40 p-1 pointer-coarse:w-40">
               {POINTS.map((y, row) =>
                 POINTS.map((x, column) => {
                   const on = Math.abs(effect.x - x) < 0.05 && Math.abs(effect.y - y) < 0.05;
@@ -179,7 +179,7 @@ function EffectRow({
                       aria-label={row === 1 && column === 1 ? "Centre" : `${ROW[row]} ${COLUMN[column]}`}
                       onClick={() => onUpdate({ x, y })}
                       className={`grid aspect-square place-items-center rounded-[6px] transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
-                        on ? "bg-accent text-accent-ink" : "text-subtle hover:bg-surface-3"
+                        on ? "bg-accent-fill text-accent-ink" : "text-subtle hover:bg-surface-3"
                       }`}
                     >
                       <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />

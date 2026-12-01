@@ -35,13 +35,15 @@ export function HandleTagPanel({ state, onChange }: { state: HandleState; onChan
           aria-label="Show the handle tag"
           aria-describedby={`${id}-hint`}
           onClick={() => onChange({ ...state, on: !state.on })}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-coarse:h-8 ${
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-coarse:h-11 pointer-coarse:w-[4.25rem] ${
             state.on ? "border-accent bg-accent" : "border-border-strong bg-surface-3"
           }`}
         >
           <span
             aria-hidden="true"
-            className={`inline-block size-4 rounded-full bg-white shadow transition-transform duration-150 ${state.on ? "translate-x-6" : "translate-x-1"}`}
+            className={`inline-block size-4 rounded-full bg-white shadow transition-transform duration-150 pointer-coarse:size-7 ${
+              state.on ? "translate-x-6 pointer-coarse:translate-x-[2.1rem]" : "translate-x-1"
+            }`}
           />
         </button>
       </div>
