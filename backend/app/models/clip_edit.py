@@ -62,7 +62,8 @@ class ClipEdit(Base):
         CheckConstraint("attempt >= 1", name="ck_clip_edits_attempt_positive"),
         CheckConstraint("output_width > 0 AND output_height > 0", name="ck_clip_edits_output"),
         CheckConstraint(
-            "layout IN ('center_crop', 'blur_background', 'fit', 'smart_reframe', 'manual_crop')",
+            "layout IN ('center_crop', 'blur_background', 'fit', 'smart_reframe', 'manual_crop', "
+            "'split', 'facecam')",
             name="ck_clip_edits_layout",
         ),
         CheckConstraint(

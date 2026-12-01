@@ -400,6 +400,7 @@ def _execute(
         heartbeat=lambda: _heartbeat(edit, db, task_id),
         crop_points=crop_points,
         focus=((config.focus_x, config.focus_y) if config.layout == Layout.MANUAL_CROP else None),
+        **({"regions": config.regions} if config.regions is not None else {}),
         **extra,
     )
     if "audio" in extra:

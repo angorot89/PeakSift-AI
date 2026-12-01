@@ -204,6 +204,7 @@ class SpyComposer:
         crop_points=None,
         focus=None,
         effects=None,
+        regions=None,
     ):
         self.calls.append(
             {
@@ -216,6 +217,7 @@ class SpyComposer:
                 "crop_points": crop_points,
                 "focus": focus,
                 "effects": effects,
+                "regions": regions,
             }
         )
         self.captions_text = (workspace / "captions.ass").read_text() if captions else None

@@ -138,6 +138,27 @@ class CensorRequest(BaseModel):
     words: Annotated[list[StrictInt], Field(max_length=200)]
 
 
+class RegionBox(BaseModel):
+    """A box on the source frame, in fractions (x right, y down)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    x: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+    y: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+    w: Annotated[float, Field(gt=0, le=1, allow_inf_nan=False)]
+    h: Annotated[float, Field(gt=0, le=1, allow_inf_nan=False)]
+
+
+class RegionsRequest(BaseModel):
+    """Facecam layouts: where the facecam and the main picture are on the source frame. The
+    server checks each box's shape against the clip's real size."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    face: RegionBox
+    main: RegionBox
+
+
 class EffectItem(BaseModel):
     """One zoom, flash or shake on the Short's timeline (seconds). The server checks the rest:
     lengths, levels, overlaps and that it fits the Short."""
@@ -182,6 +203,8 @@ class EditRequest(BaseModel):
     caption_track_id: uuid.UUID | None = None
     # Required for layout "smart_reframe": a completed analysis of this clip (never a path).
     reframe_analysis_id: uuid.UUID | None = None
+    # Required for layouts "split" and "facecam": the two boxes on the source frame.
+    regions: RegionsRequest | None = None
     # Required for layout "manual_crop": the focal point, fractions of the frame (0..1).
     focus_x: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] | None = None
     focus_y: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] | None = None

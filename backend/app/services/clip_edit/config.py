@@ -18,6 +18,7 @@ from app.services.audio_mix.config import AudioMix
 from app.services.clip_edit.censor import CensorConfig
 from app.services.clip_edit.cuts import CutsConfig
 from app.services.clip_edit.effects import EffectsConfig
+from app.services.clip_edit.facecam import FACECAM_LAYOUTS, FacecamRegions
 from app.services.visuals.config import VisualsConfig
 
 if TYPE_CHECKING:
@@ -42,6 +43,8 @@ class Layout(StrEnum):
     FIT = "fit"  # whole frame on a plain dark background
     SMART_REFRAME = "smart_reframe"  # 9:16 crop following a completed face-tracking path
     MANUAL_CROP = "manual_crop"  # fixed 9:16 crop around a focal point the user chose
+    SPLIT = "split"  # facecam box on top, main box below (see facecam.py)
+    FACECAM = "facecam"  # main box fills the frame, facecam box as an inset near the top
 
 
 class CaptionStyle(StrEnum):
@@ -148,6 +151,8 @@ class EditConfig:
     # Optional zooms, flashes and shakes on the Short's timeline (applied to the framed
     # picture, under visuals and text); None renders the picture exactly as before.
     effects: EffectsConfig | None = None
+    # Facecam layouts only: the two boxes on the source frame (see facecam.py).
+    regions: FacecamRegions | None = None
 
     @property
     def caption_renderer(self) -> str | None:
@@ -184,6 +189,7 @@ class EditConfig:
         cuts: "dict[str, Any] | list | CutsConfig | None" = None,
         censor: "dict[str, Any] | CensorConfig | None" = None,
         effects: "dict[str, Any] | list | EffectsConfig | None" = None,
+        regions: "dict[str, Any] | FacecamRegions | None" = None,
     ) -> "EditConfig":
         """Validate against the allow-lists (ValueError otherwise) and normalize."""
         from app.services.clip_edit.brand import BrandConfig
@@ -216,6 +222,9 @@ class EditConfig:
             if reframe_analysis_id is None:
                 raise ValueError("Smart reframe needs a completed framing analysis")
             analysis = str(uuid.UUID(str(reframe_analysis_id)))
+        boxes = None
+        if chosen_layout.value in FACECAM_LAYOUTS:
+            boxes = FacecamRegions.create(regions)
         focus = (None, None)
         if chosen_layout == Layout.MANUAL_CROP:
             focus = (_focus(focus_x), _focus(focus_y))
@@ -229,6 +238,7 @@ class EditConfig:
             return cls(
                 ratio, chosen_layout, False, None, None, analysis, *focus, hook, audio=mix,
                 visuals=shown, brand=branded, cuts=removed, censor=bleeped, effects=moves,
+                regions=boxes,
             )  # fmt: skip
         style: CaptionStyle | DynamicPreset
         if not caption_style:
@@ -256,6 +266,7 @@ class EditConfig:
         return cls(
             ratio, chosen_layout, True, style, position, analysis, *focus, hook, timing, track,
             audio=mix, visuals=shown, brand=branded, cuts=removed, censor=bleeped, effects=moves,
+            regions=boxes,
         )  # fmt: skip
 
     @classmethod
@@ -286,6 +297,11 @@ class EditConfig:
             cuts=CutsConfig.from_snapshot(snapshot.get("cuts")),
             censor=CensorConfig.from_snapshot(snapshot.get("censor")),
             effects=EffectsConfig.from_snapshot(snapshot.get("effects")),
+            regions=(
+                FacecamRegions.from_snapshot(snapshot.get("regions"))
+                if snapshot.get("layout") in FACECAM_LAYOUTS
+                else None
+            ),
         )
 
     def snapshot(self) -> dict[str, Any]:
@@ -311,6 +327,8 @@ class EditConfig:
             snapshot["reframe"] = {"analysis_id": self.reframe_analysis_id}
         if self.layout == Layout.MANUAL_CROP:
             snapshot["focus"] = {"x": self.focus_x, "y": self.focus_y}
+        if self.regions is not None:
+            snapshot["regions"] = self.regions.snapshot()
         if self.hook is not None:
             snapshot["hook"] = self.hook.snapshot()
         if self.caption_renderer == CAPTION_RENDERER_V2:

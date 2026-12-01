@@ -181,6 +181,13 @@ def _require_renderable(db: DbSession, clip: Clip, video: Video, config: EditCon
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)
             ) from None
+    if config.regions is not None:
+        try:  # each box must have its slot's shape on this clip (checked again at render)
+            config.regions.check(config.layout.value, clip.width or 0, clip.height or 0)
+        except ValueError as error:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)
+            ) from None
     if config.effects is not None:
         if not supports_effects(get_settings().ffmpeg_path):
             raise HTTPException(
@@ -385,6 +392,7 @@ def create_edit(
             visuals=body.visuals.model_dump(mode="json") if body.visuals else None,
             brand=body.brand.model_dump(mode="json") if body.brand else None,
             cuts=body.cuts.model_dump(mode="json") if body.cuts else None,
+            regions=body.regions.model_dump(mode="json") if body.regions else None,
             effects=(
                 body.effects.model_dump(mode="json", exclude_none=True) if body.effects else None
             ),

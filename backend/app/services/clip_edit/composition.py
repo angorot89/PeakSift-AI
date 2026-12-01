@@ -29,6 +29,7 @@ from app.services.clip_edit.brand_render import BrandLayers, brand_graph, brand_
 from app.services.clip_edit.caption_fonts import WORKSPACE_FONTS_DIR
 from app.services.clip_edit.config import OUTPUT_HEIGHT, OUTPUT_WIDTH, Layout
 from app.services.clip_edit.effects import EffectsConfig, effects_graph
+from app.services.clip_edit.facecam import FACECAM_LAYOUTS, FacecamRegions, facecam_graph
 from app.services.clip_edit.smart_crop import CropPoint, smart_crop_filter
 from app.services.clip_render.renderer import (
     AUDIO_CODEC,
@@ -232,6 +233,8 @@ def layout_filter(layout: Layout, width: int = OUTPUT_WIDTH, height: int = OUTPU
         )
     if layout in (Layout.SMART_REFRAME, Layout.MANUAL_CROP):
         raise ValueError("Smart and manual crops are built from crop points (smart_crop_filter)")
+    if layout in FACECAM_LAYOUTS:
+        raise ValueError("Facecam layouts are built from their boxes (facecam_graph)")
     raise ValueError(f"Unsupported layout: {layout!r}")
 
 
@@ -363,6 +366,7 @@ def compose_short(
     visuals: Sequence[VisualLayer] | None = None,
     brand: BrandLayers | None = None,
     effects: EffectsConfig | None = None,
+    regions: FacecamRegions | None = None,
 ) -> ComposedShort:
     """Render ``source`` (a generated clip) as a 1080 × 1920 short into ``target``.
 
@@ -405,6 +409,19 @@ def compose_short(
             )
         except ValueError:
             raise RenderError("invalid_path", "The framing path is not valid") from None
+
+    if layout in FACECAM_LAYOUTS:
+        if regions is None:
+            raise RenderError("invalid_regions", "The facecam boxes are missing")
+        try:
+            geometry = probe_geometry(source, ffprobe_path=options.ffprobe_path)
+        except SamplingError:
+            raise RenderError("source_unreadable", "The generated clip could not be read") from None
+        try:
+            regions.check(str(layout), geometry.width, geometry.height)
+        except ValueError as error:
+            raise RenderError("invalid_regions", str(error)) from None
+        video_graph = facecam_graph(str(layout), regions)
 
     if effects is not None:
         # Zoom, flash and shake move the framed picture only: visuals and text stay put.
