@@ -40,6 +40,8 @@ import { EditorTimeline, VideoTrack } from "@/components/app/editor/timeline/tim
 import { setMediaTime } from "@/lib/use-audio-preview";
 import { CaptionsTrack, EffectsTrack, MusicTrack, OpeningTrack, SoundTrack, VisualsTrack, type ItemEdit } from "@/components/app/editor/timeline/tracks";
 import { EffectsPanel } from "@/components/app/editor/effects-panel";
+import { PlatformOverlay, PlatformPicker } from "@/components/app/editor/platform-overlay";
+import { coveredBy, joinParts, PLATFORMS, textBand, type PlatformChoice } from "@/lib/platform-preview";
 import { effectName, effectProblem, effectsInvalid, effectsRequest, effectsSummary, type EffectItem } from "@/lib/effects";
 import { heardPeaks } from "@/components/app/editor/audio-timeline";
 import {
@@ -240,6 +242,8 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   const [hookPosition, setHookPosition] = useState<HookPosition>("top");
   const [hookDuration, setHookDuration] = useState(2);
   const [showSafeArea, setShowSafeArea] = useState(false);
+  // Platform preview: an app's buttons drawn over the preview (editor only, never rendered).
+  const [platform, setPlatform] = useState<PlatformChoice>("off");
   const [audio, setAudio] = useState<AudioRequest>({ source_gain_db: 0, normalize: true, music: null, sfx: [] });
   // An audio section exists once the creator uses Audio, or when loaded settings had one.
   const [audioSection, setAudioSection] = useState(false);
@@ -870,8 +874,22 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
           showSafeArea={showSafeArea}
         />
       ) : null}
+      {platform !== "off" ? <PlatformOverlay platform={platform} /> : null}
     </>
   );
+  // What the chosen app's buttons and text cover: the captions' band and the hook's.
+  const coverage = (() => {
+    if (platform === "off" || !spec) return null;
+    const size = { width: spec.output_width, height: spec.output_height };
+    const look = spec.presets.find((p) => p.name === preset);
+    // A caption line is centred and typically about 70 % of the frame wide.
+    const captionBand = textBand(spec.positions[position], size, 2, (look?.size ?? 64) * 1.25, size.width * 0.7);
+    const captionParts = captions ? coveredBy(platform, captionBand) : [];
+    const hookLook = spec.hook.styles.find((h) => h.name === hookStyle);
+    const hookBand = textBand(spec.hook.positions[hookPosition], size, 2, (hookLook?.size ?? 72) * 1.25, hookLook?.max_line_width);
+    const hookParts = hookOn ? coveredBy(platform, hookBand) : [];
+    return { name: PLATFORMS[platform].name, captionParts, hookParts };
+  })();
   const match = blocked ? null : (edits?.find((e) => sameSettings(e, request)) ?? null);
   const matchActive = !!match && isEditActive(match.status) && !match.is_stale;
   const matchStuck = !!match && (match.status === "failed" || (isEditActive(match.status) && match.is_stale));
@@ -1345,6 +1363,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                 </button>
               </div>
               <div className="flex items-center gap-3">
+                {mode === "preview" ? <PlatformPicker value={platform} onChange={setPlatform} /> : null}
                 {mode === "preview" && spec ? <SafeAreaToggle checked={showSafeArea} onChange={setShowSafeArea} /> : null}
                 <span className="tabular hidden text-xs text-subtle sm:inline">9:16 · 1080 × 1920</span>
               </div>
@@ -1433,6 +1452,32 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                     />
                   )}
                 </div>
+                {coverage ? (
+                  <div className="mx-auto max-w-sm space-y-2 rounded-control border border-border bg-surface-2 p-3 text-small" role="status">
+                    {coverage.captionParts.length || coverage.hookParts.length ? (
+                      <>
+                        {coverage.captionParts.length ? (
+                          <p className="text-pretty text-foreground">
+                            In {coverage.name}, your captions may sit under {joinParts(coverage.captionParts)}.
+                          </p>
+                        ) : null}
+                        {coverage.hookParts.length ? (
+                          <p className="text-pretty text-foreground">
+                            In {coverage.name}, your opening hook may sit under {joinParts(coverage.hookParts)}.
+                          </p>
+                        ) : null}
+                        {coverage.captionParts.length && position !== "center" && !(hookOn && hookPosition === "center") ? (
+                          <Button variant="secondary" size="sm" onClick={() => edit(setPosition)("center")}>
+                            Move captions to the middle
+                          </Button>
+                        ) : null}
+                      </>
+                    ) : (
+                      <p className="text-pretty text-foreground">In {coverage.name}, your captions and hook stay clear of the app&apos;s buttons.</p>
+                    )}
+                    <p className="text-caption text-subtle">The app&apos;s layout is approximate and changes with the phone and the app&apos;s version. It is never part of the rendered Short.</p>
+                  </div>
+                ) : null}
                 <p className="mx-auto max-w-sm text-center text-caption text-pretty text-subtle">
                   Live preview with the renderer&apos;s own caption lines and timing; sizes are close, not pixel-exact. The
                   rendered Short is the final result.

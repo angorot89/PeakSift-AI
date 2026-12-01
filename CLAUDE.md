@@ -139,7 +139,9 @@ the **starter library** — CC0 sound effects and music, MIT stickers ([docs/med
 **Censor** — bleep or silence words picked from the clip's word timing, masked in the captions
 ([docs/censor.md](docs/censor.md)). Then, from the completion plan of 1 December 2026
 ([docs/completion-plan.md](docs/completion-plan.md)), **Effects** — zoom, flash and shake on the
-Short's timeline ([docs/effects.md](docs/effects.md)). The list below still applies to everything
+Short's timeline ([docs/effects.md](docs/effects.md)), and the **platform preview** — TikTok,
+Shorts or Reels buttons drawn over the editor's preview, editor only
+([docs/platform-preview.md](docs/platform-preview.md)). The list below still applies to everything
 else.
 
 **No later milestone has been defined.** Do not start new features (autonomous or scheduled publishing, multi-platform publishing,
