@@ -26,3 +26,12 @@ export const changePassword = (current: string, next: string) =>
   postJson<void>("/auth/password", { current_password: current, new_password: next });
 /** Delete the account and everything in it, confirmed with the password. */
 export const deleteAccount = (password: string) => postJson<void>("/auth/delete-account", { password });
+
+/** Whether this server can email password reset links. */
+export const getPasswordResetAvailability = () => apiFetch<{ available: boolean }>("/auth/password-reset");
+/** Ask for a reset link; the answer is the same whether or not the account exists. */
+export const requestPasswordReset = (email: string) => postJson<{ detail: string }>("/auth/password-reset", { email });
+/** Choose a new password with the secret from the reset link. */
+export const confirmPasswordReset = (token: string, newPassword: string) =>
+  postJson<void>("/auth/password-reset/confirm", { token, new_password: newPassword });
+

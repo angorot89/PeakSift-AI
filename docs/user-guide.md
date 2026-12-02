@@ -262,6 +262,9 @@ for it — projects, videos, transcripts, clips, Shorts, images, sounds, brands,
 collected analytics — and disconnects YouTube, TikTok and Instagram. You confirm it with your
 password, and it cannot be undone. Videos you already posted stay on those platforms.
 
+Forgot your password? **Forgot password?** on the login page emails you a link to choose a new
+one. It works once, for 30 minutes, and signs you out everywhere.
+
 ## Good to know
 
 - **Visibility:** new uploads are private by default. Google keeps videos uploaded through

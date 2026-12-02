@@ -380,6 +380,26 @@ class Settings(BaseSettings):
     celery_task_soft_time_limit_seconds: int = Field(default=6 * 3600, gt=0)
     celery_task_time_limit_seconds: int = Field(default=6 * 3600 + 600, gt=0)
 
+    # Email, for password resets. "disabled" sends nothing (resets are unavailable and the app
+    # says so); "smtp" uses an SMTP server; "outbox" writes each message as a .eml file into
+    # MAIL_OUTBOX_DIR (development and tests only, refused in production).
+    mail_backend: Literal["disabled", "smtp", "outbox"] = "disabled"
+    mail_from: str = ""  # "PeakSift <no-reply@example.com>"
+    smtp_host: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str = ""
+    smtp_password: SecretStr | None = None
+    # starttls (port 587), tls (implicit TLS, port 465) or none (local development only).
+    smtp_security: Literal["starttls", "tls", "none"] = "starttls"
+    smtp_timeout_seconds: float = Field(default=15, gt=0, le=120)
+    mail_outbox_dir: Path = Path("mail-outbox")
+    # How long a password reset link works.
+    password_reset_minutes: int = Field(default=30, ge=5, le=240)
+
+    @property
+    def mail_enabled(self) -> bool:
+        return self.mail_backend != "disabled"
+
     @model_validator(mode="after")
     def _clip_bounds_are_ordered(self) -> "Settings":
         if self.clip_detection_min_clip_seconds >= self.clip_detection_max_clip_seconds:
@@ -408,6 +428,13 @@ class Settings(BaseSettings):
         from app.core.rate_limit import parse_overrides
 
         parse_overrides(self.rate_limits)  # raises with a message naming the setting only
+        return self
+
+    @model_validator(mode="after")
+    def _mail_is_usable(self) -> "Settings":
+        problems = mail_problems(self)
+        if problems:
+            raise ValueError("Invalid email configuration: " + "; ".join(problems))
         return self
 
     @model_validator(mode="after")
@@ -559,6 +586,28 @@ def publishing_problems(settings: "Settings") -> list[str]:
 _BUCKET_PATTERN = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
 
 
+_MAIL_FROM = re.compile(r"^(?:[^<>\r\n]{1,80} <)?[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+>?$")
+
+
+def mail_problems(settings: Settings, *, production: bool = False) -> list[str]:
+    """Why the email settings cannot work (names only, never values)."""
+    if settings.mail_backend == "disabled":
+        return []
+    problems: list[str] = []
+    if production and settings.mail_backend == "outbox":
+        problems.append("MAIL_BACKEND must not be outbox")
+    if not _MAIL_FROM.fullmatch(settings.mail_from.strip()):
+        problems.append("MAIL_FROM must be an email address, optionally with a name")
+    if settings.mail_backend == "smtp":
+        if not settings.smtp_host.strip():
+            problems.append("SMTP_HOST is required")
+        if bool(settings.smtp_username) != (settings.smtp_password is not None):
+            problems.append("SMTP_USERNAME and SMTP_PASSWORD must be set together")
+        if production and settings.smtp_security == "none":
+            problems.append("SMTP_SECURITY must be starttls or tls")
+    return problems
+
+
 def storage_problems(settings: Settings) -> list[str]:
     """Why the S3 storage settings cannot work (names only, never values)."""
     if settings.storage_backend != "s3":
@@ -621,6 +670,7 @@ def production_problems(settings: Settings) -> list[str]:
             problems.append(f"{name.upper()} must be set explicitly")
     if settings.celery_task_always_eager:
         problems.append("CELERY_TASK_ALWAYS_EAGER must be off")
+    problems += mail_problems(settings, production=True)
     if not settings.rate_limit_enabled:
         problems.append("RATE_LIMIT_ENABLED must be on")
     if settings.publishing_provider != "youtube":

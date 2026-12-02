@@ -32,12 +32,16 @@ server runs) and `deploy/README.md` (how to deploy it).
      YouTube, TikTok or Instagram. This makes the privacy policy's "until you delete … your
      account" true, and it is what Google's API data policy expects from apps that hold YouTube
      access.
+2. **Forgotten passwords**: built 2 December 2026. "Forgot password?" on the login page emails a
+   reset link that works once, for 30 minutes, and replaces any earlier link. Only a hash of its
+   secret is stored, and the secret travels in the link's fragment, so it never reaches a log.
+   The answer is the same whether or not an account exists, and the email is sent after the
+   response, so timing doesn't tell either. Using the link signs out every session. It needs an
+   email provider configured by the operator (`docs/production.md#email`); without one, the page
+   says resets are not set up.
 
 ## Still to build (ranked)
 
-2. **Forgotten passwords.** A "Forgot password?" link that emails a single-use, short-lived reset
-   link. This needs an email provider configured by the operator (SMTP host, port, user,
-   password and sender). Until then a creator who forgets their password is locked out.
 3. **Legal details from configuration.** The terms and the privacy policy are drafts with
    placeholders such as `[PeakSift legal entity]`, `[contact email]`, `[country]`, the minimum
    age, the liability cap and the AI and hosting providers. They should be filled from the
@@ -60,5 +64,6 @@ server runs) and `deploy/README.md` (how to deploy it).
   only test users can connect.
 - **TikTok and Meta app review** before TikTok or Instagram publishing is switched on for
   everyone. Each stays off until its own setting enables it.
-- **An email provider** for password resets (item 2).
+- **An email provider** for password resets (item 2), with SPF and DKIM set up for the sender's
+  domain.
 - **Monitoring**: someone watching the health checks, logs and backups after launch.

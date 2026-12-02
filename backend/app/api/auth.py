@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -15,13 +15,16 @@ from app.models import User
 from app.schemas.user import (
     AccountDelete,
     PasswordChange,
+    PasswordResetAvailability,
+    PasswordResetConfirm,
+    PasswordResetRequest,
     PreferencesUpdate,
     SessionRead,
     UserCreate,
     UserLogin,
     UserRead,
 )
-from app.services import account, markets
+from app.services import account, markets, password_reset
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -162,3 +165,51 @@ def delete_account(
     account.delete_account(db, storage, get_settings(), current_user)
     _clear_auth_cookie(response)
     response.status_code = status.HTTP_204_NO_CONTENT
+
+
+# --- forgotten passwords -------------------------------------------------------------------
+
+RESET_SENT = "If an account uses that email, a link to choose a new password is on its way."
+RESET_UNAVAILABLE = "Password reset by email is not set up on this server yet"
+RESET_INVALID = "This reset link is invalid or has expired. Ask for a new one."
+
+
+@router.get("/password-reset", response_model=PasswordResetAvailability)
+def password_reset_availability() -> PasswordResetAvailability:
+    """Whether this server can email reset links (the forgot-password page says so)."""
+    return PasswordResetAvailability(available=get_settings().mail_enabled)
+
+
+@router.post(
+    "/password-reset",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[per_ip("reset_ip")],
+)
+def request_password_reset(
+    body: PasswordResetRequest, background: BackgroundTasks, db: DbSession
+) -> dict:
+    """Email a reset link. The answer is the same whether or not the account exists, and the
+    email is sent after the response, so neither the words nor the timing tell."""
+    settings = get_settings()
+    if not settings.mail_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=RESET_UNAVAILABLE
+        )
+    enforce("reset_account", body.email.lower())
+    secret = password_reset.request(db, settings, body.email)
+    if secret is not None:
+        background.add_task(password_reset.send, settings, body.email, secret)
+    return {"detail": RESET_SENT}
+
+
+@router.post(
+    "/password-reset/confirm",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[per_ip("reset_confirm_ip")],
+)
+def confirm_password_reset(body: PasswordResetConfirm, db: DbSession) -> None:
+    """Choose a new password with a reset link. Every session ends; the creator logs in again."""
+    try:
+        password_reset.confirm(db, body.token, body.new_password)
+    except password_reset.InvalidResetLink:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=RESET_INVALID) from None

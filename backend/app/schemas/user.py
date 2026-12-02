@@ -28,6 +28,19 @@ class PasswordChange(BaseModel):
     new_password: Password
 
 
+class PasswordResetRequest(BaseModel):
+    email: NormalizedEmail
+
+
+class PasswordResetConfirm(BaseModel):
+    token: Annotated[str, Field(min_length=20, max_length=128)]
+    new_password: Password
+
+
+class PasswordResetAvailability(BaseModel):
+    available: bool
+
+
 class AccountDelete(BaseModel):
     """Deleting the account is confirmed with the password."""
 
