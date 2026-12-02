@@ -12,7 +12,7 @@ query is scoped to the project's owner by the caller (the API checks ownership f
 """
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -26,12 +26,14 @@ from app.models import (
     ClipCandidate,
     ClipDetectionRun,
     ClipEdit,
+    ClipEditStatus,
     Project,
     PublishedContent,
     PublishJob,
     Transcription,
     Video,
 )
+from app.services.clip_edit.pipeline import is_stale
 from app.services.next_action import continue_items, next_action
 from app.services.shorts_library import publication, short_status
 
@@ -330,4 +332,64 @@ def home(db: Session, user_id: uuid.UUID) -> dict:
             }
             for edit, title, project_id, name, number, count in shorts
         ],
+    }
+
+
+# --- the render bar ---------------------------------------------------------------------------
+
+RENDERS_ACTIVE = 10
+RENDERS_FINISHED_MINUTES = 15
+RENDERS_FINISHED = 10
+ACTIVE_RENDER = (ClipEditStatus.QUEUED, ClipEditStatus.RENDERING, ClipEditStatus.VALIDATING)
+
+
+def renders(db: Session, user_id: uuid.UUID, *, now: datetime | None = None) -> dict:
+    """The creator's Shorts being rendered now, and the ones that finished in the last few
+    minutes (ready or failed), for the render bar that follows them across pages. Real stages and
+    the pipeline's own progress only; a render with no heartbeat for too long is ``stalled``."""
+    settings = get_settings()
+    now = now or datetime.now(UTC)
+    columns = (ClipEdit, ClipCandidate.title, Project.id, Project.name)
+
+    def owned(query):
+        return (
+            query.join(Clip, Clip.id == ClipEdit.clip_id)
+            .join(ClipCandidate, ClipCandidate.id == Clip.candidate_id)
+            .join(Video, Video.id == ClipEdit.video_id)
+            .join(Project, Project.id == Video.project_id)
+            .where(Project.user_id == user_id)
+        )
+
+    active = db.execute(
+        owned(select(*columns))
+        .where(ClipEdit.status.in_(ACTIVE_RENDER))
+        .order_by(ClipEdit.created_at.desc())
+        .limit(RENDERS_ACTIVE)
+    ).all()
+    finished = db.execute(
+        owned(select(*columns))
+        .where(
+            ClipEdit.status.in_((ClipEditStatus.READY, ClipEditStatus.FAILED)),
+            ClipEdit.completed_at >= now - timedelta(minutes=RENDERS_FINISHED_MINUTES),
+        )
+        .order_by(ClipEdit.completed_at.desc())
+        .limit(RENDERS_FINISHED)
+    ).all()
+
+    def item(edit: ClipEdit, title: str, project_id: uuid.UUID, project_name: str) -> dict:
+        return {
+            "edit_id": edit.id,
+            "clip_id": edit.clip_id,
+            "project_id": project_id,
+            "clip_title": title,
+            "project_name": project_name,
+            "status": edit.status,
+            "progress_percent": edit.progress_percent,
+            "stalled": is_stale(edit, settings, now=now),
+            "completed_at": edit.completed_at,
+        }
+
+    return {
+        "active": [item(*row) for row in active],
+        "finished": [item(*row) for row in finished],
     }

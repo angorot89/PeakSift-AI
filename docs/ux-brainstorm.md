@@ -48,8 +48,11 @@ how much friction they remove for a creator, and every one stays inside the proj
    filmed over the preview — the whole frame, without framing, captions, visuals or effects — at
    the same moment. It follows the preview's own video, so comparing never moves the playhead or
    the sound (`components/app/editor/original-layer.tsx`).
-6. **A render bar that follows you.** A slim bar while a Short renders (real stages only), with
-   "Play it" when it is ready, on any page rather than only in the editor.
+6. **A render bar that follows you**: built. On every page, a small card shows Shorts rendering
+   now with their real stage and the pipeline's own progress, and "Play it" once a render the
+   bar saw finishes (`GET /workspace/renders`, `lib/render-bar.ts`). It asks every 3 s while
+   something renders and every 20 s otherwise, never while the tab is hidden; the editor tells it
+   when a render starts, and it leaves out the clip open in the editor.
 7. **A first-run checklist on Home**: already there. `gettingStarted` (upload → moments → first
    Short) shows on Home until a Short is ready.
 8. **Phone editor**: a sticky mini preview while scrolling the settings, so changes stay visible.

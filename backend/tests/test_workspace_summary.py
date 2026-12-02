@@ -156,3 +156,50 @@ def test_a_short_reads_published_only_once_youtube_confirmed_it(client, db_sessi
     assert {s["edit_id"]: s["published"] for s in project["shorts"]["recent"]} == published
     home = client.get("/workspace/home").json()
     assert {s["edit_id"]: s["published"] for s in home["recent_shorts"]} == published
+
+
+def test_renders_lists_what_renders_now_and_what_just_finished(client, db_session):
+    sign_up(client, "renders@example.com")
+    ctx = ready_clip(db_session, "renders@example.com")
+    clip = ctx["clip"]
+    now = datetime.now(UTC)
+    working = make_edit(db_session, clip, status="rendering", progress_percent=42,
+                        heartbeat_at=now, started_at=now, config_fingerprint="1" * 64)  # fmt: skip
+    long_ago = now - timedelta(hours=2)
+    stuck = make_edit(db_session, clip, status="rendering", config_fingerprint="2" * 64,
+                      started_at=long_ago, heartbeat_at=long_ago)  # fmt: skip
+    just = make_edit(db_session, clip, status="ready", storage_key=f"edits/{uuid.uuid4()}.mp4",
+                     file_size=10, duration_seconds=20.0, completed_at=now - timedelta(minutes=1),
+                     config_fingerprint="3" * 64)  # fmt: skip
+    failed = make_edit(db_session, clip, status="failed", error_code="x", error_message="y",
+                       completed_at=now - timedelta(minutes=3),
+                       config_fingerprint="4" * 64)  # fmt: skip
+    make_edit(
+        db_session,
+        clip,
+        status="ready",
+        storage_key=f"edits/{uuid.uuid4()}.mp4",
+        file_size=10,
+        duration_seconds=20.0,
+        completed_at=now - timedelta(hours=1),
+        config_fingerprint="5" * 64,
+    )  # fmt: skip  (finished long ago: not listed)
+    db_session.commit()
+
+    response = client.get("/workspace/renders")
+    body = response.json()
+    active = {item["edit_id"]: item for item in body["active"]}
+    assert set(active) == {str(working.id), str(stuck.id)}
+    assert active[str(working.id)]["progress_percent"] == 42
+    assert active[str(working.id)]["stalled"] is False and active[str(stuck.id)]["stalled"] is True
+    assert active[str(working.id)]["clip_title"] == "That Was Crazy!"
+    assert active[str(working.id)]["project_id"] == str(clip.video.project_id)
+    assert [item["edit_id"] for item in body["finished"]] == [str(just.id), str(failed.id)]
+    assert [item["status"] for item in body["finished"]] == ["ready", "failed"]
+    for internal in (*INTERNAL, "error_message", "error_code"):
+        assert f'"{internal}"' not in response.text
+
+    sign_up(client, "other@example.com")  # another creator sees none of it
+    assert client.get("/workspace/renders").json() == {"active": [], "finished": []}
+    client.cookies.clear()
+    assert client.get("/workspace/renders").status_code == 401

@@ -3,6 +3,7 @@ storage keys, task ids, providers or fingerprints)."""
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -143,3 +144,24 @@ class HomeRead(BaseModel):
     recent_shorts: list[HomeShortRead]
     # Home's *Continue working*: each project's next step, problems first.
     continue_items: list[ContinueItemRead]
+
+
+class RenderItemRead(BaseModel):
+    """A Short being rendered, or one that just finished (the render bar)."""
+
+    edit_id: uuid.UUID
+    clip_id: uuid.UUID
+    project_id: uuid.UUID
+    clip_title: str
+    project_name: str
+    status: Literal["queued", "rendering", "validating", "ready", "failed"]
+    progress_percent: int
+    # No heartbeat for too long: it needs the creator's attention (retry in the editor).
+    stalled: bool
+    completed_at: datetime | None
+
+
+class RendersRead(BaseModel):
+    active: list[RenderItemRead]
+    # Finished in the last few minutes (ready or failed), newest first.
+    finished: list[RenderItemRead]

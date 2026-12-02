@@ -34,6 +34,7 @@ import { CaptionLayer, ShortTimeContext, type HookPreview, type ShortTimeMap } f
 import { CensorPanel } from "@/components/app/editor/censor-panel";
 import { TightenPanel, type TightenState } from "@/components/app/editor/tighten-panel";
 import { ShortcutsSheet } from "@/components/app/editor/shortcuts-sheet";
+import { RENDER_STARTED_EVENT } from "@/lib/render-bar";
 import { CompareToggle, OriginalLayer } from "@/components/app/editor/original-layer";
 import { editorShortcut, type KeyTarget, type ShortcutAction } from "@/lib/editor-shortcuts";
 import { canRedo, canUndo, recordChange, redo, startHistory, undo, type History as EditHistory } from "@/lib/edit-history";
@@ -1108,6 +1109,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     setJustFinished(false);
     try {
       const edit = await createEdit(project.id, clip.video_id, clip.id, request);
+      window.dispatchEvent(new Event(RENDER_STARTED_EVENT)); // the render bar asks at once
       upsert(edit);
       setPendingId(edit.id);
     } catch (err) {
