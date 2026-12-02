@@ -307,6 +307,17 @@ jobs:
           S3_APP_ACCESS_KEY=app$(python3 -c "import secrets; print(secrets.token_hex(6))")
           S3_APP_SECRET_KEY=-$(rand)
           FASTER_WHISPER_MODEL=tiny
+          LEGAL_ENTITY=CI Test Entity
+          LEGAL_CONTACT_EMAIL=ci@example.com
+          LEGAL_POSTAL_ADDRESS=CI test address
+          LEGAL_COUNTRY=CI test country
+          LEGAL_COURTS=CI test city
+          LEGAL_MINIMUM_AGE=16
+          LEGAL_LIABILITY_CAP=CI test cap
+          LEGAL_BACKUP_DAYS=30
+          LEGAL_HOSTING_PROVIDER=CI test hosting
+          LEGAL_STORAGE_PROVIDER=CI test storage
+          LEGAL_AI_PROVIDERS=CI test providers
           ENV
           sed -i 's/^ *//' deploy/.env
           deploy/scripts/dev-certs.sh localhost
