@@ -10,6 +10,7 @@ import {
   type RefObject,
 } from "react";
 import { captionFontFamily } from "@/components/app/editor/caption-fonts";
+import { BIG_WORD_SCALE } from "@/lib/caption-look";
 import { cueAt, parseState, spokenCount, stateAt, type PreviewCue } from "@/lib/caption-timing";
 import type { CaptionStyles, DynamicPreset, HookPosition, HookStyle, PresetSpec } from "@/lib/captions";
 
@@ -203,6 +204,7 @@ export function CaptionLayer({
   cues,
   hook,
   showSafeArea,
+  sizeScale = 1,
 }: {
   spec: CaptionStyles;
   preset: DynamicPreset | null;
@@ -210,13 +212,17 @@ export function CaptionLayer({
   cues: PreviewCue[] | null;
   hook: HookPreview | null;
   showSafeArea: boolean;
+  /** The creator's caption size (caption extras); 1 is the preset's own size. */
+  sizeScale?: number;
 }) {
   const [state, setState] = useState("");
   const [spoken, setSpoken] = useState(Number.POSITIVE_INFINITY);
   const [hookOn, setHookOn] = useState(false);
   const duration = hook?.duration ?? 0;
   const toShort = useShortTime();
-  const look = preset ? spec.presets.find((p) => p.name === preset) : undefined;
+  const found = preset ? spec.presets.find((p) => p.name === preset) : undefined;
+  // The renderer rounds the scaled size to whole points.
+  const look = found && sizeScale !== 1 ? { ...found, size: Math.round(found.size * sizeScale) } : found;
   const reveal = !!look?.reveal;
   useClipTime((t) => {
     setState(cues && preset ? stateAt(cues, t) : "");
@@ -276,7 +282,10 @@ export function CaptionLayer({
                       return (
                         <span key={w} style={hidden ? { opacity: 0 } : undefined}>
                           {w > 0 && !word.attached ? " " : null}
-                          <span style={wordCss(look, spec, active)}>{text}</span>
+                          {/* A big word: a larger size for this word only, as the renderer draws it. */}
+                          <span style={word.big ? { fontSize: `${BIG_WORD_SCALE}em` } : undefined}>
+                            <span style={wordCss(look, spec, active)}>{text}</span>
+                          </span>
                         </span>
                       );
                     })}

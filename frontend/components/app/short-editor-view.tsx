@@ -43,10 +43,12 @@ import { setMediaTime } from "@/lib/use-audio-preview";
 import { CaptionsTrack, EffectsTrack, MusicTrack, OpeningTrack, SoundTrack, VisualsTrack, type ItemEdit } from "@/components/app/editor/timeline/tracks";
 import { EffectsPanel } from "@/components/app/editor/effects-panel";
 import { CorrectionsPanel } from "@/components/app/editor/corrections-panel";
+import { CaptionLookPanel } from "@/components/app/editor/caption-look-panel";
 import { HandleLayer, HandleTagPanel } from "@/components/app/editor/handle-tag";
 import { TeaserPanel } from "@/components/app/editor/teaser-panel";
 import { teaserCues, teaserProblem, teaserRequest, teaserSeconds, type Teaser } from "@/lib/teaser";
 import { handleInvalid, handleRequest, NO_HANDLE, type HandleState } from "@/lib/handle";
+import { DEFAULT_LOOK, hidePunctuation, lookRequest, SIZE_SCALE, type LookState } from "@/lib/caption-look";
 import { correctCues, correctedWords, correctionsInvalid, correctionsRequest, NO_CORRECTIONS, type CorrectionsState } from "@/lib/corrections";
 import { PlatformOverlay, PlatformPicker } from "@/components/app/editor/platform-overlay";
 import { coveredBy, joinParts, PLATFORMS, textBand, type PlatformChoice } from "@/lib/platform-preview";
@@ -269,6 +271,8 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   const [spoken, setSpoken] = useState<SpokenWord[] | null>(null);
   const [censor, setCensor] = useState<CensorState>(NO_CENSOR);
   const [corrections, setCorrections] = useState<CorrectionsState>(NO_CORRECTIONS);
+  // Caption extras: the caption size, hidden punctuation and big words.
+  const [captionLook, setCaptionLook] = useState<LookState>(DEFAULT_LOOK);
   const [handle, setHandle] = useState<HandleState>(NO_HANDLE);
   const wordsRef = useRef<TimedWord[] | null>(null);
   // V1.7: this Short's brand section (copied into the version) and where its settings came from.
@@ -328,6 +332,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     setTighten(wordsRef.current ? withRecognizedPauses(loaded, wordsRef.current, clip.duration_seconds) : loaded);
     setCensor(draft.censor);
     setCorrections(draft.corrections);
+    setCaptionLook(draft.look);
     setHandle(draft.handle);
     setTeaser(draft.teaser);
     setEffects(draft.effects);
@@ -587,6 +592,14 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
 
   // The preview shows the renderer's own cues (lines, word timing) for these settings.
   const previewReady = captions && (timing === "phrase_fallback" ? phraseAvailable : trackReady);
+  // Caption extras for these captions: big words only with word-synced captions of their track.
+  const lookSection = useMemo(
+    () => lookRequest(captionLook, timing === "aligned_word" && trackReady ? trackId : null),
+    [captionLook, timing, trackReady, trackId],
+  );
+  const lookSize = lookSection?.size ?? "medium";
+  const lookHide = lookSection?.hide_punctuation ?? false;
+  const lookBig = (lookSection?.big_words ?? []).join(",");
   useEffect(() => {
     if (!previewReady) return;
     let cancelled = false;
@@ -595,6 +608,9 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       position,
       timing,
       trackId: timing === "aligned_word" ? trackId : null,
+      size: lookSize,
+      hidePunctuation: lookHide,
+      bigWords: lookBig ? lookBig.split(",").map(Number) : [],
     })
       .then((preview) => {
         if (!cancelled) setCues(preview?.cues ?? null);
@@ -605,7 +621,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     return () => {
       cancelled = true;
     };
-  }, [previewReady, project.id, clip.video_id, clip.id, preset, position, timing, trackId]);
+  }, [previewReady, project.id, clip.video_id, clip.id, preset, position, timing, trackId, lookSize, lookHide, lookBig]);
 
   // Tighten finds pauses from the clip's real word timing (the same track word-synced captions use).
   useEffect(() => {
@@ -868,11 +884,12 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   const shownCues = useMemo(() => {
     if (!cues) return cues;
     const fixed = fixedWords.length ? correctCues(cues, fixedWords) : cues;
-    if (!censorShown.length) return fixed;
     // A censored word that was also fixed is masked in its fixed spelling, as in the render.
     const spelled = new Map(fixedWords.map((w) => [w.i, w.replacement]));
-    return maskCues(fixed, censorShown.map((w) => ({ ...w, text: spelled.get(w.i) ?? w.text })));
-  }, [cues, censorShown, fixedWords]);
+    const masked = censorShown.length ? maskCues(fixed, censorShown.map((w) => ({ ...w, text: spelled.get(w.i) ?? w.text }))) : fixed;
+    // The server already hid punctuation; fixed words may bring their own, which the render hides too.
+    return lookHide && fixedWords.length ? hidePunctuation(masked) : masked;
+  }, [cues, censorShown, fixedWords, lookHide]);
   useCensorPreview(mode === "preview" ? previewVideo : null, censorAudio, censor.sound);
   // Effects: zooms, flashes and shakes on the Short's timeline (sent only when there are some).
   const effectsSection = useMemo(() => effectsRequest(effects), [effects]);
@@ -910,11 +927,12 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       ...(censorSection ? { censor: censorSection } : {}),
       ...(effectsSection ? { effects: effectsSection } : {}),
       ...(correctionsSection ? { corrections: correctionsSection } : {}),
+      ...(captions && lookSection ? { caption_look: lookSection } : {}),
       ...(handleSection ? { handle: handleSection } : {}),
       ...(teaser ? { teaser: teaserRequest(teaser)! } : {}),
       ...(origin?.template ? { origin_template_id: origin.template.id } : {}),
     }),
-    [layout, manual, smart, captions, preset, position, timing, trackReady, trackId, analysisDone, analysisId, focus, hookOn, hookText, hookStyle, hookPosition, hookDuration, audioRequest, visualsRequest, brand, cuts, censorSection, effectsSection, correctionsSection, handleSection, teaser, facecamLayout, regions, origin],
+    [layout, manual, smart, captions, preset, position, timing, trackReady, trackId, analysisDone, analysisId, focus, hookOn, hookText, hookStyle, hookPosition, hookDuration, audioRequest, visualsRequest, brand, cuts, censorSection, effectsSection, correctionsSection, lookSection, handleSection, teaser, facecamLayout, regions, origin],
   );
   // An approximate audio preview with the video as its clock (the render is authoritative).
   const previewPlan: PreviewPlan | null = useMemo(() => {
@@ -959,6 +977,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
           cues={captions && previewReady ? shownCues : null}
           hook={hookPreview}
           showSafeArea={showSafeArea}
+          sizeScale={SIZE_SCALE[lookSize]}
         />
       ) : null}
       {spec ? <HandleLayer state={handle} seconds={shortSeconds} area={spec.safe_area} /> : null}
@@ -971,7 +990,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     const size = { width: spec.output_width, height: spec.output_height };
     const look = spec.presets.find((p) => p.name === preset);
     // A caption line is centred and typically about 70 % of the frame wide.
-    const captionBand = textBand(spec.positions[position], size, 2, (look?.size ?? 64) * 1.25, size.width * 0.7);
+    const captionBand = textBand(spec.positions[position], size, 2, (look?.size ?? 64) * SIZE_SCALE[lookSize] * 1.25, size.width * 0.7);
     const captionParts = captions ? coveredBy(platform, captionBand) : [];
     const hookLook = spec.hook.styles.find((h) => h.name === hookStyle);
     const hookBand = textBand(spec.hook.positions[hookPosition], size, 2, (hookLook?.size ?? 72) * 1.25, hookLook?.max_line_width);
@@ -1741,6 +1760,17 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                       <div className="border-t border-border p-3">{timingPanel}</div>
                     </details>
                   )}
+                  <div className="border-t border-border pt-4">
+                    <CaptionLookPanel
+                      state={captionLook}
+                      onChange={edit(setCaptionLook)}
+                      words={trackReady ? spoken : null}
+                      trackId={trackReady ? trackId : null}
+                      wordSynced={timing === "aligned_word"}
+                      wordsNote={wordTimingNote}
+                      onSeek={(t) => previewVideo && setMediaTime(previewVideo, t)}
+                    />
+                  </div>
                   <div className="border-t border-border pt-4">
                     <CorrectionsPanel
                       state={corrections}

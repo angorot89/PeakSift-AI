@@ -155,10 +155,22 @@ export async function getCaptionPreview(
   projectId: string,
   videoId: string,
   clipId: string,
-  params: { style: DynamicPreset; position: string; timing: CaptionTiming; trackId?: string | null },
+  params: {
+    style: DynamicPreset;
+    position: string;
+    timing: CaptionTiming;
+    trackId?: string | null;
+    /** Caption extras: the server lays lines out at this size, with these big words. */
+    size?: string;
+    hidePunctuation?: boolean;
+    bigWords?: readonly number[];
+  },
 ): Promise<CaptionPreview | null> {
   const query = new URLSearchParams({ style: params.style, position: params.position, timing: params.timing });
   if (params.trackId) query.set("track_id", params.trackId);
+  if (params.size && params.size !== "medium") query.set("size", params.size);
+  if (params.hidePunctuation) query.set("hide_punctuation", "true");
+  for (const i of params.bigWords ?? []) query.append("big", String(i));
   try {
     return await apiFetch<CaptionPreview>(`${clipBase(projectId, videoId, clipId)}/caption-preview?${query}`);
   } catch (error) {

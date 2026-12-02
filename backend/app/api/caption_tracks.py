@@ -10,9 +10,9 @@ makes ``(clip_id, config_fingerprint)`` unique — repeated clicks return the sa
 import importlib.util
 import logging
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
@@ -41,6 +41,7 @@ from app.schemas.caption_track import (
 )
 from app.services.caption_timing.config import CaptionTimingConfig
 from app.services.caption_timing.pipeline import is_stale
+from app.services.clip_edit.caption_look import CaptionLook
 from app.services.clip_edit.config import (
     WORD_TIMED_PRESETS,
     CaptionPosition,
@@ -335,10 +336,27 @@ def caption_preview(
     position: CaptionPosition = CaptionPosition.BOTTOM,
     timing: CaptionTiming = CaptionTiming.ALIGNED_WORD,
     track_id: uuid.UUID | None = None,
+    size: Literal["small", "medium", "large"] = "medium",
+    hide_punctuation: bool = False,
+    big: Annotated[list[int], Query(max_length=60)] = [],  # noqa: B006 (FastAPI query default)
 ) -> CaptionPreviewRead:
     """The dynamic captions of this clip as the renderer will lay them out, for the editor's
-    live preview: the same cue builder, line fitting, word timing and emoji policy."""
+    live preview: the same cue builder, line fitting, word timing and emoji policy, with the
+    creator's caption extras (size, hidden punctuation, big words of this track)."""
     settings = get_settings()
+    try:
+        look = CaptionLook.create(
+            {
+                "size": size,
+                "hide_punctuation": hide_punctuation,
+                "track_id": track_id,
+                "big_words": big,
+            }
+        )
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(error)
+        ) from None
     if style in WORD_TIMED_PRESETS and timing != CaptionTiming.ALIGNED_WORD:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -346,8 +364,9 @@ def caption_preview(
         )
     try:
         cues = dynamic_cues(
-            clip, db, settings, preset=style, position=position, timing=timing, track_id=track_id
-        )
+            clip, db, settings, preset=style, position=position, timing=timing,
+            track_id=track_id, look=look,
+        )  # fmt: skip
     except DynamicCaptionError as error:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=error.message) from None
     family = emoji_font(settings.ffmpeg_path)
@@ -363,7 +382,7 @@ def caption_preview(
         for line in cue.line_words():
             words = [
                 CaptionPreviewWord(
-                    text=shown(w.text), start=w.start, end=w.end, attached=w.attached
+                    text=shown(w.text), start=w.start, end=w.end, attached=w.attached, big=w.big
                 )
                 for w in line
             ]

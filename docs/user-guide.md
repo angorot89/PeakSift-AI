@@ -70,7 +70,9 @@ first Short is ready (dismiss it any time; it does not come back).
   or silence them; the captions show them as `f***`.
 - **Captions** — on or off, 14 styles, and their position. Word-synced styles need **Generate
   word sync** once. **Fix words**: tap a word the captions got wrong and type how it should read —
-  only the captions change, never your transcript.
+  only the captions change, never your transcript. **Size and words**: make the captions small,
+  medium or large, hide punctuation, and tap the words that matter most to show them bigger (big
+  words need word-synced captions).
 - **Opening** — a short hook line over the first seconds, and **Play a moment first**: find your
   best moment in the preview, **Use the preview's moment**, and it plays as a 2–5 s teaser before
   the Short starts from the beginning.

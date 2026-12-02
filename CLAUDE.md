@@ -133,8 +133,10 @@ and Facecam corner from two boxes on the source ([docs/facecam-layouts.md](docs/
 and **caption corrections** — the creator's text for misheard words, captions only
 ([docs/caption-corrections.md](docs/caption-corrections.md)), and the **handle tag** — the
 creator's @handle in a corner ([docs/handle-tag.md](docs/handle-tag.md)), and the **hook clip** —
-a moment of the clip plays first as a teaser ([docs/hook-clip.md](docs/hook-clip.md)). The list
-below still applies to everything else.
+a moment of the clip plays first as a teaser ([docs/hook-clip.md](docs/hook-clip.md)). Then (2
+December 2026), **caption extras** — caption size, hidden punctuation and big words the creator
+picks ([docs/caption-extras.md](docs/caption-extras.md)). The list below still applies to
+everything else.
 
 **No later milestone has been defined.** Do not start new features (autonomous or scheduled publishing, multi-platform publishing,
 generated images, video, music or sound effects, voice cloning, performance or virality
@@ -286,6 +288,11 @@ split screen, speaker diarization or active-speaker detection, generic object tr
   positions of one completed word timing track to the creator's text, only when used. Only the
   captions change (never the transcript or timing); times come from the track, re-checked at the
   API and at render; text is cleaned, never model-written, escaped like every caption.
+- Caption extras (`docs/caption-extras.md`): an edit's `caption_look` section (dynamic captions
+  only, only when not the defaults) holds a size (fixed scale factors), hidden punctuation and big
+  words — positions of the captions' own word timing track, word-synced only, re-checked at the
+  API and at render. Lines are fitted at the real size and big-word width; the preview endpoint
+  takes the same options. Big words are the creator's picks, never chosen automatically.
 - Shorts library: a Short is one rendered version (`ClipEdit`); a draft is a clip without a
   version. Its creator-level status is derived only in `services/shorts_library.py` and worded
   only in `lib/shorts-rules.ts` — never re-derive status words on a page. Never call an upload

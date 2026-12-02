@@ -4,7 +4,7 @@
  * so these are the renderer's own cues, lines and word intervals.
  */
 
-export type PreviewWord = { text: string; start: number; end: number; attached: boolean };
+export type PreviewWord = { text: string; start: number; end: number; attached: boolean; big?: boolean };
 export type PreviewCue = { start: number; end: number; timed: boolean; lines: PreviewWord[][] };
 
 /** The cue showing at `t` (binary search; cues never overlap), or -1. */

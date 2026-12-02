@@ -68,6 +68,7 @@ class CaptionPreviewWord(BaseModel):
     start: float  # active from (clip-local seconds)
     end: float  # active until
     attached: bool  # a later piece of a split token: no space before it
+    big: bool = False  # a big word the creator picked: drawn larger (caption extras)
 
 
 class CaptionPreviewCue(BaseModel):

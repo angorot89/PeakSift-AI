@@ -6,6 +6,7 @@ import { censorFromConfiguration, censorKey, type CensorSound } from "@/lib/cens
 import { effectsFromConfiguration, effectsKey, effectsSummary, type EffectRequest } from "@/lib/effects";
 import { regionsFromConfiguration, regionsKey, type Regions } from "@/lib/facecam";
 import { correctionsFromConfiguration, correctionsKey } from "@/lib/corrections";
+import { lookFromConfiguration, lookKey, lookSummary, type LookRequest } from "@/lib/caption-look";
 import { handleFromConfiguration, handleKey, type HandleCorner, type HandleTiming } from "@/lib/handle";
 import { teaserFromConfiguration, teaserKey } from "@/lib/teaser";
 import { cutsFromConfiguration, cutsKey, type Range } from "@/lib/cuts";
@@ -55,6 +56,8 @@ export type EditRequest = {
   regions?: Regions;
   /** Caption corrections: the creator's text for words of one word timing track. */
   corrections?: { track_id: string; words: { i: number; text: string }[] };
+  /** Caption extras: size, hidden punctuation and big words (of the captions' word timing). */
+  caption_look?: LookRequest;
   /** The @handle tag in a corner. */
   handle?: { text: string; corner: HandleCorner; timing: HandleTiming };
   /** The hook clip: a range of the clip (clip time) played first. */
@@ -212,9 +215,10 @@ export function describeEdit(edit: Described) {
   const censored = censorFromConfiguration(edit.configuration).words.length ? " · Censored" : "";
   const fixed = correctionsFromConfiguration(edit.configuration).trackId ? " · Words fixed" : "";
   const teased = teaserFromConfiguration(edit.configuration) ? " · Teaser" : "";
+  const look = edit.captions_enabled ? lookSummary(lookFromConfiguration(edit.configuration)) : "";
   const effectCount = effectsFromConfiguration(edit.configuration).length;
   const effects = effectCount ? ` · ${effectsSummary(effectCount)}` : "";
-  return `${layoutLabel(edit.layout)} · ${captionSummary(edit)}${audio ? ` · ${audio}` : ""}${visuals ? ` · ${visuals}` : ""}${tightened}${censored}${fixed}${teased}${effects}`;
+  return `${layoutLabel(edit.layout)} · ${captionSummary(edit)}${audio ? ` · ${audio}` : ""}${visuals ? ` · ${visuals}` : ""}${look ? ` · ${look}` : ""}${tightened}${censored}${fixed}${teased}${effects}`;
 }
 
 const round3 = (value: number | null | undefined) => (value == null ? null : Math.round(value * 1000) / 1000);
@@ -261,6 +265,8 @@ export function sameSettings(edit: ClipEdit, request: EditRequest) {
       effectsKey(effectsFromConfiguration(request.effects ? { effects: request.effects } : null)) &&
     correctionsKey(correctionsFromConfiguration(edit.configuration)) ===
       correctionsKey(correctionsFromConfiguration(request.corrections ? { corrections: request.corrections } : null)) &&
+    lookKey(lookFromConfiguration(edit.configuration)) ===
+      lookKey(lookFromConfiguration(request.caption_look ? { caption_look: request.caption_look } : null)) &&
     handleKey(handleFromConfiguration(edit.configuration)) === handleKey(handleFromConfiguration(request.handle ? { handle: request.handle } : null)) &&
     teaserKey(teaserFromConfiguration(edit.configuration)) === teaserKey(teaserFromConfiguration(request.teaser ? { teaser: request.teaser } : null))
   );

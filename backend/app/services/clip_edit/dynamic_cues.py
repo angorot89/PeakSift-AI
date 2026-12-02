@@ -63,6 +63,7 @@ class CueRules:
     pause_seconds: float = 0.45
     hold_seconds: float = 0.25
     bridge_seconds: float = 0.35
+    big_scale: float = 1.0  # how much wider a big word is drawn (caption extras)
 
 
 DEFAULT_RULES = CueRules()
@@ -75,6 +76,7 @@ class SourceWord:
     text: str
     start: float
     end: float
+    big: bool = False  # drawn larger (a big word the creator picked)
 
 
 @dataclass(frozen=True)
@@ -83,6 +85,7 @@ class CueWord:
     start: float  # active from
     end: float  # active until
     attached: bool = False  # a later piece of a split token (no space before it)
+    big: bool = False  # drawn larger (a big word the creator picked)
 
 
 @dataclass(frozen=True)
@@ -133,10 +136,14 @@ def split_token(
     return pieces
 
 
+def _word_width(word: CueWord, rules: CueRules) -> float:
+    return rules.measure(word.text) * (rules.big_scale if word.big else 1)
+
+
 def _line_width(words: Sequence[CueWord], rules: CueRules) -> float:
     width = 0.0
     for index, word in enumerate(words):
-        width += rules.measure(word.text) + (rules.space if index and not word.attached else 0)
+        width += _word_width(word, rules) + (rules.space if index and not word.attached else 0)
     return width
 
 
@@ -145,10 +152,10 @@ def _greedy_lines(words: Sequence[CueWord], rules: CueRules) -> tuple[int, ...]:
     may need more than two lines rather than losing text."""
     starts, width = [0], 0
     for index, word in enumerate(words):
-        w = rules.measure(word.text) + (rules.space if index and not word.attached else 0)
+        w = _word_width(word, rules) + (rules.space if index and not word.attached else 0)
         if index and width + w > rules.line_units:
             starts.append(index)
-            width = rules.measure(word.text)
+            width = _word_width(word, rules)
         else:
             width += w
     return tuple(starts)
@@ -184,9 +191,10 @@ def _pieces(words: Iterable[SourceWord], rules: CueRules) -> list[CueWord]:
         text = " ".join(word.text.split())
         if not text:
             continue
-        for index, piece in enumerate(split_token(text, rules.line_units, rules.measure)):
+        room = rules.line_units / (rules.big_scale if word.big else 1)
+        for index, piece in enumerate(split_token(text, room, rules.measure)):
             # Pieces share the word's real interval: no sub-word time is invented.
-            out.append(CueWord(piece, word.start, word.end, attached=index > 0))
+            out.append(CueWord(piece, word.start, word.end, attached=index > 0, big=word.big))
     return out
 
 

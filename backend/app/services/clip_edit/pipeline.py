@@ -388,6 +388,7 @@ def _execute(
                 extra_events=extra_events,
                 emoji_family=emoji_family,
                 active_colour=brand.caption_emphasis if brand else None,
+                size_scale=config.caption_look.scale if config.caption_look else 1.0,
             ),
             encoding="utf-8",
         )
@@ -741,6 +742,7 @@ def _dynamic_cues(
             timeline=config.timeline(float(edit.clip.duration_seconds)),
             censored=censored,
             corrected=corrected,
+            look=config.caption_look,
         )
     except DynamicCaptionError as error:
         raise PipelineFailure(error.code, error.message) from None

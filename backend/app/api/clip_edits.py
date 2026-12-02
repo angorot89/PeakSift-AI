@@ -58,6 +58,7 @@ from app.services.clip_edit.config import (
 from app.services.clip_edit.dynamic_text import (
     DynamicCaptionError,
     censored_words,
+    check_big_words,
     corrected_words,
 )
 from app.services.clip_edit.pipeline import is_stale
@@ -214,6 +215,13 @@ def _require_renderable(db: DbSession, clip: Clip, video: Video, config: EditCon
     if config.corrections is not None:
         try:  # the same check the render makes: real, completed word timing of this clip
             corrected_words(clip, db, get_settings(), config.corrections)
+        except DynamicCaptionError as error:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail=error.message
+            ) from None
+    if config.caption_look is not None and config.caption_look.big_words:
+        try:  # the same check the render makes: words of the captions' own word timing
+            check_big_words(clip, db, config.caption_look)
         except DynamicCaptionError as error:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT, detail=error.message
@@ -415,6 +423,7 @@ def create_edit(
             corrections=body.corrections.model_dump(mode="json") if body.corrections else None,
             handle=body.handle.model_dump(mode="json") if body.handle else None,
             teaser=body.teaser.model_dump(mode="json") if body.teaser else None,
+            caption_look=(body.caption_look.model_dump(mode="json") if body.caption_look else None),
             effects=(
                 body.effects.model_dump(mode="json", exclude_none=True) if body.effects else None
             ),

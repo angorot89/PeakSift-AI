@@ -15,6 +15,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 from app.services.audio_mix.config import AudioMix
+from app.services.clip_edit.caption_look import CaptionLook
 from app.services.clip_edit.censor import CensorConfig
 from app.services.clip_edit.corrections import CorrectionsConfig
 from app.services.clip_edit.cuts import CutsConfig
@@ -164,6 +165,9 @@ class EditConfig:
     # Optional hook clip: a range of the clip played first, as the start of the Short's
     # timeline (see teaser.py); None starts with the clip, exactly as before.
     teaser: TeaserConfig | None = None
+    # Optional caption extras (dynamic captions only): size, hidden punctuation, big words;
+    # None draws the preset exactly as before.
+    caption_look: CaptionLook | None = None
 
     @property
     def caption_renderer(self) -> str | None:
@@ -204,6 +208,7 @@ class EditConfig:
         corrections: "dict[str, Any] | CorrectionsConfig | None" = None,
         handle: "dict[str, Any] | HandleConfig | None" = None,
         teaser: "dict[str, Any] | TeaserConfig | None" = None,
+        caption_look: "dict[str, Any] | CaptionLook | None" = None,
     ) -> "EditConfig":
         """Validate against the allow-lists (ValueError otherwise) and normalize."""
         from app.services.clip_edit.brand import BrandConfig
@@ -229,6 +234,7 @@ class EditConfig:
         fixes = CorrectionsConfig.create(corrections)
         tag = HandleConfig.create(handle)
         first = TeaserConfig.create(teaser)
+        look = CaptionLook.create(caption_look)
         shown = visuals if isinstance(visuals, VisualsConfig) else VisualsConfig.create(visuals)
         ratio = AspectRatio(aspect_ratio)
         chosen_layout = Layout(layout)
@@ -280,10 +286,14 @@ class EditConfig:
                 if caption_track_id is None:
                     raise ValueError("Word-synced captions need a completed word timing track")
                 track = str(uuid.UUID(str(caption_track_id)))
+        if not isinstance(style, DynamicPreset):
+            look = None  # caption extras are drawn by the dynamic renderer only
+        if look is not None:
+            look.check_track(track)
         return cls(
             ratio, chosen_layout, True, style, position, analysis, *focus, hook, timing, track,
             audio=mix, visuals=shown, brand=branded, cuts=removed, censor=bleeped, effects=moves,
-            regions=boxes, corrections=fixes, handle=tag, teaser=first,
+            regions=boxes, corrections=fixes, handle=tag, teaser=first, caption_look=look,
         )  # fmt: skip
 
     @classmethod
@@ -322,6 +332,7 @@ class EditConfig:
             corrections=CorrectionsConfig.from_snapshot(snapshot.get("corrections")),
             handle=HandleConfig.from_snapshot(snapshot.get("handle")),
             teaser=TeaserConfig.from_snapshot(snapshot.get("teaser")),
+            caption_look=CaptionLook.from_snapshot(snapshot.get("caption_look")),
         )
 
     def snapshot(self) -> dict[str, Any]:
@@ -378,6 +389,8 @@ class EditConfig:
             snapshot["handle"] = self.handle.snapshot()
         if self.teaser is not None:
             snapshot["teaser"] = self.teaser.snapshot()
+        if self.caption_look is not None:
+            snapshot["caption_look"] = self.caption_look.snapshot()
         return snapshot
 
     def output_seconds(self, clip_seconds: float) -> float:

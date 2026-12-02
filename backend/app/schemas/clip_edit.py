@@ -201,6 +201,18 @@ class CorrectionsRequest(BaseModel):
     words: Annotated[list[CorrectedWordRequest], Field(max_length=300)]
 
 
+class CaptionLookRequest(BaseModel):
+    """Caption extras for dynamic captions: size, hidden punctuation, and big words (positions
+    in the captions' own word timing track)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    size: Literal["small", "medium", "large"] = "medium"
+    hide_punctuation: StrictBool = False
+    track_id: uuid.UUID | None = None
+    big_words: Annotated[list[StrictInt], Field(max_length=60)] = []
+
+
 class HandleRequest(BaseModel):
     """The creator's @handle as a small tag in a corner (plain text, checked by the server)."""
 
@@ -270,6 +282,8 @@ class EditRequest(BaseModel):
     corrections: CorrectionsRequest | None = None
     # Optional @handle tag; omitted draws none.
     handle: HandleRequest | None = None
+    # Optional caption extras (size, hidden punctuation, big words); omitted keeps the preset.
+    caption_look: CaptionLookRequest | None = None
     # Optional hook clip (teaser) played first; omitted starts with the clip.
     teaser: TeaserRequest | None = None
     # Display only: the creator's template these settings started from (recorded as the new

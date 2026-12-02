@@ -7,6 +7,7 @@ import { censorFromConfiguration, NO_CENSOR, type CensorState } from "./censor.t
 import { effectsFromConfiguration, type EffectItem } from "./effects.ts";
 import { regionsFromConfiguration, type Regions } from "./facecam.ts";
 import { correctionsFromConfiguration, NO_CORRECTIONS, type CorrectionsState } from "./corrections.ts";
+import { DEFAULT_LOOK, lookFromConfiguration, type LookState } from "./caption-look.ts";
 import { handleFromConfiguration, NO_HANDLE, type HandleState } from "./handle.ts";
 import { teaserFromConfiguration, type Teaser } from "./teaser.ts";
 import { cutsFromConfiguration, type Range } from "./cuts.ts";
@@ -53,6 +54,8 @@ export type EditorDraft = {
   regions: Regions | null;
   /** Caption corrections (captions only; the transcript is unchanged). */
   corrections: CorrectionsState;
+  /** Caption extras: size, hidden punctuation, big words. */
+  look: LookState;
   /** The @handle tag. */
   handle: HandleState;
   /** The hook clip played first (clip time), or null. */
@@ -81,6 +84,7 @@ export const DEFAULT_DRAFT: EditorDraft = {
   effects: [],
   regions: null,
   corrections: NO_CORRECTIONS,
+  look: DEFAULT_LOOK,
   handle: NO_HANDLE,
   teaser: null,
 };
@@ -234,6 +238,7 @@ export function draftFromConfiguration(configuration: Snapshot | null | undefine
   draft.effects = effectsFromConfiguration(config);
   draft.regions = regionsFromConfiguration(config);
   draft.corrections = correctionsFromConfiguration(config);
+  draft.look = lookFromConfiguration(config);
   draft.handle = handleFromConfiguration(config);
   draft.teaser = teaserFromConfiguration(config);
   const brand = obj(config.brand);

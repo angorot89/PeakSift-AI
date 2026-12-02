@@ -403,11 +403,20 @@ def line_capacity(preset: DynamicPreset, margin_h: int) -> float:
     return room * 100 / max(100, style.pop) if style.pop > 100 else room
 
 
+BIG_WORD_SCALE = 1.3  # a big word's size, relative to the caption's (caption extras)
+
+
 def rules_for(
-    preset: DynamicPreset, margin_h: int, fonts_dir: str | Path | None = None
+    preset: DynamicPreset,
+    margin_h: int,
+    fonts_dir: str | Path | None = None,
+    *,
+    size_scale: float = 1.0,
 ) -> CueRules:
     """Cue rules that fit lines by the real rendered width of this preset's text (in its
-    display font when it has one; ``fonts_dir`` is then required)."""
+    display font when it has one; ``fonts_dir`` is then required), at the creator's caption
+    size (``size_scale``; widths grow with the size). Big words measure ``BIG_WORD_SCALE``
+    wider."""
     style = PRESETS_V2[preset]
     path = preset_font_file(preset, fonts_dir) if style.font and fonts_dir is not None else None
     if style.font and path is None:
@@ -417,11 +426,15 @@ def rules_for(
         shown = text.upper() if style.uppercase else text
         if path is not None:
             font = CAPTION_FONTS[style.font]
-            return text_width_in(shown, font=font, path=path, size=style.size) * FONT_WIDTH_MARGIN
-        return text_width(shown, bold=style.bold, size=style.size)
+            width = text_width_in(shown, font=font, path=path, size=style.size)
+            return width * FONT_WIDTH_MARGIN * size_scale
+        return text_width(shown, bold=style.bold, size=style.size) * size_scale
 
     rules = CueRules(
-        line_units=line_capacity(preset, margin_h), measure=measure, space=measure(" ")
+        line_units=line_capacity(preset, margin_h),
+        measure=measure,
+        space=measure(" "),
+        big_scale=BIG_WORD_SCALE,
     )
     if style.one_word:
         rules = replace(rules, max_words=1, min_words=1, max_lines=1)
@@ -514,10 +527,11 @@ def _cue_text(
                 parts.append(" ")
             if hidden_from is not None and index == hidden_from:
                 parts.append("{\\alpha&HFF&}")
-            if active is not None and index == active:
-                parts.append(_spoken(style, text))
-            else:
-                parts.append(text)
+            shown = _spoken(style, text) if active is not None and index == active else text
+            if word.big:  # a big word: a larger font size for this word only
+                big = round(style.size * BIG_WORD_SCALE)
+                shown = f"{{\\fs{big}}}{shown}{{\\fs{style.size}}}"
+            parts.append(shown)
             drawn = True
     return "".join(parts)
 
@@ -574,13 +588,15 @@ def build_dynamic_ass(
     extra_events: Iterable[str] = (),
     emoji_family: str | None = None,
     active_colour: str | None = None,
+    size_scale: float = 1.0,
 ) -> str:
     # ``font_family`` is the server's caption font; a preset with a display font names that
     # font's family instead (its file is copied next to the captions by the pipeline).
     """The short's ASS document. ``emoji_family`` is the monochrome emoji font libass can
     draw (see ``emoji.py``); None leaves emoji out of the burned-in text. ``active_colour`` is
     a brand's caption emphasis (``#RRGGBB``, already checked for readability) replacing the
-    preset's colour for the spoken word only."""
+    preset's colour for the spoken word only. ``size_scale`` is the creator's caption size
+    (caption extras); 1 keeps the preset's size."""
     if not _FONT_NAME.fullmatch(font_family):
         raise ValueError("Unsupported caption font family name")
     style = PRESETS_V2[preset]
@@ -588,6 +604,8 @@ def build_dynamic_ass(
         font_family = CAPTION_FONTS[style.font].family
     if active_colour is not None:
         style = replace(style, active=normalize_color(active_colour))
+    if size_scale != 1.0:
+        style = replace(style, size=round(style.size * size_scale))
     if style.box and alignment != 5:  # libass pads the box by the outline: keep it inside too
         margin_v += round(style.outline)
     if style.highlight == "marker" and alignment != 5:

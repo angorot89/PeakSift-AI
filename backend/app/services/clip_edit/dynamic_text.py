@@ -12,6 +12,7 @@ Lines are fitted to the preset's real rendered width inside the General Social S
 """
 
 import uuid
+from dataclasses import replace
 from typing import Any
 
 from sqlalchemy import select
@@ -27,6 +28,7 @@ from app.models import (
     TranscriptSegment,
 )
 from app.services.caption_timing.contract import TimedWord, TimingOutputError, validate_words
+from app.services.clip_edit.caption_look import CaptionLook, without_punctuation
 from app.services.clip_edit.caption_v2 import CaptionFontUnavailable, rules_for
 from app.services.clip_edit.captions import SourceSegment, build_cues
 from app.services.clip_edit.censor import CensorConfig, CensoredWord, check_words, mask_texts
@@ -167,23 +169,57 @@ def dynamic_cues(
     timeline: Any = None,
     censored: list[CensoredWord] | None = None,
     corrected: list[CorrectedWord] | None = None,
+    look: CaptionLook | None = None,
 ) -> list[WordCue]:
     """Cues on the Short's timeline: with ``cuts``, words and phrases are moved past the
     removed parts *before* they are grouped, so a cue never spans a join's old pause.
-    ``censored`` words are masked (``f***``) in clip time, before anything moves."""
+    ``censored`` words are masked (``f***``) in clip time, before anything moves. ``look`` is
+    the creator's caption size, big words (word-synced only) and hidden punctuation."""
+    cues = _dynamic_cues(
+        clip, db, settings, preset=preset, position=position, timing=timing,
+        track_id=track_id, cuts=cuts, timeline=timeline, censored=censored,
+        corrected=corrected, look=look,
+    )  # fmt: skip
+    return without_punctuation(cues) if look is not None and look.hide_punctuation else cues
+
+
+def _dynamic_cues(
+    clip: Clip,
+    db: Session,
+    settings: Settings,
+    *,
+    preset: DynamicPreset,
+    position: CaptionPosition,
+    timing: CaptionTiming,
+    track_id: str | uuid.UUID | None,
+    cuts: CutsConfig | None,
+    timeline: Any,
+    censored: list[CensoredWord] | None,
+    corrected: list[CorrectedWord] | None,
+    look: CaptionLook | None,
+) -> list[WordCue]:
     clip_seconds = float(clip.duration_seconds)
     if timeline is not None:  # a teaser: source data is copied into every piece it falls in
         duration = timeline.duration
     else:
         duration = cuts.output_duration(clip_seconds) if cuts else clip_seconds
     try:
-        rules = rules_for(preset, caption_placement(position).margin_h, settings.caption_fonts_dir)
+        rules = rules_for(
+            preset,
+            caption_placement(position).margin_h,
+            settings.caption_fonts_dir,
+            size_scale=look.scale if look is not None else 1.0,
+        )
     except CaptionFontUnavailable:
         raise DynamicCaptionError(
             "caption_font_unavailable",
             "This caption style's font is not installed on this server; choose another style",
         ) from None
     if timing != CaptionTiming.ALIGNED_WORD:
+        if look is not None and look.big_words:
+            raise DynamicCaptionError(
+                "big_words_unavailable", "Big words need word-synced captions"
+            )
         phrases = build_cues(
             transcript_segments(clip, db),
             clip_start=clip.start_time,
@@ -223,12 +259,58 @@ def dynamic_cues(
         raise DynamicCaptionError(
             "caption_track_invalid", "The word timing for these captions is not valid"
         ) from None
-    source = [SourceWord(w.text, w.start, w.end) for w in words]
+    big = _big_starts(rows, look, track.id)
+    source = [SourceWord(w.text, w.start, w.end, big=w.start in big) for w in words]
     if corrected or censored:
         texts = caption_texts([(w.start, w.end, w.text) for w in source], corrected, censored)
-        source = [SourceWord(t, w.start, w.end) for w, t in zip(source, texts, strict=True)]
+        source = [replace(w, text=t) for w, t in zip(source, texts, strict=True)]
     if timeline is not None:
-        source = timeline.remap_words(source, lambda w, start, end: SourceWord(w.text, start, end))
+        source = timeline.remap_words(
+            source, lambda w, start, end: replace(w, start=start, end=end)
+        )
     elif cuts is not None:
-        source = remap_words(cuts, source, lambda w, start, end: SourceWord(w.text, start, end))
+        source = remap_words(cuts, source, lambda w, start, end: replace(w, start=start, end=end))
     return build_word_cues(source, clip_duration=duration, rules=rules)
+
+
+def check_big_words(clip: Clip, db: Session, look: CaptionLook) -> None:
+    """Every big word is a word of a completed word timing track of this clip
+    (DynamicCaptionError otherwise) — the check the render makes, for the API."""
+    track = db.get(CaptionTrack, uuid.UUID(look.track_id)) if look.track_id else None
+    if track is None or track.clip_id != clip.id or track.status != CaptionTrackStatus.COMPLETED:
+        raise DynamicCaptionError(
+            "big_words_unavailable",
+            "The word timing of the big words is not available; generate it again",
+        )
+    rows = db.scalars(
+        select(CaptionWord).where(
+            CaptionWord.caption_track_id == track.id,
+            CaptionWord.sequence_index.in_(look.big_words),
+        )
+    ).all()
+    _big_starts(list(rows), look, track.id)
+
+
+def _big_starts(
+    rows: list[CaptionWord], look: CaptionLook | None, track_id: uuid.UUID
+) -> set[float]:
+    """The validated start times of the big words (validation keeps a word's start, rounded,
+    and may drop words, so words are matched by their start rather than their position).
+    Every big word must be a word of this track (DynamicCaptionError otherwise)."""
+    if look is None or not look.big_words:
+        return set()
+    if look.track_id != str(track_id):
+        raise DynamicCaptionError(
+            "big_words_unavailable", "Big words need word-synced captions from the same word timing"
+        )
+    wanted = set(look.big_words)
+    found = {
+        r.sequence_index: round(max(0.0, r.start_time), 3)
+        for r in rows
+        if r.sequence_index in wanted
+    }
+    if len(found) != len(wanted):
+        raise DynamicCaptionError(
+            "big_words_unavailable", "A big word is not in this clip's word timing"
+        )
+    return set(found.values())
