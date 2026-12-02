@@ -63,7 +63,30 @@ def _publications(db: Session, edit_ids: list[uuid.UUID]) -> dict[uuid.UUID, lis
     return jobs
 
 
-def _short(edit: ClipEdit, title: str, jobs: dict[uuid.UUID, list[PublishJob]]) -> dict:
+def _numbered(*conditions):
+    """Each version's number among its clip's versions (oldest first, so the newest is the
+    highest) and how many the clip has — exactly as the Shorts library numbers them."""
+    return (
+        select(
+            ClipEdit.id.label("edit_id"),
+            func.row_number()
+            .over(partition_by=ClipEdit.clip_id, order_by=(ClipEdit.created_at, ClipEdit.id))
+            .label("number"),
+            func.count().over(partition_by=ClipEdit.clip_id).label("count"),
+        )
+        .join(Video, Video.id == ClipEdit.video_id)
+        .join(Project, Project.id == Video.project_id)
+        .where(*conditions)
+        .subquery()
+    )
+
+
+def _short(
+    edit: ClipEdit,
+    title: str,
+    jobs: dict[uuid.UUID, list[PublishJob]],
+    version: tuple[int, int] | None = None,
+) -> dict:
     settings = get_settings()
     publish = publication(jobs.get(edit.id, []), settings)
     return {
@@ -81,6 +104,8 @@ def _short(edit: ClipEdit, title: str, jobs: dict[uuid.UUID, list[PublishJob]]) 
         "short_status": short_status(edit, publish, settings)[0],
         "created_at": edit.created_at,
         "updated_at": edit.updated_at,
+        # "v11 of 11": tells versions of one clip apart where they sit side by side.
+        "version": {"number": version[0], "count": version[1]} if version else None,
     }
 
 
@@ -193,22 +218,27 @@ def project_summary(db: Session, project: Project) -> dict:
                 .group_by(ClipEdit.status)
             ).all()
         )
+        numbered = _numbered(ClipEdit.video_id == video.id)
         recent = db.execute(
-            select(ClipEdit, ClipCandidate.title)
+            select(ClipEdit, ClipCandidate.title, numbered.c.number, numbered.c.count)
             .join(Clip, Clip.id == ClipEdit.clip_id)
             .join(ClipCandidate, ClipCandidate.id == Clip.candidate_id)
+            .join(numbered, numbered.c.edit_id == ClipEdit.id)
             .where(ClipEdit.video_id == video.id)
             .order_by(ClipEdit.updated_at.desc())
             .limit(RECENT_SHORTS)
         ).all()
-        activity.extend(edit.updated_at for edit, _ in recent)
-        published = _publications(db, [edit.id for edit, _ in recent])
+        activity.extend(edit.updated_at for edit, *_ in recent)
+        published = _publications(db, [edit.id for edit, *_ in recent])
         summary["shorts"] = {
             "total": sum(edit_counts.values()),
             "ready": edit_counts.get("ready", 0),
             "working": sum(n for s, n in edit_counts.items() if s in WORKING),
             "failed": edit_counts.get("failed", 0),
-            "recent": [_short(edit, title, published) for edit, title in recent],
+            "recent": [
+                _short(edit, title, published, (number, count))
+                for edit, title, number, count in recent
+            ],
         }
         plan = db.execute(
             select(
@@ -266,12 +296,21 @@ def home(db: Session, user_id: uuid.UUID) -> dict:
         key=lambda s: s["last_activity_at"],
         reverse=True,
     )
+    numbered = _numbered(Project.user_id == user_id)
     shorts = db.execute(
-        select(ClipEdit, ClipCandidate.title, Project.id, Project.name)
+        select(
+            ClipEdit,
+            ClipCandidate.title,
+            Project.id,
+            Project.name,
+            numbered.c.number,
+            numbered.c.count,
+        )
         .join(Clip, Clip.id == ClipEdit.clip_id)
         .join(ClipCandidate, ClipCandidate.id == Clip.candidate_id)
         .join(Video, Video.id == ClipEdit.video_id)
         .join(Project, Project.id == Video.project_id)
+        .join(numbered, numbered.c.edit_id == ClipEdit.id)
         .where(Project.user_id == user_id, ClipEdit.status == "ready")
         .order_by(ClipEdit.updated_at.desc())
         .limit(HOME_SHORTS)
@@ -284,7 +323,11 @@ def home(db: Session, user_id: uuid.UUID) -> dict:
             select(func.count()).select_from(Project).where(Project.user_id == user_id)
         ),
         "recent_shorts": [
-            {**_short(edit, title, published), "project_id": project_id, "project_name": name}
-            for edit, title, project_id, name in shorts
+            {
+                **_short(edit, title, published, (number, count)),
+                "project_id": project_id,
+                "project_name": name,
+            }
+            for edit, title, project_id, name, number, count in shorts
         ],
     }

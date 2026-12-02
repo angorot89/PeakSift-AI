@@ -49,6 +49,7 @@ import {
   type Home,
   type HomeShort,
   type ProjectSummary,
+  versionTag,
   workflowSteps,
 } from "@/lib/workspace";
 
@@ -309,6 +310,7 @@ function ProjectCard({ project }: { project: ProjectSummary }) {
 
 /** A finished Short as a vertical thumbnail: its state, length, title and project. */
 function ShortTile({ short }: { short: HomeShort }) {
+  const tag = versionTag(short.version);
   return (
     <li className="min-w-0">
       <Link
@@ -327,6 +329,12 @@ function ShortTile({ short }: { short: HomeShort }) {
               {statusLabel(short.short_status).label}
             </StatusPill>
           </span>
+          {tag ? (
+            <FrameTag className="bottom-2 left-2">
+              <span aria-hidden="true">{tag.short}</span>
+              <span className="sr-only">{tag.full}</span>
+            </FrameTag>
+          ) : null}
           {short.duration_seconds ? <FrameTag className="right-2 bottom-2">{formatDuration(short.duration_seconds)}</FrameTag> : null}
         </VideoFrame>
         <span className="mt-2.5 line-clamp-2 text-sm font-medium text-foreground">{short.clip_title}</span>

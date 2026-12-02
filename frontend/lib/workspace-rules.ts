@@ -30,7 +30,16 @@ export type ShortSummary = {
   short_status: ShortStatus;
   created_at: string;
   updated_at: string;
+  /** Its number among its clip's versions (as the Shorts library numbers them). */
+  version?: { number: number; count: number } | null;
 };
+
+/** "v11" on a tile, and "version 11 of 11" for screen readers — only when the clip has more than
+ * one version (a lone Short needs no number). */
+export function versionTag(version: ShortSummary["version"]): { short: string; full: string } | null {
+  if (!version || version.count < 2) return null;
+  return { short: `v${version.number}`, full: `version ${version.number} of ${version.count}` };
+}
 export type ProjectSummary = {
   id: string;
   name: string;
@@ -122,7 +131,7 @@ export function clock(seconds: number): string {
 
 const LAYOUTS: Record<string, string> = {
   smart_reframe: "Smart reframe", center_crop: "Center crop", blur_background: "Blur background",
-  fit: "Fit", manual_crop: "Focal point",
+  fit: "Fit", manual_crop: "Focal point", split: "Split facecam", facecam: "Facecam corner",
 };
 
 /** What tells two versions of one clip apart: "Blur background · Minimal captions". */

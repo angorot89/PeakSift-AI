@@ -6,6 +6,8 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from app.schemas.shorts import ShortVersion
+
 
 class SourceSummary(BaseModel):
     id: uuid.UUID
@@ -66,6 +68,8 @@ class ShortSummary(BaseModel):
     short_status: str
     created_at: datetime
     updated_at: datetime
+    # Its number among its clip's versions, as the Shorts library numbers them (additive).
+    version: ShortVersion | None = None
 
 
 class ShortsSummary(BaseModel):

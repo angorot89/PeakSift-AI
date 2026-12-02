@@ -11,6 +11,7 @@ import {
   projectStage,
   relativeTime,
   shortLabel,
+  versionTag,
   workflowSteps,
   type Home,
   type ProjectSummary,
@@ -77,6 +78,15 @@ describe("short labels", () => {
   it("tells versions of one clip apart in plain words", () => {
     assert.equal(shortLabel({ layout: "blur_background", captions_enabled: true, caption_style: "minimal" }), "Blur background · Minimal captions");
     assert.equal(shortLabel({ layout: "smart_reframe", captions_enabled: false, caption_style: null }), "Smart reframe · No captions");
+    assert.equal(shortLabel({ layout: "split", captions_enabled: true, caption_style: "pop" }), "Split facecam · Pop captions");
+    assert.equal(shortLabel({ layout: "facecam", captions_enabled: false, caption_style: null }), "Facecam corner · No captions");
+  });
+
+  it("numbers versions only when a clip has more than one", () => {
+    assert.deepEqual(versionTag({ number: 11, count: 11 }), { short: "v11", full: "version 11 of 11" });
+    assert.equal(versionTag({ number: 1, count: 1 }), null);
+    assert.equal(versionTag(null), null);
+    assert.equal(versionTag(undefined), null);
     assert.equal(shortLabel({ layout: "new_layout", captions_enabled: true, caption_style: null }), "Vertical · Captions");
   });
 });
