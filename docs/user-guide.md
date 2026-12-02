@@ -254,6 +254,14 @@ Ask PeakSift can help too: "Which template fits this clip?", "What template am I
 "Why does this Short look different from my template?" — it explains and offers buttons; it never
 changes a template for you.
 
+## Your account
+
+**Settings → Password** changes your password; every other device where you are signed in is
+signed out. **Settings → Delete your account** removes your account and everything PeakSift holds
+for it — projects, videos, transcripts, clips, Shorts, images, sounds, brands, templates and
+collected analytics — and disconnects YouTube, TikTok and Instagram. You confirm it with your
+password, and it cannot be undone. Videos you already posted stay on those platforms.
+
 ## Good to know
 
 - **Visibility:** new uploads are private by default. Google keeps videos uploaded through

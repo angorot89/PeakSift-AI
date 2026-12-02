@@ -37,6 +37,8 @@ DEFAULT_LIMITS: dict[str, Limit] = {
     "login_ip": Limit(20, 60),
     "login_account": Limit(10, 15 * 60),
     "register_ip": Limit(10, HOUR),
+    "password_change": Limit(10, HOUR),
+    "account_delete": Limit(5, HOUR),
     "video_upload": Limit(30, HOUR),
     "audio_upload": Limit(100, HOUR),
     "visual_upload": Limit(200, HOUR),

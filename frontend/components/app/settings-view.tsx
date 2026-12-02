@@ -8,6 +8,7 @@ import {
   ConnectAnalyticsButton,
   DeleteCollectedMetrics,
 } from "@/components/app/analytics/analytics-access";
+import { AccountSettings } from "@/components/app/account-settings";
 import { InstagramConnection } from "@/components/app/instagram/instagram-connection";
 import { TikTokConnection } from "@/components/app/tiktok/tiktok-connection";
 import { PageHeader } from "@/components/app/page-header";
@@ -34,7 +35,8 @@ import { useApi } from "@/lib/use-api";
 
 const noSubscription = () => () => {};
 
-/** Account settings: the YouTube connection used for publishing. */
+/** Settings: the platforms PeakSift publishes to (YouTube, TikTok, Instagram) and the account
+ * itself (password, deletion). */
 export function SettingsView() {
   const params = useSearchParams();
   const router = useRouter();
@@ -95,7 +97,7 @@ export function SettingsView() {
   const connection = data?.connection ?? null;
   return (
     <>
-      <PageHeader title="Settings" description="Accounts PeakSift can publish to." />
+      <PageHeader title="Settings" description="The platforms PeakSift can publish to, and your account." />
       <Dialog
         open={confirming}
         onClose={() => setConfirming(false)}
@@ -218,6 +220,7 @@ export function SettingsView() {
       <div className="mt-6">
         <InstagramConnection />
       </div>
+      <AccountSettings />
     </>
   );
 }

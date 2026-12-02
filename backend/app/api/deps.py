@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.security import decode_access_token
+from app.core.security import decode_session
 from app.models import User
 from app.services.storage import StorageProvider, media_storage
 
@@ -25,10 +25,14 @@ def get_optional_user(request: Request, db: DbSession) -> User | None:
     token = request.cookies.get(get_settings().auth_cookie_name)
     if not token:
         return None
-    user_id = decode_access_token(token)
-    if user_id is None:
+    session = decode_session(token)
+    if session is None:
         return None
-    return db.get(User, user_id)
+    user = db.get(User, session[0])
+    # A password change raises the version: sessions signed in before it end.
+    if user is None or user.session_version != session[1]:
+        return None
+    return user
 
 
 def get_current_user(request: Request, db: DbSession) -> User:

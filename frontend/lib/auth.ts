@@ -18,3 +18,11 @@ export const getSession = () => apiFetch<{ user: User | null }>("/auth/session")
 export const register = (credentials: Credentials) => postJson<User>("/auth/register", credentials);
 export const login = (credentials: Credentials) => postJson<User>("/auth/login", credentials);
 export const logout = () => postJson<void>("/auth/logout", undefined);
+
+/** The server's rule for a password (`Password` in schemas/user.py). */
+export const MIN_PASSWORD_LENGTH = 8;
+/** Change the password; every other session ends, this one continues. */
+export const changePassword = (current: string, next: string) =>
+  postJson<void>("/auth/password", { current_password: current, new_password: next });
+/** Delete the account and everything in it, confirmed with the password. */
+export const deleteAccount = (password: string) => postJson<void>("/auth/delete-account", { password });

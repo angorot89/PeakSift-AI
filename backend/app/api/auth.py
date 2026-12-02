@@ -2,9 +2,9 @@ from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from app.api.deps import CurrentUser, DbSession, OptionalUser
+from app.api.deps import CurrentUser, DbSession, OptionalUser, Storage
 from app.core.config import get_settings
-from app.core.rate_limit import enforce, per_ip
+from app.core.rate_limit import enforce, per_ip, per_user
 from app.core.security import (
     DUMMY_PASSWORD_HASH,
     create_access_token,
@@ -12,8 +12,16 @@ from app.core.security import (
     verify_password,
 )
 from app.models import User
-from app.schemas.user import PreferencesUpdate, SessionRead, UserCreate, UserLogin, UserRead
-from app.services import markets
+from app.schemas.user import (
+    AccountDelete,
+    PasswordChange,
+    PreferencesUpdate,
+    SessionRead,
+    UserCreate,
+    UserLogin,
+    UserRead,
+)
+from app.services import account, markets
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -53,7 +61,7 @@ def register(payload: UserCreate, response: Response, db: DbSession) -> User:
         db.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=EMAIL_TAKEN) from None
 
-    _set_auth_cookie(response, create_access_token(user.id))
+    _set_auth_cookie(response, create_access_token(user.id, user.session_version))
     return user
 
 
@@ -71,12 +79,16 @@ def login(payload: UserLogin, response: Response, db: DbSession) -> User:
     if not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=INVALID_CREDENTIALS)
 
-    _set_auth_cookie(response, create_access_token(user.id))
+    _set_auth_cookie(response, create_access_token(user.id, user.session_version))
     return user
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(response: Response) -> None:
+    _clear_auth_cookie(response)
+
+
+def _clear_auth_cookie(response: Response) -> None:
     settings = get_settings()
     response.delete_cookie(
         key=settings.auth_cookie_name,
@@ -110,3 +122,43 @@ def update_preferences(body: PreferencesUpdate, current_user: CurrentUser, db: D
 def session(user: OptionalUser) -> SessionRead:
     """The signed-in user or null, always 200 (the app's start-up check; ``/me`` keeps its 401)."""
     return SessionRead(user=UserRead.model_validate(user) if user else None)
+
+
+WRONG_PASSWORD = "That password is not right"
+
+
+@router.post(
+    "/password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[per_user("password_change")],
+)
+def change_password(
+    body: PasswordChange, response: Response, current_user: CurrentUser, db: DbSession
+) -> None:
+    """Change the password. Every other session ends; this one continues with a fresh cookie."""
+    if not verify_password(body.current_password, current_user.password_hash):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=WRONG_PASSWORD)
+    account.change_password(db, current_user, body.new_password)
+    _set_auth_cookie(response, create_access_token(current_user.id, current_user.session_version))
+    response.status_code = status.HTTP_204_NO_CONTENT
+
+
+@router.post(
+    "/delete-account",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[per_user("account_delete")],
+)
+def delete_account(
+    body: AccountDelete,
+    response: Response,
+    current_user: CurrentUser,
+    db: DbSession,
+    storage: Storage,
+) -> None:
+    """Delete the account and everything PeakSift holds for it, confirmed with the password.
+    Platform tokens are revoked (best effort); nothing on the platforms is changed."""
+    if not verify_password(body.password, current_user.password_hash):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=WRONG_PASSWORD)
+    account.delete_account(db, storage, get_settings(), current_user)
+    _clear_auth_cookie(response)
+    response.status_code = status.HTTP_204_NO_CONTENT

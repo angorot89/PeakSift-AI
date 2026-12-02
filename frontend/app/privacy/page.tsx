@@ -15,7 +15,7 @@ const FACTS: { title: string; text: string }[] = [
   { title: "Only the permissions posting needs", text: "For YouTube, PeakSift asks for upload access only. Reading analytics is a separate, read-only permission you start yourself." },
   { title: "Tokens are encrypted", text: "Platform tokens are stored encrypted and bound to your account; they are never shown or logged." },
   { title: "Nothing posts without you", text: "PeakSift never publishes, deletes or changes anything on a platform without your click." },
-  { title: "Delete what you want", text: "Delete projects and their files, disconnect platforms, and remove collected analytics whenever you choose." },
+  { title: "Delete what you want", text: "Delete projects and their files, disconnect platforms, remove collected analytics, or delete your whole account in Settings, whenever you choose." },
 ];
 
 const ICONS = [EyeOff, Server, KeyRound, Lock, ShieldCheck, Trash2];
