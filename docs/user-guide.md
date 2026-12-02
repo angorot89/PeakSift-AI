@@ -265,6 +265,10 @@ password, and it cannot be undone. Videos you already posted stay on those platf
 Forgot your password? **Forgot password?** on the login page emails you a link to choose a new
 one. It works once, for 30 minutes, and signs you out everywhere.
 
+**Settings → Download your data → Prepare my download** makes one ZIP of everything you have in
+PeakSift (projects, transcripts, Shorts and their settings, brands, templates, publishing history,
+analytics and all your media). When it's ready, **Download** it; it stays available for 7 days.
+
 After you sign up, PeakSift emails you a link to confirm your address, so password reset links
 reach you. Didn't get it? **Settings → Email → Email me a link**.
 
