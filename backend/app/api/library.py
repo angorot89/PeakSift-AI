@@ -8,11 +8,12 @@ audio or visual asset (see ``services/library.py``).
 
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from app.api.deps import CurrentUser, DbSession, Storage
+from app.api.storage_allowance import has_room
 from app.api.videos import OwnedProject
 from app.api.visual_assets import _read as read_visual
 from app.core.config import get_settings
@@ -125,7 +126,7 @@ def get_library_content(item_id: str, _user: CurrentUser) -> FileResponse:
     "/projects/{project_id}/library/{item_id}",
     response_model=LibraryImportRead,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[per_user("library_import")],
+    dependencies=[per_user("library_import"), Depends(has_room)],
 )
 def import_library_item(
     item_id: str, project: OwnedProject, db: DbSession, storage: Storage, response: Response

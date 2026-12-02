@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession, Storage
+from app.api.storage_allowance import has_room
 from app.core.config import get_settings
 from app.core.rate_limit import per_user
 from app.models import Project, Video
@@ -44,7 +45,11 @@ def reject_oversized_body(request: Request) -> None:
     "",
     status_code=status.HTTP_201_CREATED,
     response_model=VideoRead,
-    dependencies=[per_user("video_upload"), Depends(reject_oversized_body)],
+    dependencies=[
+        per_user("video_upload"),
+        Depends(reject_oversized_body),
+        Depends(has_room),
+    ],
 )
 def upload_video(
     project: OwnedProject,

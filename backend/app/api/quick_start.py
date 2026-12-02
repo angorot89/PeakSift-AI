@@ -13,6 +13,7 @@ from pydantic import BaseModel
 
 from app.api.deps import CurrentUser, DbSession, Storage
 from app.api.projects import _market_fields
+from app.api.storage_allowance import has_room
 from app.api.transcriptions import _configured_model
 from app.api.videos import reject_oversized_body
 from app.core.config import get_settings
@@ -41,7 +42,11 @@ class QuickStartRead(BaseModel):
     "",
     status_code=status.HTTP_201_CREATED,
     response_model=QuickStartRead,
-    dependencies=[per_user("video_upload"), Depends(reject_oversized_body)],
+    dependencies=[
+        per_user("video_upload"),
+        Depends(reject_oversized_body),
+        Depends(has_room),
+    ],
 )
 def quick_start(
     current_user: CurrentUser,

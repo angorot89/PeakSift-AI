@@ -597,6 +597,7 @@ Settings are read from environment variables, or from `backend/.env` if present 
 | `STORAGE_BACKEND`   | `local`                                        | `local` (`MEDIA_ROOT`) or `s3` (private bucket; `S3_ENDPOINT_URL`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PATH_STYLE`, `S3_SECURE`) |
 | `LOG_FORMAT` / `LOG_LEVEL` | `json` in production, else `text` / `INFO` | Log format and level; secrets are always redacted |
 | `WORK_ROOT`         | system temp `peaksift-work`                    | Local scratch for jobs and uploads being validated; per-attempt directories, removed when they end. Absolute in production |
+| `CREATOR_STORAGE_BYTES` | `53687091200` (50 GiB)                     | Each creator's storage allowance (`0` = no limit); uploads past it get `413`, renders still finish |
 | `MAX_VIDEO_UPLOAD_BYTES` | `2147483648` (2 GiB)                      | Largest accepted source video                |
 | `AUDIO_UPLOAD_MAX_BYTES` | `104857600` (100 MiB)                   | Largest accepted music or sound-effect file  |
 | `AUDIO_UPLOAD_MAX_DURATION_SECONDS` / `AUDIO_SFX_MAX_DURATION_SECONDS` | `1200` / `30` | Longest music track / sound effect |

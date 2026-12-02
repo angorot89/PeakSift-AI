@@ -6,6 +6,7 @@ import { type FormEvent, useId, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { EmailStatus } from "@/components/auth/email-status";
 import { DataExportPanel } from "@/components/app/data-export-panel";
+import { StoragePanel } from "@/components/app/storage-panel";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -33,6 +34,7 @@ export function AccountSettings() {
         <EmailStatus />
       </Panel>
       <ChangePassword />
+      <StoragePanel />
       <DataExportPanel />
       <DeleteAccount />
     </div>
