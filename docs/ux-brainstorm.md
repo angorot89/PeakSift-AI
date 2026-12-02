@@ -44,15 +44,17 @@ how much friction they remove for a creator, and every one stays inside the proj
    Shorts carry the library's "v11" tag (read as "version 11 of 11") when a clip has more than
    one version, numbered by the server exactly as the library numbers them. The Overview's Shorts
    play on hover too, and Split facecam and Facecam corner are named instead of "Vertical".
-5. **Before and after.** Hold a key or a button to see the source framing next to the edited
-   preview.
+5. **Before and after**: built. **Original** on the stage (or the `\` key) draws the clip as
+   filmed over the preview — the whole frame, without framing, captions, visuals or effects — at
+   the same moment. It follows the preview's own video, so comparing never moves the playhead or
+   the sound (`components/app/editor/original-layer.tsx`).
 6. **A render bar that follows you**: built. On every page, a small card shows Shorts rendering
    now with their real stage and the pipeline's own progress, and "Play it" once a render the
    bar saw finishes (`GET /workspace/renders`, `lib/render-bar.ts`). It asks every 3 s while
    something renders and every 20 s otherwise, never while the tab is hidden; the editor tells it
    when a render starts, and it leaves out the clip open in the editor.
-7. **A first-run checklist on Home**: upload → moments → first Short → publish. It is built from
-   the next-action engine the Overview already uses, and disappears once done.
+7. **A first-run checklist on Home**: already there. `gettingStarted` (upload → moments → first
+   Short) shows on Home until a Short is ready.
 8. **Phone editor**: a sticky mini preview while scrolling the settings, so changes stay visible.
 9. **A light theme.** The tokens already exist, but this is a large visual change and needs the
    creator's go-ahead before it is designed.

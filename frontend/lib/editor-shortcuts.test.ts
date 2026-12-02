@@ -22,6 +22,8 @@ describe("editor shortcuts", () => {
     assert.deepEqual(editorShortcut(press("3"), "page"), { type: "tool", index: 2 });
     assert.equal(editorShortcut(press("9"), "page"), null); // eight tools
     assert.deepEqual(editorShortcut(press("?", { shiftKey: true }), "page"), { type: "help" });
+    assert.deepEqual(editorShortcut(press("\\"), "control"), { type: "compare" });
+    assert.equal(editorShortcut(press("\\"), "text"), null);
   });
 
   it("leaves Space and the arrows to a focused control, but not letters and digits", () => {
