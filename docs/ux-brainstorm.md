@@ -33,10 +33,13 @@ how much friction they remove for a creator, and every one stays inside the proj
    Reset. The history holds whole snapshots of the settings (the draft plus Tighten's marks,
    `lib/edit-history.ts`), and quick changes such as typing or dragging merge into one step. Text
    fields keep the browser's own undo of the typing. Reset can be undone too.
-2. **Keyboard shortcuts and a "?" sheet.** Space to play or pause, ← / → to step, ⌘↵ to render,
-   1–8 to jump to a tool. Creators who edit many Shorts live on the keyboard.
-3. **Hover to play** on moment cards and Short tiles (muted, from the creator's own media), so a
-   creator recognizes a moment without opening it.
+2. **Keyboard shortcuts and a "?" sheet**: built. Space or K to play, J / L or ← / → to step
+   1 s (⇧ for 5 s), 1–8 for the tools, ⌘↵ to render, ? for the sheet
+   (`lib/editor-shortcuts.ts`). Keys never fight the focused control: text fields keep their
+   typing, and buttons, sliders, tabs and timeline items keep Space and the arrows.
+3. **Hover to play**: built. Short tiles (Home, the library), the Overview's top moments and Find
+   Clips results play muted while a mouse rests on them (moments loop within their own range).
+   Never on touch screens or with reduced motion.
 4. **Version tags on Home and in the library.** "The whole test · v11" wherever Shorts of one clip
    sit side by side, using the number the library already derives.
 5. **Before and after.** Hold a key or a button to see the source framing next to the edited

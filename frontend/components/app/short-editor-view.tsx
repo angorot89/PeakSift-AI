@@ -13,6 +13,7 @@ import {
   Music,
   Palette,
   Plus,
+  Keyboard,
   Redo2,
   RotateCcw,
   Undo2,
@@ -32,7 +33,9 @@ import { CaptionTimingPanel, HookPanel, PresetCards, SafeAreaToggle } from "@/co
 import { CaptionLayer, ShortTimeContext, type HookPreview, type ShortTimeMap } from "@/components/app/editor/caption-layer";
 import { CensorPanel } from "@/components/app/editor/censor-panel";
 import { TightenPanel, type TightenState } from "@/components/app/editor/tighten-panel";
-import { canRedo, canUndo, historyShortcut, recordChange, redo, startHistory, undo, type History as EditHistory } from "@/lib/edit-history";
+import { ShortcutsSheet } from "@/components/app/editor/shortcuts-sheet";
+import { editorShortcut, type KeyTarget, type ShortcutAction } from "@/lib/editor-shortcuts";
+import { canRedo, canUndo, recordChange, redo, startHistory, undo, type History as EditHistory } from "@/lib/edit-history";
 import { CaptionSwitch, LayoutPicker, PositionPicker } from "@/components/app/editor/controls";
 import { FacecamPreview, NineBySixteenFrame, PreviewStage, ReframedPreview, type Framing } from "@/components/app/editor/preview-stage";
 import { FacecamBoxes } from "@/components/app/editor/facecam-boxes";
@@ -221,6 +224,19 @@ function shortCues(cues: PreviewCue[], toShort: (t: number) => number): PreviewC
 }
 
 /** Tighten state with a stored version's pauses recognised (unchanged when already known). */
+/** Where a key was pressed: a text field keeps its typing; buttons, sliders, tabs, menus and
+ * timeline items keep Space and the arrow keys. */
+function keyTarget(target: EventTarget | null): KeyTarget {
+  if (!(target instanceof HTMLElement)) return "page";
+  if (target.isContentEditable || target instanceof HTMLTextAreaElement) return "text";
+  if (target instanceof HTMLInputElement) {
+    return ["range", "checkbox", "radio", "button", "submit", "color", "file"].includes(target.type) ? "control" : "text";
+  }
+  if (target instanceof HTMLSelectElement) return "control";
+  // Panels and the stage can hold focus too (tabindex), but they are not controls.
+  return target.closest("button, a[href], summary, [role=tab], [role=slider], [role=switch], [role=menuitem], [role=option], [role=radio]") ? "control" : "page";
+}
+
 /** Everything undo and redo restore: the settings and Tighten's own pause and split marks. */
 type EditorSnapshot = { draft: EditorDraft; tighten: TightenState };
 
@@ -403,21 +419,6 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     },
     [history, applySnapshot],
   );
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      const field =
-        target instanceof HTMLTextAreaElement ||
-        (target instanceof HTMLInputElement && !["range", "checkbox", "radio", "button", "submit", "color", "file"].includes(target.type)) ||
-        !!target?.isContentEditable;
-      const action = historyShortcut(event, field);
-      if (!action) return;
-      event.preventDefault();
-      stepHistory(action);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [stepHistory]);
 
   const handleError = useCallback(
     (err: unknown) => {
@@ -1341,6 +1342,51 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
         : "Not rendered yet. Rendering saves these settings as a new version; earlier versions are kept.";
 
   const canRender = !blocked && !matchActive && !matchStuck && match?.status !== "ready";
+
+  // Keyboard shortcuts (the "?" sheet lists them). The listener stays put; it calls the latest
+  // handler through a ref, so it sees the current settings without re-subscribing every render.
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const onShortcut = (action: ShortcutAction) => {
+    switch (action.type) {
+      case "undo":
+      case "redo":
+        stepHistory(action.type);
+        return;
+      case "help":
+        setShortcutsOpen(true);
+        return;
+      case "tool":
+        setTool(TOOLS[action.index].key);
+        return;
+      case "render":
+        if (canRender && !busy) void render();
+        return;
+      case "play":
+        if (mode !== "preview" || !previewVideo) return;
+        if (previewVideo.paused || previewVideo.ended) void previewVideo.play().catch(() => {});
+        else previewVideo.pause();
+        return;
+      case "seek":
+        if (mode !== "preview" || !previewVideo) return;
+        seekShort(Math.min(shortSeconds, Math.max(0, nowOnShort() + action.by)));
+        return;
+    }
+  };
+  const shortcutRef = useRef(onShortcut);
+  useEffect(() => {
+    shortcutRef.current = onShortcut;
+  });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]")) return;
+      const action = editorShortcut(event, keyTarget(event.target));
+      if (!action) return;
+      event.preventDefault();
+      shortcutRef.current(action);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const barText = matchActive
     ? "Rendering your Short…"
     : match?.status === "ready"
@@ -1706,7 +1752,18 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                   <RotateCcw aria-hidden="true" />
                   Reset
                 </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="px-2 pointer-coarse:hidden"
+                  onClick={() => setShortcutsOpen(true)}
+                  aria-label="Keyboard shortcuts"
+                  title="Keyboard shortcuts (?)"
+                >
+                  <Keyboard aria-hidden="true" />
+                </Button>
               </div>
+              <ShortcutsSheet open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
               <p className="sr-only" role="status">
                 {historyMessage}
               </p>

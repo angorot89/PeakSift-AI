@@ -146,6 +146,7 @@ export function ShortCard({ item, run }: { item: ShortItem; run: Run }) {
         <VideoFrame
           src={previewSrc(item)}
           at={previewAt(item)}
+          hoverPlay
           ratio="vertical"
           icon={Smartphone}
           className="rounded-card border border-border shadow-card transition-[border-color] group-hover/card:border-border-strong"

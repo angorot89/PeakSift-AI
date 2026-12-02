@@ -2,13 +2,20 @@
 
 import type { LucideIcon } from "lucide-react";
 import { Film } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
+
+/** How long the pointer rests on a frame before it plays (moving across a grid plays nothing). */
+const HOVER_DELAY_MS = 180;
 
 /**
  * A real still from one of the creator's own videos (a source, a clip or a Short) at a given
  * second. Nothing loads until the frame scrolls into view; the box keeps its ratio from the start
  * (no layout shift) and shows a quiet placeholder until a frame paints — some phones only draw
  * video frames on playback. Decorative: the surrounding card names what it shows.
+ *
+ * With `hoverPlay`, resting a mouse on the frame plays it muted from `at` (until `until`, then
+ * from `at` again), and leaving puts the still back. Never on touch screens or with reduced
+ * motion.
  */
 export function VideoFrame({
   src,
@@ -17,6 +24,8 @@ export function VideoFrame({
   icon: Icon = Film,
   className = "",
   children,
+  hoverPlay = false,
+  until,
 }: {
   /** An owner-checked media URL (`videoContentUrl`, `clipContentUrl`, `editContentUrl`). */
   src: string | null;
@@ -27,8 +36,35 @@ export function VideoFrame({
   className?: string;
   /** Overlays: badges, a duration, a play mark. */
   children?: ReactNode;
+  /** Play (muted) while a mouse rests on the frame. */
+  hoverPlay?: boolean;
+  /** With `hoverPlay`: where the moment ends (it loops from `at`); the end of the video otherwise. */
+  until?: number;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const start = Math.max(0, at);
+  const enter = (event: PointerEvent) => {
+    if (!hoverPlay || event.pointerType !== "mouse" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      const element = video.current;
+      if (element) void element.play().catch(() => {});
+    }, HOVER_DELAY_MS);
+  };
+  const leave = () => {
+    window.clearTimeout(timer.current);
+    const element = video.current;
+    if (!element || element.paused) return;
+    element.pause();
+    element.currentTime = start;
+  };
+  const loopMoment = () => {
+    const element = video.current;
+    if (element && until !== undefined && element.currentTime >= until) element.currentTime = start;
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   const [visible, setVisible] = useState(false);
   const [painted, setPainted] = useState(false);
   useEffect(() => {
@@ -47,6 +83,8 @@ export function VideoFrame({
   return (
     <span
       ref={ref}
+      onPointerEnter={hoverPlay ? enter : undefined}
+      onPointerLeave={hoverPlay ? leave : undefined}
       className={`relative block overflow-hidden bg-[radial-gradient(120%_90%_at_30%_20%,var(--surface-3),var(--background))] ${aspect} ${className}`}
     >
       <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-subtle/70">
@@ -54,10 +92,13 @@ export function VideoFrame({
       </span>
       {visible && src ? (
         <video
-          src={`${src}#t=${Math.max(0, at).toFixed(2)}`}
+          ref={video}
+          src={`${src}#t=${start.toFixed(2)}`}
           preload="metadata"
           muted
           playsInline
+          loop={hoverPlay && until === undefined}
+          onTimeUpdate={hoverPlay && until !== undefined ? loopMoment : undefined}
           aria-hidden="true"
           tabIndex={-1}
           onLoadedData={() => setPainted(true)}

@@ -317,6 +317,7 @@ function ShortTile({ short }: { short: HomeShort }) {
       >
         <VideoFrame
           src={editContentUrl(short.edit_id)}
+          hoverPlay
           ratio="vertical"
           icon={Smartphone}
           className="rounded-card border border-border transition-[border-color] group-hover:border-border-strong"

@@ -61,6 +61,8 @@ first Short is ready (dismiss it any time; it does not come back).
 
 Changed your mind? **Undo** and **Redo** sit next to **Reset** in the settings (⌘Z and ⇧⌘Z,
 or Ctrl+Z and Ctrl+Y). A burst of typing or one drag is a single step, and Reset can be undone too.
+Press **?** for the keyboard shortcuts: Space to play, ← / → to step, 1–8 for the tools, ⌘↵ to
+render. Anywhere else, rest the mouse on a Short or a moment to watch it without opening it.
 
 - **Style** — the layout. **Smart reframe** follows visible faces (or set a focal point),
   **Center crop**, **Blur background**, **Fit**, and for streams and gameplay **Split facecam**

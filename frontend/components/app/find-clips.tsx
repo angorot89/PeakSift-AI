@@ -60,6 +60,8 @@ function Result({
             <VideoFrame
               src={videoContentUrl(videoId)}
               at={found.start + 0.5}
+              hoverPlay
+              until={found.end}
               ratio="video"
               className="w-full rounded-control border border-border"
             />

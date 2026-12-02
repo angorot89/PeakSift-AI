@@ -301,7 +301,7 @@ function Moments({ summary }: { summary: ProjectSummary }) {
               href={projectHref(summary.id, "clips")}
               className="group flex h-full flex-col overflow-hidden rounded-card border border-border bg-surface shadow-card transition-[border-color,background-color] hover:border-border-strong hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
-              <VideoFrame src={videoContentUrl(source.id)} at={moment.start_time + 0.5}>
+              <VideoFrame src={videoContentUrl(source.id)} at={moment.start_time + 0.5} hoverPlay until={moment.end_time}>
                 <span className="absolute top-2 left-2">
                   <StatusPill tone="info" overlay>
                     {categoryLabel(moment.category)}
