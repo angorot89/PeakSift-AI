@@ -33,6 +33,9 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --
 python3 deploy/scripts/smoke.py https://localhost
 ```
 
+The frontend build stops until the legal pages' company facts (`LEGAL_*` in `deploy/.env`) are
+all set; see `docs/launch-readiness.md`.
+
 The API is served at `https://<host>/api` (the frontend is built with `NEXT_PUBLIC_API_URL=/api`),
 so the browser talks to one origin. If you publish to YouTube, register
 `https://<host>/api/publishing/youtube/callback` as the OAuth redirect URI.

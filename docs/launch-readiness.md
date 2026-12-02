@@ -39,13 +39,26 @@ server runs) and `deploy/README.md` (how to deploy it).
    response, so timing doesn't tell either. Using the link signs out every session. It needs an
    email provider configured by the operator (`docs/production.md#email`); without one, the page
    says resets are not set up.
+3. **Legal details from configuration**: built 2 December 2026. The Terms of Service and the
+   Privacy Policy take their company facts from the operator's `LEGAL_*` settings
+   (`frontend/lib/legal.ts`), which are compiled into those static pages:
+   - `LEGAL_ENTITY`: the company's name
+   - `LEGAL_CONTACT_EMAIL` and `LEGAL_POSTAL_ADDRESS`
+   - `LEGAL_COUNTRY` and `LEGAL_COURTS`: the governing law and the city of the courts
+   - `LEGAL_MINIMUM_AGE`: 13 to 21
+   - `LEGAL_LIABILITY_CAP`
+   - `LEGAL_BACKUP_DAYS`: how long backups are kept
+   - `LEGAL_HOSTING_PROVIDER` and `LEGAL_STORAGE_PROVIDER`
+   - `LEGAL_AI_PROVIDERS`: the AI providers used in production
+
+   A missing or unusable fact shows as a labelled `[placeholder]`. The production image refuses
+   to build until every fact is set (`frontend/scripts/check-legal.mts`, run when
+   `LEGAL_REQUIRED=true`, as in the production Compose file), and it names the settings only.
+   The pages keep their "Draft for legal review" notice until `LEGAL_REVIEWED=true`, which only
+   takes effect once every fact is set. `LEGAL_UPDATED` is their "last updated" date.
 
 ## Still to build (ranked)
 
-3. **Legal details from configuration.** The terms and the privacy policy are drafts with
-   placeholders such as `[PeakSift legal entity]`, `[contact email]`, `[country]`, the minimum
-   age, the liability cap and the AI and hosting providers. They should be filled from the
-   operator's settings, and a production check should refuse to start while any is missing.
 4. **Email verification** (optional for launch): confirm the address on sign-up, so password
    resets reach the real owner.
 5. **Data export** (optional for launch): download a copy of your projects and media. The privacy
@@ -53,9 +66,9 @@ server runs) and `deploy/README.md` (how to deploy it).
 
 ## Only the owner can do
 
-- **Legal entity, contact email, country and courts, minimum age, liability cap, backup retention
-  days and the list of providers**: the facts that fill the legal pages. A lawyer should review
-  both drafts.
+- **Legal entity, contact email, postal address, country and courts, minimum age, liability cap,
+  backup retention days, and the hosting, storage and AI providers**: the `LEGAL_*` settings in
+  `deploy/.env` (item 3). Then have a lawyer review both pages and set `LEGAL_REVIEWED=true`.
 - **A domain and hosting**: the server, a managed PostgreSQL, Redis, S3-compatible storage, and
   the HTTPS certificate (`deploy/README.md`).
 - **Google OAuth verification** for the `youtube.upload` scope, and for the read-only analytics
