@@ -7,10 +7,27 @@ export type LegalSection = { heading: string; body: string[] };
 const anchor = (heading: string) => heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 
 /**
- * A legal document page: title band, a clear "draft" notice, a table of contents and numbered
- * sections. Text in [brackets] is a placeholder the company must fill in.
+ * A legal document page: title band, a "draft" notice until the operator confirms a review, a
+ * table of contents and numbered sections. Text in [brackets] is a fact the operator has not set
+ * yet (`lib/legal.ts`).
  */
-export function LegalPage({ title, updated, intro, sections }: { title: string; updated: string; intro: string; sections: LegalSection[] }) {
+export function LegalPage({
+  title,
+  updated,
+  intro,
+  sections,
+  reviewed = false,
+  incomplete = true,
+}: {
+  title: string;
+  updated: string;
+  intro: string;
+  sections: LegalSection[];
+  /** The operator confirmed a lawyer reviewed the text (LEGAL_REVIEWED=true): no draft notice. */
+  reviewed?: boolean;
+  /** Some facts are still [placeholders]. */
+  incomplete?: boolean;
+}) {
   return (
     <SiteShell>
       <section className="hero-band relative -mt-[4.75rem] px-6 pt-32 pb-14 sm:pt-36">
@@ -20,15 +37,17 @@ export function LegalPage({ title, updated, intro, sections }: { title: string; 
           <p className="mt-3 text-white/90">Last updated {updated}</p>
         </div>
       </section>
-      <div className="mx-auto max-w-6xl px-6 pt-10">
-        <div role="note" className="flex gap-3 rounded-card border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-900">
-          <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-          <p>
-            <strong>Draft for legal review.</strong> This document describes how PeakSift works today. It has not yet been
-            reviewed by a lawyer and is not in force; text in [brackets] is still to be completed.
-          </p>
+      {reviewed ? null : (
+        <div className="mx-auto max-w-6xl px-6 pt-10">
+          <div role="note" className="flex gap-3 rounded-card border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-900">
+            <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+            <p>
+              <strong>Draft for legal review.</strong> This document describes how PeakSift works today. It has not yet been
+              reviewed by a lawyer and is not in force{incomplete ? "; text in [brackets] is still to be completed" : ""}.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
       <div className="mx-auto grid max-w-6xl gap-12 px-6 py-12 lg:grid-cols-[15rem_1fr]">
         <nav aria-label="Contents" className="hidden lg:block">
           <div className="sticky top-28">
