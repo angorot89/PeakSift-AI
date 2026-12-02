@@ -265,6 +265,9 @@ password, and it cannot be undone. Videos you already posted stay on those platf
 Forgot your password? **Forgot password?** on the login page emails you a link to choose a new
 one. It works once, for 30 minutes, and signs you out everywhere.
 
+After you sign up, PeakSift emails you a link to confirm your address, so password reset links
+reach you. Didn't get it? **Settings → Email → Email me a link**.
+
 ## Good to know
 
 - **Visibility:** new uploads are private by default. Google keeps videos uploaded through

@@ -23,6 +23,8 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     # Raised when the password changes: every session issued before then stops working.
     session_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # When the creator opened the confirmation link sent to this address (None: not yet).
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     # Where new projects are made for by default (a preference: never changes existing projects).
     default_market: Mapped[str] = mapped_column(
@@ -42,3 +44,7 @@ class User(Base):
 
     def __repr__(self) -> str:
         return f"User(id={self.id!r}, email={self.email!r})"
+
+    @property
+    def email_verified(self) -> bool:
+        return self.email_verified_at is not None

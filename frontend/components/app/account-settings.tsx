@@ -1,9 +1,10 @@
 "use client";
 
-import { KeyRound, Trash2 } from "lucide-react";
+import { KeyRound, Mail, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useId, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { EmailStatus } from "@/components/auth/email-status";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -13,10 +14,23 @@ import { useToast } from "@/components/ui/toast";
 import { errorMessage } from "@/lib/api";
 import { changePassword, deleteAccount, MIN_PASSWORD_LENGTH } from "@/lib/auth";
 
-/** Settings → Your account: change the password, or delete the account and everything in it. */
+/** Settings → Your account: the email address (confirmed or not), the password, and deleting
+ * the account and everything in it. */
 export function AccountSettings() {
   return (
     <div className="mt-6 space-y-6">
+      <Panel
+        id="account-email"
+        title={
+          <span className="inline-flex items-center gap-2">
+            <Mail aria-hidden="true" className="size-4 text-accent-soft" />
+            Email
+          </span>
+        }
+        description="The address you log in with. Password reset links are sent here."
+      >
+        <EmailStatus />
+      </Panel>
       <ChangePassword />
       <DeleteAccount />
     </div>

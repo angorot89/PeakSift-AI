@@ -31,6 +31,7 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/status-pill";
 import { FrameTag, VideoFrame } from "@/components/ui/video-frame";
+import { EmailStatus } from "@/components/auth/email-status";
 import { editContentUrl } from "@/lib/edits";
 import { formatDuration } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
@@ -494,6 +495,14 @@ export function HomeView() {
     );
   }
   if (error || !data) return <ErrorState title="Your workspace could not be loaded" message={error ?? "Try again."} onRetry={reload} />;
-  return data.project_count === 0 ? <Welcome /> : <Returning home={data} />;
+  return (
+    <>
+      {/* Nothing once the address is confirmed, or when this server cannot send email. */}
+      <div className="mb-6 empty:hidden">
+        <EmailStatus compact />
+      </div>
+      {data.project_count === 0 ? <Welcome /> : <Returning home={data} />}
+    </>
+  );
 }
 

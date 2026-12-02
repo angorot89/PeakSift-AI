@@ -395,6 +395,8 @@ class Settings(BaseSettings):
     mail_outbox_dir: Path = Path("mail-outbox")
     # How long a password reset link works.
     password_reset_minutes: int = Field(default=30, ge=5, le=240)
+    # How long an email confirmation link works.
+    email_verification_hours: int = Field(default=48, ge=1, le=168)
 
     @property
     def mail_enabled(self) -> bool:

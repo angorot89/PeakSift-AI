@@ -14,6 +14,7 @@ from app.core.security import (
 from app.models import User
 from app.schemas.user import (
     AccountDelete,
+    EmailVerificationConfirm,
     PasswordChange,
     PasswordResetAvailability,
     PasswordResetConfirm,
@@ -24,7 +25,7 @@ from app.schemas.user import (
     UserLogin,
     UserRead,
 )
-from app.services import account, markets, password_reset
+from app.services import account, email_verification, markets, password_reset
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -51,7 +52,9 @@ def _set_auth_cookie(response: Response, token: str) -> None:
     response_model=UserRead,
     dependencies=[per_ip("register_ip")],
 )
-def register(payload: UserCreate, response: Response, db: DbSession) -> User:
+def register(
+    payload: UserCreate, response: Response, background: BackgroundTasks, db: DbSession
+) -> User:
     if db.scalar(select(User.id).where(User.email == payload.email)) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=EMAIL_TAKEN)
 
@@ -65,6 +68,10 @@ def register(payload: UserCreate, response: Response, db: DbSession) -> User:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=EMAIL_TAKEN) from None
 
     _set_auth_cookie(response, create_access_token(user.id, user.session_version))
+    settings = get_settings()
+    if settings.mail_enabled:  # a confirmation link, sent after the response
+        secret = email_verification.issue(db, settings, user)
+        background.add_task(email_verification.send, settings, user.email, secret)
     return user
 
 
@@ -213,3 +220,46 @@ def confirm_password_reset(body: PasswordResetConfirm, db: DbSession) -> None:
         password_reset.confirm(db, body.token, body.new_password)
     except password_reset.InvalidResetLink:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=RESET_INVALID) from None
+
+
+# --- confirming the email address ----------------------------------------------------------
+
+VERIFY_INVALID = "This confirmation link is invalid or has expired. Send a new one from Settings."
+MAIL_UNAVAILABLE = "Email is not set up on this server yet"
+ALREADY_CONFIRMED = "Your email is already confirmed"
+
+
+@router.post(
+    "/verify-email",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[per_ip("verify_confirm_ip")],
+)
+def verify_email(body: EmailVerificationConfirm, db: DbSession) -> None:
+    """Confirm the address with the emailed link (works signed in or not, on any device)."""
+    try:
+        email_verification.confirm(db, body.token)
+    except email_verification.InvalidVerificationLink:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=VERIFY_INVALID
+        ) from None
+
+
+@router.post(
+    "/verify-email/resend",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[per_user("verify_resend")],
+)
+def resend_verification(
+    current_user: CurrentUser, background: BackgroundTasks, db: DbSession
+) -> dict:
+    """Send a new confirmation link to the creator's address (replacing earlier links)."""
+    settings = get_settings()
+    if not settings.mail_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=MAIL_UNAVAILABLE
+        )
+    if current_user.email_verified:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ALREADY_CONFIRMED)
+    secret = email_verification.issue(db, settings, current_user)
+    background.add_task(email_verification.send, settings, current_user.email, secret)
+    return {"detail": "A new confirmation link is on its way."}
