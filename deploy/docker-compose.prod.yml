@@ -67,6 +67,21 @@ services:
       dockerfile: ../deploy/frontend.Dockerfile
       args:
         NEXT_PUBLIC_API_URL: /api
+        # The legal pages' company facts (docs/launch-readiness.md); the build stops without them.
+        LEGAL_REQUIRED: "true"
+        LEGAL_ENTITY: ${LEGAL_ENTITY:-}
+        LEGAL_CONTACT_EMAIL: ${LEGAL_CONTACT_EMAIL:-}
+        LEGAL_POSTAL_ADDRESS: ${LEGAL_POSTAL_ADDRESS:-}
+        LEGAL_COUNTRY: ${LEGAL_COUNTRY:-}
+        LEGAL_COURTS: ${LEGAL_COURTS:-}
+        LEGAL_MINIMUM_AGE: ${LEGAL_MINIMUM_AGE:-}
+        LEGAL_LIABILITY_CAP: ${LEGAL_LIABILITY_CAP:-}
+        LEGAL_BACKUP_DAYS: ${LEGAL_BACKUP_DAYS:-}
+        LEGAL_HOSTING_PROVIDER: ${LEGAL_HOSTING_PROVIDER:-}
+        LEGAL_STORAGE_PROVIDER: ${LEGAL_STORAGE_PROVIDER:-}
+        LEGAL_AI_PROVIDERS: ${LEGAL_AI_PROVIDERS:-}
+        LEGAL_REVIEWED: ${LEGAL_REVIEWED:-}
+        LEGAL_UPDATED: ${LEGAL_UPDATED:-}
     image: peaksift-frontend:${IMAGE_TAG:-local}
     restart: unless-stopped
 
