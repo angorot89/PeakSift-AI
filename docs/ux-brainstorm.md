@@ -29,9 +29,10 @@ how much friction they remove for a creator, and every one stays inside the proj
 
 ## Next, ranked
 
-1. **Undo and redo in the editor** (⌘Z / ⇧⌘Z, and buttons). Every change already goes through
-   one `edit()` wrapper, so a history of the editor's settings is a contained change. This is the
-   biggest safety net for experimenting.
+1. **Undo and redo in the editor**: built. ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Y) and buttons next to
+   Reset. The history holds whole snapshots of the settings (the draft plus Tighten's marks,
+   `lib/edit-history.ts`), and quick changes such as typing or dragging merge into one step. Text
+   fields keep the browser's own undo of the typing. Reset can be undone too.
 2. **Keyboard shortcuts and a "?" sheet.** Space to play or pause, ← / → to step, ⌘↵ to render,
    1–8 to jump to a tool. Creators who edit many Shorts live on the keyboard.
 3. **Hover to play** on moment cards and Short tiles (muted, from the creator's own media), so a

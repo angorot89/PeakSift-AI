@@ -13,7 +13,9 @@ import {
   Music,
   Palette,
   Plus,
+  Redo2,
   RotateCcw,
+  Undo2,
   ScanFace,
   Scissors,
   Smartphone,
@@ -30,6 +32,7 @@ import { CaptionTimingPanel, HookPanel, PresetCards, SafeAreaToggle } from "@/co
 import { CaptionLayer, ShortTimeContext, type HookPreview, type ShortTimeMap } from "@/components/app/editor/caption-layer";
 import { CensorPanel } from "@/components/app/editor/censor-panel";
 import { TightenPanel, type TightenState } from "@/components/app/editor/tighten-panel";
+import { canRedo, canUndo, historyShortcut, recordChange, redo, startHistory, undo, type History as EditHistory } from "@/lib/edit-history";
 import { CaptionSwitch, LayoutPicker, PositionPicker } from "@/components/app/editor/controls";
 import { FacecamPreview, NineBySixteenFrame, PreviewStage, ReframedPreview, type Framing } from "@/components/app/editor/preview-stage";
 import { FacecamBoxes } from "@/components/app/editor/facecam-boxes";
@@ -218,6 +221,9 @@ function shortCues(cues: PreviewCue[], toShort: (t: number) => number): PreviewC
 }
 
 /** Tighten state with a stored version's pauses recognised (unchanged when already known). */
+/** Everything undo and redo restore: the settings and Tighten's own pause and split marks. */
+type EditorSnapshot = { draft: EditorDraft; tighten: TightenState };
+
 function withRecognizedPauses(state: TightenState, words: TimedWord[], clipSeconds: number): TightenState {
   if (state.pauseCuts.length || !state.cuts.length) return state;
   const found = recognizePauses(state.cuts, words, clipSeconds);
@@ -356,6 +362,62 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     applyDraft({ ...DEFAULT_DRAFT, focus: { ...DEFAULT_DRAFT.focus }, audio: { ...DEFAULT_DRAFT.audio, sfx: [] }, visuals: [] });
     setLoadedFrom(null);
   }
+
+  // Undo and redo: a history of the settings as a whole (the draft plus Tighten's own marks).
+  // Settings that arrive from the network before the creator changes anything start it afresh;
+  // quick changes (typing, dragging) merge into one step.
+  const snapshot = useMemo<EditorSnapshot>(
+    () => ({
+      draft: {
+        layout, framingMode, focus, captions, preset, position, timing, hookOn, hookText, hookStyle,
+        hookPosition, hookDuration, audio, audioSection, visuals, brand, cuts: tighten.cuts, censor,
+        effects, regions, corrections, look: captionLook, handle, teaser,
+      },
+      tighten,
+    }),
+    [layout, framingMode, focus, captions, preset, position, timing, hookOn, hookText, hookStyle, hookPosition, hookDuration, audio, audioSection, visuals, brand, tighten, censor, effects, regions, corrections, captionLook, handle, teaser],
+  );
+  const snapshotKey = useMemo(() => JSON.stringify(snapshot), [snapshot]);
+  const [history, setHistory] = useState<EditHistory<EditorSnapshot> | null>(null);
+  const [historyMessage, setHistoryMessage] = useState("");
+  useEffect(() => {
+    const fresh = !touched.current;
+    const now = Date.now();
+    setHistory((current) => (current === null || fresh ? startHistory(snapshot, snapshotKey) : recordChange(current, snapshot, snapshotKey, now)));
+  }, [snapshot, snapshotKey]);
+  const applySnapshot = useCallback(
+    (value: EditorSnapshot) => {
+      touched.current = true;
+      applyDraft(value.draft);
+      setTighten(value.tighten); // with its pause and split marks, exactly as it was
+    },
+    [applyDraft],
+  );
+  const stepHistory = useCallback(
+    (direction: "undo" | "redo") => {
+      if (!history || !(direction === "undo" ? canUndo(history) : canRedo(history))) return;
+      const next = direction === "undo" ? undo(history) : redo(history);
+      setHistory(next);
+      applySnapshot(next.present.value);
+      setHistoryMessage(direction === "undo" ? "Undone" : "Redone");
+    },
+    [history, applySnapshot],
+  );
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const field =
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLInputElement && !["range", "checkbox", "radio", "button", "submit", "color", "file"].includes(target.type)) ||
+        !!target?.isContentEditable;
+      const action = historyShortcut(event, field);
+      if (!action) return;
+      event.preventDefault();
+      stepHistory(action);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [stepHistory]);
 
   const handleError = useCallback(
     (err: unknown) => {
@@ -1617,10 +1679,37 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
           <div className="space-y-3 border-b border-border px-4 pt-4 pb-3 sm:px-5">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-title text-foreground">Settings</h2>
-              <Button variant="ghost" size="sm" className="shrink-0" onClick={resetToDefaults}>
-                <RotateCcw aria-hidden="true" />
-                Reset
-              </Button>
+              <div className="flex shrink-0 items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="px-2"
+                  onClick={() => stepHistory("undo")}
+                  disabled={!canUndo(history)}
+                  aria-label="Undo"
+                  title="Undo (⌘Z)"
+                >
+                  <Undo2 aria-hidden="true" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="px-2"
+                  onClick={() => stepHistory("redo")}
+                  disabled={!canRedo(history)}
+                  aria-label="Redo"
+                  title="Redo (⇧⌘Z)"
+                >
+                  <Redo2 aria-hidden="true" />
+                </Button>
+                <Button variant="ghost" size="sm" onClick={resetToDefaults}>
+                  <RotateCcw aria-hidden="true" />
+                  Reset
+                </Button>
+              </div>
+              <p className="sr-only" role="status">
+                {historyMessage}
+              </p>
             </div>
             {loadedFrom ? (
               <div role="status" className="space-y-1.5 rounded-control border border-border bg-surface-2 px-3 py-2.5 text-xs">

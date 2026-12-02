@@ -59,6 +59,9 @@ first Short is ready (dismiss it any time; it does not come back).
 
 ## The editor's tools
 
+Changed your mind? **Undo** and **Redo** sit next to **Reset** in the settings (⌘Z and ⇧⌘Z,
+or Ctrl+Z and Ctrl+Y). A burst of typing or one drag is a single step, and Reset can be undone too.
+
 - **Style** — the layout. **Smart reframe** follows visible faces (or set a focal point),
   **Center crop**, **Blur background**, **Fit**, and for streams and gameplay **Split facecam**
   (your camera on top, the game below) or **Facecam corner** (the game fills the screen, your
