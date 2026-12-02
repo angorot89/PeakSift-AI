@@ -395,6 +395,10 @@ class Settings(BaseSettings):
     mail_outbox_dir: Path = Path("mail-outbox")
     # How long a password reset link works.
     password_reset_minutes: int = Field(default=30, ge=5, le=240)
+    # "Download your data": how long a finished archive can be downloaded, and how long a build
+    # may go without finishing before the creator can start another.
+    data_export_days: int = Field(default=7, ge=1, le=30)
+    data_export_stale_minutes: int = Field(default=180, ge=10, le=24 * 60)
 
     @property
     def mail_enabled(self) -> bool:

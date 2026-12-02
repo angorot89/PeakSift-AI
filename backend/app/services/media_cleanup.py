@@ -20,13 +20,14 @@ from pathlib import Path
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.models import AudioAsset, Clip, ClipEdit, Transcription, Video, VisualAsset
+from app.models import AudioAsset, Clip, ClipEdit, DataExport, Transcription, Video, VisualAsset
 from app.services.clip_edit.storage import edit_storage_key
 from app.services.clip_render.storage import clip_storage_key
+from app.services.data_export import export_storage_key
 from app.services.storage import LocalStorageProvider, StorageError, StorageProvider
 
 # Categories of persistent media; ``transcription`` only holds legacy intermediates.
-CATEGORIES = ("videos", "audio", "visuals", "clips", "edits", "transcription")
+CATEGORIES = ("videos", "audio", "visuals", "clips", "edits", "transcription", "exports")
 
 
 @dataclass
@@ -54,6 +55,9 @@ def referenced_keys(db: Session) -> set[str]:
         keys |= {clip_storage_key(clip_id), *([key] if key else [])}
     for edit_id, key in db.execute(select(ClipEdit.id, ClipEdit.storage_key)):
         keys |= {edit_storage_key(edit_id), *([key] if key else [])}
+    for export_id, status in db.execute(select(DataExport.id, DataExport.status)):
+        if status in ("queued", "building", "ready"):  # one being made, or downloadable
+            keys.add(export_storage_key(export_id))
     return keys
 
 

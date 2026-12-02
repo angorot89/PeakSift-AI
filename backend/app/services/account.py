@@ -27,7 +27,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.security import hash_password
-from app.models import Project, PublishingConnection, PublishingProvider, User
+from app.models import DataExport, Project, PublishingConnection, PublishingProvider, User
+from app.services.data_export import export_storage_key
 from app.services.media_deletion import delete_objects, project_media_keys
 from app.services.storage import StorageProvider
 
@@ -93,6 +94,10 @@ def delete_account(
     keys: set[str] = set()
     for project in db.scalars(select(Project).where(Project.user_id == user.id)):
         keys |= project_media_keys(db, project)  # captured before the rows disappear
+    # "Download your data" archives (and one still being made) go too.
+    keys |= {export_storage_key(export_id) for export_id in db.scalars(
+        select(DataExport.id).where(DataExport.user_id == user.id)
+    )}  # fmt: skip
     db.delete(user)
     db.commit()
     report = delete_objects(storage, keys)
