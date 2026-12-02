@@ -46,8 +46,11 @@ how much friction they remove for a creator, and every one stays inside the proj
    play on hover too, and Split facecam and Facecam corner are named instead of "Vertical".
 5. **Before and after.** Hold a key or a button to see the source framing next to the edited
    preview.
-6. **A render bar that follows you.** A slim bar while a Short renders (real stages only), with
-   "Play it" when it is ready, on any page rather than only in the editor.
+6. **A render bar that follows you**: built. On every page, a small card shows Shorts rendering
+   now with their real stage and the pipeline's own progress, and "Play it" once a render the
+   bar saw finishes (`GET /workspace/renders`, `lib/render-bar.ts`). It asks every 3 s while
+   something renders and every 20 s otherwise, never while the tab is hidden; the editor tells it
+   when a render starts, and it leaves out the clip open in the editor.
 7. **A first-run checklist on Home**: upload → moments → first Short → publish. It is built from
    the next-action engine the Overview already uses, and disappears once done.
 8. **Phone editor**: a sticky mini preview while scrolling the settings, so changes stay visible.

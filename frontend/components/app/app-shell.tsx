@@ -25,6 +25,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { CommandMenu } from "@/components/app/command-menu";
+import { RenderBar } from "@/components/app/render-bar";
 import { ShellSearchContext, useIsMac } from "@/components/app/shell-search";
 import { CopilotPanel } from "@/components/app/copilot/copilot-panel";
 import { CopilotProvider, useCopilot } from "@/components/app/copilot/copilot-provider";
@@ -413,6 +414,7 @@ function Shell({ children }: { children: ReactNode }) {
         <SidebarContent collapsed={false} onNavigate={() => setDrawer(false)} onSearch={openMenu} projects={projects} />
       </Dialog>
       <CommandMenu open={menu} onClose={() => setMenu(false)} projects={projects} returnTo={menuReturn} />
+      <RenderBar />
     </div>
     </ShellSearchContext.Provider>
   );

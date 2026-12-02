@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
 from app.models import Project
-from app.schemas.workspace import HomeRead, ProjectSummaryRead
+from app.schemas.workspace import HomeRead, ProjectSummaryRead, RendersRead
 from app.services import workspace_summary as workspace
 
 router = APIRouter(tags=["workspace"])
@@ -21,6 +21,12 @@ router = APIRouter(tags=["workspace"])
 @router.get("/workspace/home", response_model=HomeRead)
 def workspace_home(current_user: CurrentUser, db: DbSession) -> dict:
     return workspace.home(db, current_user.id)
+
+
+@router.get("/workspace/renders", response_model=RendersRead)
+def workspace_renders(current_user: CurrentUser, db: DbSession) -> dict:
+    """The creator's renders in progress and those that just finished, for the render bar."""
+    return workspace.renders(db, current_user.id)
 
 
 @router.get("/projects/{project_id}/summary", response_model=ProjectSummaryRead)
