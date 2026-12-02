@@ -10,6 +10,7 @@ export type ShortcutAction =
   | { type: "tool"; index: number }
   | { type: "render" }
   | { type: "help" }
+  | { type: "compare" }
   | { type: "undo" }
   | { type: "redo" };
 
@@ -27,6 +28,7 @@ export function editorShortcut(event: KeyPress, target: KeyTarget, toolCount = T
   if (history) return { type: history };
   if (target === "text" || command || event.altKey) return null;
   if (event.key === "?") return { type: "help" };
+  if (event.key === "\\") return { type: "compare" };
   if (/^[1-9]$/.test(event.key) && !event.shiftKey) {
     const index = Number(event.key) - 1;
     return index < toolCount ? { type: "tool", index } : null;
@@ -54,6 +56,7 @@ export function shortcutList(mod: "⌘" | "Ctrl"): { group: string; items: { key
         { keys: ["J", "L"], label: "Back or forward 1 second" },
         { keys: ["←", "→"], label: "Back or forward 1 second" },
         { keys: [`${shift} ←`, `${shift} →`], label: "Back or forward 5 seconds" },
+        { keys: ["\\"], label: "Compare with the original" },
       ],
     },
     {

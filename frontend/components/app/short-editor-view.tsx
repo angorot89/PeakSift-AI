@@ -34,6 +34,7 @@ import { CaptionLayer, ShortTimeContext, type HookPreview, type ShortTimeMap } f
 import { CensorPanel } from "@/components/app/editor/censor-panel";
 import { TightenPanel, type TightenState } from "@/components/app/editor/tighten-panel";
 import { ShortcutsSheet } from "@/components/app/editor/shortcuts-sheet";
+import { CompareToggle, OriginalLayer } from "@/components/app/editor/original-layer";
 import { editorShortcut, type KeyTarget, type ShortcutAction } from "@/lib/editor-shortcuts";
 import { canRedo, canUndo, recordChange, redo, startHistory, undo, type History as EditHistory } from "@/lib/edit-history";
 import { CaptionSwitch, LayoutPicker, PositionPicker } from "@/components/app/editor/controls";
@@ -274,6 +275,8 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   const [hookPosition, setHookPosition] = useState<HookPosition>("top");
   const [hookDuration, setHookDuration] = useState(2);
   const [showSafeArea, setShowSafeArea] = useState(false);
+  // Before / after: the original clip over the preview, at the same moment.
+  const [comparing, setComparing] = useState(false);
   // Platform preview: an app's buttons drawn over the preview (editor only, never rendered).
   const [platform, setPlatform] = useState<PlatformChoice>("off");
   const [audio, setAudio] = useState<AudioRequest>({ source_gain_db: 0, normalize: true, music: null, sfx: [] });
@@ -1050,6 +1053,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       ) : null}
       {spec ? <HandleLayer state={handle} seconds={shortSeconds} area={spec.safe_area} /> : null}
       {platform !== "off" ? <PlatformOverlay platform={platform} /> : null}
+      {comparing ? <OriginalLayer clipSrc={clipContentUrl(clip.id)} /> : null}
     </>
   );
   // What the chosen app's buttons and text cover: the captions' band and the hook's.
@@ -1355,6 +1359,9 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       case "help":
         setShortcutsOpen(true);
         return;
+      case "compare":
+        if (mode === "preview") setComparing((on) => !on);
+        return;
       case "tool":
         setTool(TOOLS[action.index].key);
         return;
@@ -1583,6 +1590,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                 </button>
               </div>
               <div className="flex items-center gap-3">
+                {mode === "preview" ? <CompareToggle on={comparing} onChange={setComparing} /> : null}
                 {mode === "preview" ? <PlatformPicker value={platform} onChange={setPlatform} /> : null}
                 {mode === "preview" && spec ? <SafeAreaToggle checked={showSafeArea} onChange={setShowSafeArea} /> : null}
                 <span className="tabular hidden text-xs text-subtle sm:inline">9:16 · 1080 × 1920</span>
