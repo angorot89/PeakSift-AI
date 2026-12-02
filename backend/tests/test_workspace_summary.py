@@ -92,6 +92,10 @@ def test_a_worked_project_reports_each_stage(client, db_session):
     assert shorts["recent"][0]["clip_title"] in ("That Was Crazy!",)
     assert {s["layout"] for s in shorts["recent"]} == {"blur_background"}
     assert {s["caption_style"] for s in shorts["recent"]} == {"bold"}
+    # Numbered among the clip's versions, as the Shorts library numbers them (both were made
+    # in one transaction, so their order is the tie-break by id: check the numbering only).
+    versions = sorted((s["version"]["number"], s["version"]["count"]) for s in shorts["recent"])
+    assert versions == [(1, 2), (2, 2)]
     assert body["plans"]["ready"] == 1 and body["plans"]["latest_ready"]["clip_id"] == str(clip.id)
     assert body["published"]["uploads"] == 1 and body["published"]["with_analytics"] == 1
     for internal in INTERNAL:
@@ -115,6 +119,10 @@ def test_home_lists_the_most_recently_active_projects_and_ready_shorts(client, d
     [short] = body["recent_shorts"]  # only finished shorts
     assert short["status"] == "ready" and short["project_name"] == "Stream"
     assert short["clip_title"] == "That Was Crazy!"
+    assert short["version"]["count"] == 2 and short["version"]["number"] in (
+        1,
+        2,
+    )  # with the failed one
 
 
 def test_summaries_are_private(client, db_session):

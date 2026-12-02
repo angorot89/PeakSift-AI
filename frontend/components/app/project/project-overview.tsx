@@ -42,6 +42,7 @@ import {
   momentLabel,
   relativeTime,
   shortLabel,
+  versionTag,
   workflowSteps,
   type FlowState,
   type NextAction,
@@ -355,6 +356,7 @@ function Shorts({ summary }: { summary: ProjectSummary }) {
       <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         {shorts.map((short) => {
           const status = statusLabel(short.short_status);
+          const tag = versionTag(short.version);
           return (
             <li key={short.edit_id} className="min-w-0">
               <Link
@@ -363,6 +365,7 @@ function Shorts({ summary }: { summary: ProjectSummary }) {
               >
                 <VideoFrame
                   src={short.status === "ready" ? editContentUrl(short.edit_id) : null}
+                  hoverPlay
                   ratio="vertical"
                   icon={short.status === "ready" ? Smartphone : Clapperboard}
                   className="rounded-card border border-border group-hover:border-border-strong"
@@ -372,6 +375,12 @@ function Shorts({ summary }: { summary: ProjectSummary }) {
                       {status.label}
                     </StatusPill>
                   </span>
+                  {tag ? (
+                    <FrameTag className="bottom-2 left-2">
+                      <span aria-hidden="true">{tag.short}</span>
+                      <span className="sr-only">{tag.full}</span>
+                    </FrameTag>
+                  ) : null}
                   {short.duration_seconds ? <FrameTag className="right-2 bottom-2">{formatDuration(short.duration_seconds)}</FrameTag> : null}
                 </VideoFrame>
                 <span className="mt-2.5 line-clamp-2 text-sm font-medium text-foreground">{short.clip_title}</span>

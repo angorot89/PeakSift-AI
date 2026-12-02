@@ -40,8 +40,10 @@ how much friction they remove for a creator, and every one stays inside the proj
 3. **Hover to play**: built. Short tiles (Home, the library), the Overview's top moments and Find
    Clips results play muted while a mouse rests on them (moments loop within their own range).
    Never on touch screens or with reduced motion.
-4. **Version tags on Home and in the library.** "The whole test · v11" wherever Shorts of one clip
-   sit side by side, using the number the library already derives.
+4. **Version tags on Home and in the library**: built. Home's Recent Shorts and the Overview's
+   Shorts carry the library's "v11" tag (read as "version 11 of 11") when a clip has more than
+   one version, numbered by the server exactly as the library numbers them. The Overview's Shorts
+   play on hover too, and Split facecam and Facecam corner are named instead of "Vertical".
 5. **Before and after.** Hold a key or a button to see the source framing next to the edited
    preview.
 6. **A render bar that follows you.** A slim bar while a Short renders (real stages only), with
