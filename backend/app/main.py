@@ -38,6 +38,7 @@ from app.api.publishing_tiktok import router as publishing_tiktok_router
 from app.api.quick_start import router as quick_start_router
 from app.api.reframe import router as reframe_router
 from app.api.shorts import router as shorts_router
+from app.api.storage_allowance import router as storage_router
 from app.api.transcriptions import router as transcriptions_router
 from app.api.video_content import router as video_content_router
 from app.api.videos import router as videos_router
@@ -86,6 +87,7 @@ ROUTERS = (
     performance_router,
     workspace_router,
     data_export_router,
+    storage_router,
     shorts_router,
     markets_router,
     hooks_router,

@@ -20,6 +20,7 @@ from sqlalchemy.orm import selectinload
 
 from app.api.deps import CurrentUser, DbSession, Storage
 from app.api.media_streaming import object_present, stream_object
+from app.api.storage_allowance import has_room
 from app.api.videos import OwnedProject
 from app.core.config import get_settings
 from app.core.rate_limit import per_user
@@ -124,7 +125,11 @@ def visual_layout(_: CurrentUser) -> dict:
     "",
     status_code=http_status.HTTP_201_CREATED,
     response_model=VisualAssetRead,
-    dependencies=[per_user("visual_upload"), Depends(reject_oversized_body)],
+    dependencies=[
+        per_user("visual_upload"),
+        Depends(reject_oversized_body),
+        Depends(has_room),
+    ],
 )
 def upload_visual(
     project: OwnedProject,

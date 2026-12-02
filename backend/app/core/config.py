@@ -79,6 +79,9 @@ class Settings(BaseSettings):
     backup_lock_wait_timeout_seconds: int = Field(default=60, ge=1)
     s3_connect_timeout_seconds: float = Field(default=5, gt=0)
     s3_read_timeout_seconds: float = Field(default=60, gt=0)
+    # Each creator's storage allowance for their media (source videos, clips, Shorts, audio,
+    # visuals); 0 means no limit. Default 50 GiB. See app/services/storage_allowance.py.
+    creator_storage_bytes: int = Field(default=50 * 1024**3, ge=0)
     # Largest accepted source video. Default 2 GiB.
     max_video_upload_bytes: int = Field(default=2 * 1024**3, gt=0)
     # User-supplied audio (music and sound effects): largest file, longest music track and

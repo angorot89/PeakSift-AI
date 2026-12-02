@@ -74,6 +74,17 @@ server runs) and `deploy/README.md` (how to deploy it).
    account, or by `app.cli.media cleanup`. Missing media is listed in the README rather than
    hidden.
 
+6. **A storage allowance per creator**: built 2 December 2026. `CREATOR_STORAGE_BYTES` (50 GiB
+   by default, `0` for no limit) caps what each creator keeps: source videos, clips, Shorts,
+   music, sounds and visuals, summed from their recorded sizes
+   (`services/storage_allowance.py`). Files PeakSift makes for itself (transcription audio,
+   thumbnails, the temporary data archive) don't count. A new upload or library import is
+   refused (`413`) before its body arrives when the creator is already full, or when its
+   announced size would take them past the allowance; the message says how much is used and how
+   to make room. Renders are never refused, since they finish the creator's own work, but they
+   count towards the next upload. Settings → Storage shows usage by kind with a meter, a note
+   from 90%, and what still works when full (`GET /me/storage`).
+
 All the build items are done; what's left is the owner's.
 
 ## Only the owner can do
@@ -91,4 +102,6 @@ All the build items are done; what's left is the owner's.
   everyone. Each stays off until its own setting enables it.
 - **An email provider** for password resets (item 2), with SPF and DKIM set up for the sender's
   domain.
+- **The storage allowance**: set `CREATOR_STORAGE_BYTES` to what your storage budget allows per
+  creator (item 6).
 - **Monitoring**: someone watching the health checks, logs and backups after launch.
