@@ -98,7 +98,11 @@ def test_a_backup_records_what_it_holds(tmp_path, library, media):
     assert (target / "media" / library["keys"]["audio"]).read_bytes() == AUDIO
     assert manifest["media"]["copied"] and manifest["media"]["missing_at_backup"] == []
     assert stat.S_IMODE(target.stat().st_mode) == 0o700  # user data: owner only
-    assert "password" not in json.dumps(manifest).lower()
+    # No credentials anywhere; the row counts are keyed by table names (password_reset_tokens is a
+    # table, not a secret), so they are left out of this check.
+    rest = {key: value for key, value in manifest.items() if key != "tables"}
+    assert "password" not in json.dumps(rest).lower()
+    assert all(isinstance(count, int) for count in manifest["tables"].values())
 
 
 def test_a_backup_never_overwrites(tmp_path, library, media):

@@ -81,6 +81,19 @@ optional media copies and an off-site bucket (`BACKUP_S3_*`), and a disposable r
 temporary database and bucket that proves the backup before removing everything. Run
 `restore-test` regularly. Details and the disaster-recovery procedure: backend/README.md.
 
+## Email
+
+Password resets need an email provider. Set `MAIL_BACKEND=smtp`, `MAIL_FROM` (an address,
+optionally with a name, such as `PeakSift <no-reply@your-domain>`), `SMTP_HOST`, `SMTP_PORT`
+and, when the provider needs a login, `SMTP_USERNAME` and `SMTP_PASSWORD` together.
+`SMTP_SECURITY` is `starttls` (port 587) or `tls` (port 465), and certificates are always
+verified. Production refuses `none` and the development `outbox` backend. Without email,
+"Forgot password?" tells people resets are not set up. Messages are plain text, and addresses,
+subjects and links are never logged. A reset link works once, for `PASSWORD_RESET_MINUTES`
+(30 by default), and only its hash is stored. The secret travels in the link's fragment, so it
+never reaches a server log. Set up SPF and DKIM for the sender's domain with the provider, so
+the emails are not marked as spam.
+
 ## Publishing
 
 Off until configured: [youtube-setup.md](youtube-setup.md). Design and OAuth security:

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthCard } from "@/components/auth/auth-card";
+import { Suspense } from "react";
+import { LoginNotice } from "@/components/auth/login-notice";
 import { LoginForm } from "@/components/auth/login-form";
 
 export const metadata: Metadata = { title: "Log in" };
@@ -19,6 +21,10 @@ export default function LoginPage() {
         </>
       }
     >
+      {/* useSearchParams needs a Suspense boundary for static rendering. */}
+      <Suspense>
+        <LoginNotice />
+      </Suspense>
       <LoginForm />
     </AuthCard>
   );

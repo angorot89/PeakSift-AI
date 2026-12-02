@@ -1,0 +1,103 @@
+"""The creator's own account: changing the password and deleting the account.
+
+**Changing the password** raises the session version, so every session signed in before the
+change ends (the caller gets a fresh one).
+
+**Deleting the account** removes everything PeakSift holds for the creator:
+
+1. each publishing connection is disconnected — the provider is asked to revoke the token
+   (best effort; the local token is deleted either way, as in Settings → Disconnect);
+2. the storage keys of every project's media are captured;
+3. the user row is deleted in one commit — every table that belongs to the creator cascades
+   from it (projects and everything in them, brands, templates, publish jobs, analytics,
+   insights, conversations, OAuth states);
+4. only then are the files removed. A storage failure leaves orphans, counted and logged, that
+   ``python -m app.cli.media cleanup`` removes — rows first, objects second, as for a project.
+
+Nothing is published, unpublished or changed on any platform: videos already on YouTube,
+TikTok or Instagram stay there (the creator manages them on the platform).
+"""
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings
+from app.core.security import hash_password
+from app.models import Project, PublishingConnection, PublishingProvider, User
+from app.services.media_deletion import delete_objects, project_media_keys
+from app.services.storage import StorageProvider
+
+logger = logging.getLogger(__name__)
+
+
+def change_password(db: Session, user: User, new_password: str) -> None:
+    """Store the new password and end every other session (raise the session version)."""
+    user.password_hash = hash_password(new_password)
+    user.session_version += 1
+    db.commit()
+
+
+@dataclass(frozen=True)
+class AccountDeletion:
+    connections: int  # publishing connections removed
+    revoked: int  # of those, revoked with the provider
+    files_deleted: int
+    files_failed: int  # left for the cleanup command
+
+
+def _revoker(settings: Settings, provider: str) -> Callable[[str], None]:
+    """The provider's revocation, as Settings → Disconnect uses it."""
+    if provider == PublishingProvider.TIKTOK:
+        from app.services.publishing import tiktok_oauth
+
+        return lambda token: tiktok_oauth.revoke(settings, token)
+    if provider == PublishingProvider.INSTAGRAM:
+        from app.services.publishing import instagram_oauth
+
+        return instagram_oauth.revoke
+    from app.services.publishing import youtube_oauth
+
+    return youtube_oauth.revoke
+
+
+def _cipher(settings: Settings):
+    from app.services.publishing.tokens import TokenCipher
+
+    if settings.publishing_token_encryption_key is None:
+        return None
+    try:
+        return TokenCipher.from_settings(settings)
+    except Exception as error:  # noqa: BLE001 — revocation is best effort; deletion goes on
+        logger.warning("Token key unavailable for revocation: %s", type(error).__name__)
+        return None
+
+
+def delete_account(
+    db: Session, storage: StorageProvider, settings: Settings, user: User
+) -> AccountDeletion:
+    """Delete the creator's account and everything it owns (see the module docstring)."""
+    from app.services.publishing import connections as publishing
+
+    cipher = _cipher(settings)
+    owned = list(
+        db.scalars(select(PublishingConnection).where(PublishingConnection.user_id == user.id))
+    )
+    revoked = 0
+    for connection in owned:
+        if publishing.disconnect(db, cipher, connection, _revoker(settings, connection.provider)):
+            revoked += 1
+    keys: set[str] = set()
+    for project in db.scalars(select(Project).where(Project.user_id == user.id)):
+        keys |= project_media_keys(db, project)  # captured before the rows disappear
+    db.delete(user)
+    db.commit()
+    report = delete_objects(storage, keys)
+    logger.info(
+        "Account deleted: %s connections (%s revoked), %s files removed, %s left for cleanup",
+        len(owned), revoked, report.deleted, report.failed,
+    )  # fmt: skip
+    return AccountDeletion(len(owned), revoked, report.deleted, report.failed)

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useRedirectWhenAuthenticated } from "@/components/auth/use-redirect-when-authenticated";
@@ -51,15 +52,20 @@ export function LoginForm() {
         value={email}
         onChange={(e) => setEmail(e.target.value)}
       />
-      <Field
-        id="password"
-        label="Password"
-        type="password"
-        autoComplete="current-password"
-        required
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-      />
+      <div className="space-y-1.5">
+        <Field
+          id="password"
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <Link href="/forgot-password" className="inline-flex min-h-6 items-center text-sm text-muted underline-offset-4 hover:text-foreground hover:underline pointer-coarse:min-h-11">
+          Forgot password?
+        </Link>
+      </div>
       <FormError>{error}</FormError>
       <Button type="submit" size="lg" className="w-full" disabled={submitting}>
         {submitting ? "Logging in…" : "Log in"}

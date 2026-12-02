@@ -42,6 +42,7 @@ from app.models.clip_edit import ACTIVE_CLIP_EDIT_STATUSES, ClipEdit, ClipEditSt
 from app.models.copilot import CopilotMessage, CopilotMessageStatus, CopilotRole, CopilotThread
 from app.models.insight import CreatorInsight, InsightConfidence, InsightSet, InsightSetStatus
 from app.models.oauth_state import OAuthState
+from app.models.password_reset import PasswordResetToken
 from app.models.performance import (
     ACTIVE_SYNC_STATUSES,
     AnalyticsSync,
@@ -142,6 +143,7 @@ __all__ = [
     "KeyframeMode",
     "ConnectionStatus",
     "OAuthState",
+    "PasswordResetToken",
     "Privacy",
     "PublishJob",
     "PublishStatus",
