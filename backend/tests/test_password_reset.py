@@ -41,6 +41,11 @@ def sent(folder: Path) -> list[email.message.Message]:
     return [email.message_from_bytes(p.read_bytes()) for p in files]
 
 
+def resets(folder: Path) -> list[email.message.Message]:
+    """The reset emails (signing up also sends a confirmation email)."""
+    return [m for m in sent(folder) if m["Subject"] == "Reset your PeakSift password"]
+
+
 def secret_in(message: email.message.Message) -> str:
     match = LINK.search(message.get_payload(decode=True).decode())
     assert match, "the email holds the reset link"
@@ -68,7 +73,7 @@ def test_the_answer_never_tells_whether_an_account_exists(client, db_session, ou
     known = ask(client, "Real@Example.com")
     assert unknown.status_code == known.status_code == 202
     assert unknown.json() == known.json()
-    [message] = sent(outbox)  # only the real account gets an email
+    [message] = resets(outbox)  # only the real account gets an email
     assert message["To"] == "real@example.com"
     assert message["From"] == "PeakSift <no-reply@peaksift.example>"
     assert message["Subject"] == "Reset your PeakSift password"
@@ -81,7 +86,7 @@ def test_asking_again_replaces_the_earlier_link(client, db_session, outbox):
     sign_up(client, "real@example.com")
     ask(client, "real@example.com")
     ask(client, "real@example.com")
-    first, second = (secret_in(m) for m in sent(outbox))
+    first, second = (secret_in(m) for m in resets(outbox))
     body = {"token": first, "new_password": NEW_PASSWORD}
     assert client.post("/auth/password-reset/confirm", json=body).status_code == 400
     body["token"] = second
@@ -95,7 +100,7 @@ def test_a_link_sets_the_password_once_and_ends_every_session(client, db_session
     sign_up(client, "real@example.com")
     assert client.get("/auth/me").status_code == 200
     ask(client, "real@example.com")
-    [message] = sent(outbox)
+    [message] = resets(outbox)
     body = {"token": secret_in(message), "new_password": NEW_PASSWORD}
 
     assert client.post("/auth/password-reset/confirm", json=body).status_code == 204
@@ -112,7 +117,7 @@ def test_a_link_sets_the_password_once_and_ends_every_session(client, db_session
 def test_an_expired_or_unknown_link_is_refused(client, db_session, outbox):
     sign_up(client, "real@example.com")
     ask(client, "real@example.com")
-    secret = secret_in(sent(outbox)[0])
+    secret = secret_in(resets(outbox)[0])
     token = db_session.scalar(select(PasswordResetToken))
     token.expires_at = datetime.now(UTC) - timedelta(seconds=1)
     db_session.commit()
@@ -131,7 +136,7 @@ def test_the_secret_never_reaches_the_logs(client, db_session, outbox, caplog):
     caplog.set_level(logging.DEBUG)
     sign_up(client, "real@example.com")
     ask(client, "real@example.com")
-    secret = secret_in(sent(outbox)[0])
+    secret = secret_in(resets(outbox)[0])
     client.post(
         "/auth/password-reset/confirm", json={"token": secret, "new_password": NEW_PASSWORD}
     )

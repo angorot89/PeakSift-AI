@@ -37,6 +37,10 @@ class PasswordResetConfirm(BaseModel):
     new_password: Password
 
 
+class EmailVerificationConfirm(BaseModel):
+    token: Annotated[str, Field(min_length=20, max_length=128)]
+
+
 class PasswordResetAvailability(BaseModel):
     available: bool
 
@@ -62,6 +66,8 @@ class UserRead(BaseModel):
     created_at: datetime
     # Where new projects are made for by default ("global" or a market such as "ma").
     default_market: str = "global"
+    # The creator opened the confirmation link sent to this address.
+    email_verified: bool = False
 
 
 class PreferencesUpdate(BaseModel):

@@ -90,7 +90,8 @@ and, when the provider needs a login, `SMTP_USERNAME` and `SMTP_PASSWORD` togeth
 verified. Production refuses `none` and the development `outbox` backend. Without email,
 "Forgot password?" tells people resets are not set up. Messages are plain text, and addresses,
 subjects and links are never logged. A reset link works once, for `PASSWORD_RESET_MINUTES`
-(30 by default), and only its hash is stored. The secret travels in the link's fragment, so it
+(30 by default), and only its hash is stored. Email confirmation links work the same way, for
+`EMAIL_VERIFICATION_HOURS` (48 by default). The secret travels in the link's fragment, so it
 never reaches a server log. Set up SPF and DKIM for the sender's domain with the provider, so
 the emails are not marked as spam.
 

@@ -6,6 +6,8 @@ export type User = {
   created_at: string;
   /** Where new projects are made for by default ("global" or a market such as "ma"). */
   default_market?: string;
+  /** The creator opened the confirmation link sent to this address. */
+  email_verified?: boolean;
 };
 
 export type Credentials = { email: string; password: string };
@@ -35,3 +37,10 @@ export const requestPasswordReset = (email: string) => postJson<{ detail: string
 export const confirmPasswordReset = (token: string, newPassword: string) =>
   postJson<void>("/auth/password-reset/confirm", { token, new_password: newPassword });
 
+
+/** Whether this server can send email (password resets, confirmation links). */
+export const getMailAvailability = getPasswordResetAvailability;
+/** Confirm the address with the secret from the emailed link. */
+export const verifyEmail = (token: string) => postJson<void>("/auth/verify-email", { token });
+/** Send a new confirmation link to the signed-in creator's address. */
+export const resendVerification = () => postJson<{ detail: string }>("/auth/verify-email/resend", undefined);

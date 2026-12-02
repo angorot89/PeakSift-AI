@@ -56,11 +56,16 @@ server runs) and `deploy/README.md` (how to deploy it).
    `LEGAL_REQUIRED=true`, as in the production Compose file), and it names the settings only.
    The pages keep their "Draft for legal review" notice until `LEGAL_REVIEWED=true`, which only
    takes effect once every fact is set. `LEGAL_UPDATED` is their "last updated" date.
+4. **Email confirmation**: built 2 December 2026. After sign-up, and on request, PeakSift emails a
+   confirmation link (`/verify-email#token=…`). It works once, for 48 hours
+   (`EMAIL_VERIFICATION_HOURS`), and replaces earlier links. As with resets, only a hash is stored
+   and the secret travels in the fragment. The link works signed in or not, on any device.
+   Confirming is never required to use PeakSift. While the address isn't confirmed, Home shows a
+   quiet note and Settings → Email shows its status, each with "Email me a link". Nothing is shown
+   when the server can't send email.
 
 ## Still to build (ranked)
 
-4. **Email verification** (optional for launch): confirm the address on sign-up, so password
-   resets reach the real owner.
 5. **Data export** (optional for launch): download a copy of your projects and media. The privacy
    policy currently asks creators to write in for a copy.
 

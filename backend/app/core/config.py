@@ -399,6 +399,8 @@ class Settings(BaseSettings):
     # may go without finishing before the creator can start another.
     data_export_days: int = Field(default=7, ge=1, le=30)
     data_export_stale_minutes: int = Field(default=180, ge=10, le=24 * 60)
+    # How long an email confirmation link works.
+    email_verification_hours: int = Field(default=48, ge=1, le=168)
 
     @property
     def mail_enabled(self) -> bool:
