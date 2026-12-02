@@ -55,6 +55,7 @@ def test_a_new_password_ends_every_other_session_but_keeps_this_one(client, db_s
     assert client.get("/auth/me").status_code == 200  # this session got a fresh cookie
     assert me(db_session, "pw@example.com").session_version == 1
 
+    client.cookies.clear()  # one cookie at a time: the jar may keep both under one name
     client.cookies.set(cookie, other_device)  # a session signed in before the change
     assert client.get("/auth/me").status_code == 401
 
