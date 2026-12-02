@@ -49,6 +49,7 @@ celery_app = Celery(
         "app.workers.semantic_tasks",
         "app.workers.publish_tasks",
         "app.workers.performance_tasks",
+        "app.workers.export_tasks",
     ],
 )
 

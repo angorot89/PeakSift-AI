@@ -42,6 +42,7 @@ DEFAULT_LIMITS: dict[str, Limit] = {
     "reset_ip": Limit(10, HOUR),
     "reset_account": Limit(3, HOUR),
     "reset_confirm_ip": Limit(20, HOUR),
+    "data_export": Limit(3, 24 * HOUR),
     "verify_resend": Limit(5, HOUR),
     "verify_confirm_ip": Limit(30, HOUR),
     "video_upload": Limit(30, HOUR),

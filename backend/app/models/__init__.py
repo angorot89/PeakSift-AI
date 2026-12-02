@@ -40,6 +40,7 @@ from app.models.clip_detection import (
 )
 from app.models.clip_edit import ACTIVE_CLIP_EDIT_STATUSES, ClipEdit, ClipEditStatus
 from app.models.copilot import CopilotMessage, CopilotMessageStatus, CopilotRole, CopilotThread
+from app.models.data_export import ACTIVE_EXPORT_STATUSES, DataExport, DataExportStatus
 from app.models.email_verification import EmailVerificationToken
 from app.models.insight import CreatorInsight, InsightConfidence, InsightSet, InsightSetStatus
 from app.models.oauth_state import OAuthState
@@ -143,6 +144,9 @@ __all__ = [
     "ClipStatus",
     "KeyframeMode",
     "ConnectionStatus",
+    "ACTIVE_EXPORT_STATUSES",
+    "DataExport",
+    "DataExportStatus",
     "EmailVerificationToken",
     "OAuthState",
     "PasswordResetToken",

@@ -63,11 +63,18 @@ server runs) and `deploy/README.md` (how to deploy it).
    Confirming is never required to use PeakSift. While the address isn't confirmed, Home shows a
    quiet note and Settings → Email shows its status, each with "Email me a link". Nothing is shown
    when the server can't send email.
+5. **Download your data**: built 2 December 2026. Settings → Download your data makes one ZIP in
+   the background (`services/data_export.py`). It holds the account, every project's facts
+   (videos, transcripts, moments, clips, Shorts and their settings, audio, visuals, Auto Edit
+   plans), brands, templates, publishing history, analytics, conversations and every media file,
+   with a README. Columns that could hold a secret or an internal handle are left out by name:
+   passwords, tokens, ciphertext, session URIs, storage keys, task ids, fingerprints and
+   vectors. The archive is private (`exports/<id>.zip`) and only its owner can download it, for
+   `DATA_EXPORT_DAYS` (7). A newer one replaces it, and it's deleted when it expires, with the
+   account, or by `app.cli.media cleanup`. Missing media is listed in the README rather than
+   hidden.
 
-## Still to build (ranked)
-
-5. **Data export** (optional for launch): download a copy of your projects and media. The privacy
-   policy currently asks creators to write in for a copy.
+All the build items are done; what's left is the owner's.
 
 ## Only the owner can do
 

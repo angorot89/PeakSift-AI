@@ -20,6 +20,7 @@ from app.api.clip_media import router as clip_media_router
 from app.api.clips import router as clips_router
 from app.api.clips import video_clips_router
 from app.api.copilot import router as copilot_router
+from app.api.data_export import router as data_export_router
 from app.api.find_clips import router as find_clips_router
 from app.api.health import router as health_router
 from app.api.hooks import router as hooks_router
@@ -84,6 +85,7 @@ ROUTERS = (
     posting_slots_router,
     performance_router,
     workspace_router,
+    data_export_router,
     shorts_router,
     markets_router,
     hooks_router,
