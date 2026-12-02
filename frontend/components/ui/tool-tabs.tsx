@@ -15,8 +15,9 @@ export type TabItem<K extends string> = {
 const MARK_TEXT = { on: " (in use)", attention: " (needs attention)" } as const;
 
 /**
- * An ARIA tab list of tool groups (icon over label). Arrow keys, Home and End move between
- * tabs and select them; only the selected tab is in the Tab order.
+ * An ARIA tab list of tool groups (icon over label), in one row — or rows of four when there
+ * are more than six. Arrow keys, Home and End move between tabs and select them; only the
+ * selected tab is in the Tab order.
  */
 export function ToolTabs<K extends string>({
   items,
@@ -33,7 +34,12 @@ export function ToolTabs<K extends string>({
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 rounded-block border border-border bg-surface/80 p-1">
+    // More than six tools wrap into rows of four, so every name shows in full.
+    <div
+      role="tablist"
+      aria-label={label}
+      className={`gap-1 rounded-block border border-border bg-surface/80 p-1 ${items.length > 6 ? "grid grid-cols-4" : "flex"}`}
+    >
       {items.map((item, index) => {
         const selected = item.key === value;
         const Icon = item.icon;

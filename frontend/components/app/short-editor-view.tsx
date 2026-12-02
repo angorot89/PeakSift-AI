@@ -48,7 +48,7 @@ import { HandleLayer, HandleTagPanel } from "@/components/app/editor/handle-tag"
 import { TeaserPanel } from "@/components/app/editor/teaser-panel";
 import { teaserCues, teaserProblem, teaserRequest, teaserSeconds, type Teaser } from "@/lib/teaser";
 import { handleInvalid, handleRequest, NO_HANDLE, type HandleState } from "@/lib/handle";
-import { DEFAULT_LOOK, hidePunctuation, lookRequest, SIZE_SCALE, type LookState } from "@/lib/caption-look";
+import { DEFAULT_LOOK, hidePunctuation, lookRequest, lookSummary, SIZE_SCALE, type LookState } from "@/lib/caption-look";
 import { correctCues, correctedWords, correctionsInvalid, correctionsRequest, NO_CORRECTIONS, type CorrectionsState } from "@/lib/corrections";
 import { PlatformOverlay, PlatformPicker } from "@/components/app/editor/platform-overlay";
 import { coveredBy, joinParts, PLATFORMS, textBand, type PlatformChoice } from "@/lib/platform-preview";
@@ -282,6 +282,8 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   const [visualLayout, setVisualLayout] = useState<VisualLayout | null>(null);
   const [previewVideo, setPreviewVideo] = useState<HTMLVideoElement | null>(null);
   const [edits, setEdits] = useState<ClipEdit[] | null>(null);
+  // How many versions the clip has (numbers them: the newest is the highest).
+  const [editTotal, setEditTotal] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [mode, setMode] = useState<"preview" | "rendered">("preview");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -384,13 +386,16 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
         .then((page) => {
           // Merge, never replace: a list fetched before a new render started must not drop it.
           setEdits((current) => mergeJobs(current, page.edits, EDIT_STAGES));
+          setEditTotal(page.total);
           setLoadError(null);
           if (!hydrated.current && !planParam) {
             // The requested version, else the newest one: the editor continues where it was.
             // An unknown or deleted version falls back to the newest one.
             const target = (editParam ? page.edits.find((e) => e.id === editParam) : undefined) ?? page.edits[0];
             if (target) {
-              hydrate(target.configuration, describeEdit(target), undefined, target.origin ?? null);
+              // Named like the version list: "version 11" (the newest has the highest number).
+              const number = page.total - page.offset - page.edits.indexOf(target);
+              hydrate(target.configuration, `version ${number}`, undefined, target.origin ?? null);
               if (target.id === editParam && target.status === "ready") {
                 setSelectedId(target.id);
                 setMode("rendered");
@@ -1070,8 +1075,8 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     caption_timing: timing,
     hook_enabled: hookOn,
   })}${audioLabel ? ` · ${audioLabel}` : ""}${visuals.length ? ` · ${visualsSummary(visuals.length)}` : ""}${
-    cuts.length ? ` · ${formatSeconds(clipSeconds - shortSeconds)} tightened` : ""
-  }${effects.length ? ` · ${effectsSummary(effects.length)}` : ""}${censorSection ? ` · ${censorSection.words.length} ${censorSection.words.length === 1 ? "word" : "words"} ${censor.sound === "bleep" ? "bleeped" : "silenced"}` : ""}`;
+    cuts.length ? ` · ${formatSeconds(cuts.reduce((sum, [a, b]) => sum + (b - a), 0))} cut` : ""
+  }${teaser ? ` · ${formatSeconds(teaserSeconds(teaser))} teaser first` : ""}${captions && lookSummary(captionLook) ? ` · ${lookSummary(captionLook)}` : ""}${effects.length ? ` · ${effectsSummary(effects.length)}` : ""}${censorSection ? ` · ${censorSection.words.length} ${censorSection.words.length === 1 ? "word" : "words"} ${censor.sound === "bleep" ? "bleeped" : "silenced"}` : ""}`;
 
   const audioById = new Map((audioAssets ?? []).map((a) => [a.id, a]));
   const visualById = new Map((visualAssets ?? []).map((a) => [a.id, a]));
@@ -2006,6 +2011,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
           ) : edits && edits.length > 0 ? (
             <VersionList
               edits={edits}
+              total={editTotal}
               selectedId={mode === "rendered" ? selectedId : null}
               onSelect={showRendered}
               onRetry={(edit) => void retry(edit)}

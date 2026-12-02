@@ -5,18 +5,9 @@ import { buttonClasses } from "@/components/ui/button-styles";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/progress";
 import { StatusPill } from "@/components/ui/status-pill";
-import {
-  captionSummary,
-  describeEdit,
-  editContentUrl,
-  editDownloadUrl,
-  isEditActive,
-  layoutLabel,
-  type ClipEdit,
-} from "@/lib/edits";
-import { audioFromConfiguration, audioSummary } from "@/lib/audio-mix";
-import { cutsFromConfiguration } from "@/lib/cuts";
-import { formatDuration } from "@/lib/format";
+import { describeEdit, editContentUrl, editDownloadUrl, isEditActive, layoutLabel, type ClipEdit } from "@/lib/edits";
+import { formatDateTime, formatDuration } from "@/lib/format";
+import { summaryChanges, versionNumbers } from "@/lib/version-diff";
 
 function VersionStatus({ edit }: { edit: ClipEdit }) {
   if (edit.status === "ready") return <StatusPill tone="success">Ready</StatusPill>;
@@ -31,35 +22,59 @@ function VersionStatus({ edit }: { edit: ClipEdit }) {
   );
 }
 
+/** "New: Large captions, Big words · Removed: Teaser" — what this version changed. Every
+ * version has different settings, so one with the same summary changed details (timing, text,
+ * positions) that the summary does not name. */
+function Changes({ added, removed, first }: { added: string[]; removed: string[]; first: boolean }) {
+  if (first) return null;
+  if (!added.length && !removed.length) return <p className="mt-1 text-xs text-subtle">Same tools, adjusted details</p>;
+  return (
+    <p className="mt-1 text-xs text-pretty text-accent-soft">
+      {added.length ? `New: ${added.join(", ")}` : ""}
+      {added.length && removed.length ? " · " : ""}
+      {removed.length ? `Removed: ${removed.join(", ")}` : ""}
+    </p>
+  );
+}
+
 /**
- * Every rendered (or rendering) version of this clip, named by its settings — never by id.
- * Selecting a ready version shows the actual rendered MP4 on the stage.
+ * Every rendered (or rendering) version of this clip, numbered (the newest has the highest
+ * number) and named by its settings — never by id — with what it changed compared with the
+ * version before it. Selecting a ready version shows the actual rendered MP4 on the stage.
  */
 export function VersionList({
   edits,
+  total,
   selectedId,
   onSelect,
   onRetry,
   retryingId,
 }: {
+  /** Newest first. */
   edits: ClipEdit[];
+  /** How many versions the clip has (the list may be the newest of them). */
+  total: number;
   selectedId: string | null;
   onSelect: (edit: ClipEdit) => void;
   onRetry: (edit: ClipEdit) => void;
   retryingId: string | null;
 }) {
+  const numbers = versionNumbers(edits.length, total);
   return (
     <ul className="space-y-2" aria-label="Versions">
-      {edits.map((edit) => {
+      {edits.map((edit, index) => {
         const ready = edit.status === "ready";
         const stuck = edit.status === "failed" || (isEditActive(edit.status) && edit.is_stale);
         const selected = selectedId === edit.id;
-        const name = describeEdit(edit);
-        const audio = audioSummary(audioFromConfiguration(edit.configuration));
+        const summary = describeEdit(edit);
+        const before = edits[index + 1];
+        const changes = summaryChanges(summary, before ? describeEdit(before) : null);
+        const settings = summary.split(" · ").slice(1).join(" · ");
+        const name = `version ${numbers[index]}, ${summary}`;
         return (
           <li
             key={edit.id}
-            aria-label={`Version: ${name}`}
+            aria-label={`Version ${numbers[index]}: ${summary}`}
             className={`flex items-center gap-3 rounded-block border p-2.5 transition-colors ${
               selected ? "border-accent/60 bg-accent/[0.05]" : "border-border bg-surface-2/50"
             }`}
@@ -81,17 +96,20 @@ export function VersionList({
               )}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-foreground">{layoutLabel(edit.layout)}</p>
-              <p className="truncate text-xs text-muted">
-                {captionSummary(edit)}
-                {audio ? ` · ${audio}` : ""}
-                {cutsFromConfiguration(edit.configuration).length ? " · Tightened" : ""}
+              <p className="truncate text-sm font-medium text-foreground">
+                Version {numbers[index]}
+                <span className="font-normal text-muted"> · {layoutLabel(edit.layout)}</span>
               </p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <p className="line-clamp-2 text-xs text-muted" title={settings}>
+                {settings}
+              </p>
+              <Changes {...changes} first={!before} />
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                 <VersionStatus edit={edit} />
                 {ready && edit.duration_seconds != null ? (
                   <span className="tabular text-xs text-subtle">{formatDuration(edit.duration_seconds)}</span>
                 ) : null}
+                <span className="text-xs text-subtle">{formatDateTime(edit.created_at)}</span>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1">
@@ -102,7 +120,7 @@ export function VersionList({
                     size="sm"
                     onClick={() => onSelect(edit)}
                     aria-pressed={selected}
-                    aria-label={`Play version: ${name}`}
+                    aria-label={`Play ${name}`}
                   >
                     <Play aria-hidden="true" />
                     <span className="hidden sm:inline">{selected ? "Playing" : "Play"}</span>
@@ -111,13 +129,13 @@ export function VersionList({
                     href={editDownloadUrl(edit.id)}
                     download
                     className={buttonClasses("ghost", "sm", "px-2")}
-                    aria-label={`Download short — ${name}`}
+                    aria-label={`Download ${name}`}
                   >
                     <Download aria-hidden="true" />
                   </a>
                 </>
               ) : stuck ? (
-                <Button variant="secondary" size="sm" onClick={() => onRetry(edit)} disabled={retryingId === edit.id} aria-label={`Retry render: ${name}`}>
+                <Button variant="secondary" size="sm" onClick={() => onRetry(edit)} disabled={retryingId === edit.id} aria-label={`Retry ${name}`}>
                   <RotateCcw aria-hidden="true" />
                   {retryingId === edit.id ? "Retrying…" : "Retry"}
                 </Button>

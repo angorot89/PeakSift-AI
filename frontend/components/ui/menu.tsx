@@ -18,9 +18,13 @@ export function Menu({
   side = "below",
   triggerClassName,
   className = "",
+  namedByContent = false,
 }: {
-  /** The button's accessible name (e.g. "Project actions"). */
+  /** The button's accessible name (e.g. "Project actions"); also names the menu. */
   label: string;
+  /** The trigger's visible text names the button (so the name matches what is shown); `label`
+   * then names only the menu. */
+  namedByContent?: boolean;
   trigger: ReactNode;
   items: MenuItem[];
   align?: "start" | "end";
@@ -72,7 +76,7 @@ export function Menu({
       <button
         ref={button}
         type="button"
-        aria-label={label}
+        aria-label={namedByContent ? undefined : label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}

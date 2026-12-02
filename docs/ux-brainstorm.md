@@ -1,0 +1,54 @@
+# Making PeakSift easier to use: visual and UX brainstorm
+
+Written 2 December 2026 after a tour of Home, Shorts, a project's Overview and the editor at
+1440 px and at phone width (375 px), on a local test stack with real data. Ideas are ranked by
+how much friction they remove for a creator, and every one stays inside the project's rules in
+`CLAUDE.md`: no generated media, no predictions, no new platforms or markets.
+
+## What the tour found
+
+| Where | Friction |
+| --- | --- |
+| Editor tools | With eight tools in one row, the names are cut off at desktop width ("Tight…", "Capti…", "Openi…"). |
+| Editor versions | Eleven versions share one title ("Split facecam") and nearly the same line. There's no way to tell them apart or see what each changed. |
+| Editor output line | With Tighten and a teaser it read "−0.2 s tightened": the teaser made the Short longer, so the number went negative. |
+| Editor notice | "Loaded the settings of Split facecam · Pop captions · Bottom · Music · …" is a run-on sentence across four lines. |
+| Home | Recent Shorts all read "The whole test", the same as the clip, with no version to tell them apart. |
+| Everywhere | A long editor scrolls a lot on a phone. Rendering is the slowest step, and the editor gives the only news about it. |
+
+## Built now (this pull request)
+
+1. **Tool names in full.** More than six tools wrap into rows of four, so every name shows.
+2. **Numbered versions with what changed.** Each version reads "Version 11 · Split facecam" with
+   its full settings, the date and time it was made, and a line such as "New: Large captions, Big
+   words · Removed: Teaser" compared with the version before it. The diff is deterministic,
+   computed from the version summaries (`lib/version-diff.ts`).
+3. **A plain output line.** "0.4 s cut · 3 s teaser first · Large captions · …" replaces the
+   negative "tightened" figure.
+4. **A short notice.** "Loaded the settings of version 11" instead of the run-on summary.
+
+## Next, ranked
+
+1. **Undo and redo in the editor** (⌘Z / ⇧⌘Z, and buttons). Every change already goes through
+   one `edit()` wrapper, so a history of the editor's settings is a contained change. This is the
+   biggest safety net for experimenting.
+2. **Keyboard shortcuts and a "?" sheet.** Space to play or pause, ← / → to step, ⌘↵ to render,
+   1–8 to jump to a tool. Creators who edit many Shorts live on the keyboard.
+3. **Hover to play** on moment cards and Short tiles (muted, from the creator's own media), so a
+   creator recognizes a moment without opening it.
+4. **Version tags on Home and in the library.** "The whole test · v11" wherever Shorts of one clip
+   sit side by side, using the number the library already derives.
+5. **Before and after.** Hold a key or a button to see the source framing next to the edited
+   preview.
+6. **A render bar that follows you.** A slim bar while a Short renders (real stages only), with
+   "Play it" when it is ready, on any page rather than only in the editor.
+7. **A first-run checklist on Home**: upload → moments → first Short → publish. It is built from
+   the next-action engine the Overview already uses, and disappears once done.
+8. **Phone editor**: a sticky mini preview while scrolling the settings, so changes stay visible.
+9. **A light theme.** The tokens already exist, but this is a large visual change and needs the
+   creator's go-ahead before it is designed.
+
+## Not proposed, by the project's rules
+
+Generated thumbnails, virality or performance scores, AI-written captions or titles, stock media,
+and anything that publishes without the creator's click.

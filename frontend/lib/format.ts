@@ -1,4 +1,10 @@
 const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
+const dateTimeFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** "Dec 2, 2:03 PM" from an ISO timestamp (when a version was made). */
+export function formatDateTime(iso: string): string {
+  return dateTimeFormat.format(new Date(iso));
+}
 
 /** "Oct 12, 2026" from an ISO timestamp. */
 export function formatDate(iso: string): string {

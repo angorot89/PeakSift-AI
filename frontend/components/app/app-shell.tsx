@@ -262,7 +262,8 @@ function SidebarContent({
         <AskButton collapsed={collapsed} onNavigate={onNavigate} />
         {user ? (
           <Menu
-            label={collapsed ? `Account: ${user.email}` : `${name} ${user.email}, account menu`}
+            label={collapsed ? `Account: ${user.email}` : "Account"}
+            namedByContent={!collapsed}
             side="above"
             align="start"
             className="w-full"
@@ -281,7 +282,9 @@ function SidebarContent({
                   <>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-foreground">{name}</span>
+                      {/* The visible lines name the button (a space keeps them apart when read). */}{" "}
                       <span className="block truncate text-caption text-subtle">{user.email}</span>
+                      <span className="sr-only">, account menu</span>
                     </span>
                     <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-subtle" />
                   </>
