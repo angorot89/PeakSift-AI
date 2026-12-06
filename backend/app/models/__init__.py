@@ -86,6 +86,7 @@ from app.models.semantic import (
     VisualSemanticIndex,
 )
 from app.models.short_template import ShortTemplate
+from app.models.signup_invite import SignupInvite
 from app.models.transcription import (
     ACTIVE_TRANSCRIPTION_STATUSES,
     Transcription,
@@ -150,6 +151,7 @@ __all__ = [
     "EmailVerificationToken",
     "OAuthState",
     "PasswordResetToken",
+    "SignupInvite",
     "Privacy",
     "PublishJob",
     "PublishStatus",

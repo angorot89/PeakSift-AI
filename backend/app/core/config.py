@@ -404,6 +404,10 @@ class Settings(BaseSettings):
     data_export_stale_minutes: int = Field(default=180, ge=10, le=24 * 60)
     # How long an email confirmation link works.
     email_verification_hours: int = Field(default=48, ge=1, le=168)
+    # Who can create an account: anyone (open), only people with an invite link (invite), or
+    # no one (closed). Invites come from `python -m app.cli.invites` and work for this many days.
+    signup_mode: Literal["open", "invite", "closed"] = "open"
+    signup_invite_days: int = Field(default=14, ge=1, le=90)
 
     @property
     def mail_enabled(self) -> bool:

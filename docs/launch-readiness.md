@@ -85,6 +85,17 @@ server runs) and `deploy/README.md` (how to deploy it).
    count towards the next upload. Settings → Storage shows usage by kind with a meter, a note
    from 90%, and what still works when full (`GET /me/storage`).
 
+7. **Who can sign up**: built 7 December 2026. `SIGNUP_MODE` is `open` (the default), `invite`
+   or `closed`, so the launch can start with invited creators only. Invite links name one
+   address and work once, for `SIGNUP_INVITE_DAYS` (14); the operator makes, lists and
+   withdraws them with `python -m app.cli.invites` (`--send` emails them). Only a hash is stored
+   and the secret travels in the fragment, as for resets. The sign-up page says plainly when
+   sign-ups are closed or invite-only, and fills in the invited address. Signing in is never
+   affected, and deleting an account removes the invites for its address
+   (`docs/production.md#who-can-sign-up`).
+8. **Error pages**: built 3 December 2026. A page that fails shows "This page stopped working"
+   with Try again, a way home and the server's reference for support, never the error's message.
+
 All the build items are done; what's left is the owner's.
 
 ## Only the owner can do
@@ -104,4 +115,5 @@ All the build items are done; what's left is the owner's.
   domain.
 - **The storage allowance**: set `CREATOR_STORAGE_BYTES` to what your storage budget allows per
   creator (item 6).
+- **Who can sign up at launch**: `SIGNUP_MODE` (item 7), and the invites to send.
 - **Monitoring**: someone watching the health checks, logs and backups after launch.

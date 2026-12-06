@@ -11,13 +11,19 @@ export type User = {
 };
 
 export type Credentials = { email: string; password: string };
+/** Signing up may carry an invite link's secret (while sign-ups are invite-only). */
+export type SignUp = Credentials & { invite?: string };
 
 /** Where to send people once they are signed in. */
 export const AFTER_AUTH_PATH = "/home";
 
 /** Who is signed in, if anyone (200 either way, so a signed-out visit logs no failed request). */
 export const getSession = () => apiFetch<{ user: User | null }>("/auth/session").then((session) => session.user);
-export const register = (credentials: Credentials) => postJson<User>("/auth/register", credentials);
+export const register = (details: SignUp) => postJson<User>("/auth/register", details);
+/** Who can create an account: anyone, only with an invite link, or no one. */
+export const getSignupMode = () => apiFetch<{ mode: "open" | "invite" | "closed" }>("/auth/signup").then((r) => r.mode);
+/** The address an invite link is for (404 when the link is not valid). */
+export const checkInvite = (invite: string) => postJson<{ email: string }>("/auth/invite", { invite }).then((r) => r.email);
 export const login = (credentials: Credentials) => postJson<User>("/auth/login", credentials);
 export const logout = () => postJson<void>("/auth/logout", undefined);
 
