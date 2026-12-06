@@ -95,6 +95,23 @@ subjects and links are never logged. A reset link works once, for `PASSWORD_RESE
 never reaches a server log. Set up SPF and DKIM for the sender's domain with the provider, so
 the emails are not marked as spam.
 
+## Who can sign up
+
+`SIGNUP_MODE` is `open` (anyone, the default), `invite` or `closed`. Signing in is never affected.
+While sign-ups are invite-only, an account can be created only from an invite link, which names
+one email address and works once, for `SIGNUP_INVITE_DAYS` (14 by default). The operator makes
+and manages them on the API host:
+
+```bash
+python -m app.cli.invites create person@example.com --send   # prints the link; --send emails it
+python -m app.cli.invites list                               # invites that can still be used
+python -m app.cli.invites revoke person@example.com          # withdraw unused invites
+```
+
+Inviting an address again replaces its unused invite. Only a hash of each link's secret is
+stored, and the secret travels in the link's fragment. Deleting an account removes the invites
+for its address.
+
 ## Publishing
 
 Off until configured: [youtube-setup.md](youtube-setup.md). Design and OAuth security:

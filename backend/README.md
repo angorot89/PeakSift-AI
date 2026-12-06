@@ -89,7 +89,9 @@ Alembic reads `DATABASE_URL` from the application settings, so it always targets
 | ------ | ---------------- | ---- | -------------------------------------------------------- |
 | GET    | `/health`, `/health/live` | no | Liveness: `{"status": "ok"}`; touches no dependency |
 | GET    | `/health/ready`  | no   | Readiness: PostgreSQL, Redis and media storage within one 5 s deadline → `200 {"status": "ready", "checks": {…: "ok"}}` or `503 not_ready` naming only the unavailable component (no hosts or errors). External providers are not checked |
-| POST   | `/auth/register` | no   | Create an account; `201` + sets the auth cookie. `409` if the email is taken. |
+| POST   | `/auth/register` | no   | Create an account; `201` + sets the auth cookie. `409` if the email is taken. `403` when sign-ups are closed, or invite-only and `invite` (the link's secret) is missing, not valid or for another address. |
+| GET    | `/auth/signup` | no   | Who can sign up: `{"mode": "open" \| "invite" \| "closed"}` (`SIGNUP_MODE`). |
+| POST   | `/auth/invite` | no   | `{"invite": …}` → the address a usable invite link is for; `404` otherwise. |
 | POST   | `/auth/login`    | no   | `200` + sets the auth cookie. `401` with a generic message on bad credentials. |
 | POST   | `/auth/logout`   | no   | `204`; clears the auth cookie.                           |
 | GET    | `/auth/me`       | yes  | The current user: `id`, `email`, `created_at`.           |
@@ -475,6 +477,7 @@ Redis fixed-window budgets, answered with `429 Too Many Requests` and `Retry-Aft
 | --- | --- | --- | --- |
 | `login_ip` / `login_account` | 20 per minute / 10 per 15 minutes | client address / account (email, case-insensitive) | `POST /auth/login` |
 | `register_ip` | 10 per hour | client address | `POST /auth/register` |
+| `invite_check_ip` | 30 per hour | client address | `POST /auth/invite` |
 | `video_upload` / `audio_upload` / `visual_upload` | 30 / 100 / 200 per hour | user | video, audio and visual uploads |
 | `broll_suggest` | 60 per hour | user | B-roll suggestions: start and retry |
 | `visual_search` | 600 per hour | user | searching a project's visuals (each new query embeds its text once) |

@@ -22,12 +22,19 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.security import hash_password
-from app.models import DataExport, Project, PublishingConnection, PublishingProvider, User
+from app.models import (
+    DataExport,
+    Project,
+    PublishingConnection,
+    PublishingProvider,
+    SignupInvite,
+    User,
+)
 from app.services.data_export import export_storage_key
 from app.services.media_deletion import delete_objects, project_media_keys
 from app.services.storage import StorageProvider
@@ -98,6 +105,12 @@ def delete_account(
     keys |= {export_storage_key(export_id) for export_id in db.scalars(
         select(DataExport.id).where(DataExport.user_id == user.id)
     )}  # fmt: skip
+    # Invites name the address: those for it (used or not) go with the account.
+    db.execute(
+        delete(SignupInvite).where(
+            or_(SignupInvite.user_id == user.id, SignupInvite.email == user.email)
+        )
+    )
     db.delete(user)
     db.commit()
     report = delete_objects(storage, keys)

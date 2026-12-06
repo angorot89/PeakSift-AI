@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, EmailStr, Field
 
@@ -21,6 +21,24 @@ Password = Annotated[str, Field(min_length=8, max_length=128)]
 class UserCreate(BaseModel):
     email: NormalizedEmail
     password: Password
+    # The secret of an invite link, needed while sign-ups are invite-only.
+    invite: Annotated[str | None, Field(default=None, max_length=128)] = None
+
+
+class SignupAvailability(BaseModel):
+    """Who can create an account: anyone, only with an invite link, or no one."""
+
+    mode: Literal["open", "invite", "closed"]
+
+
+class InviteCheck(BaseModel):
+    invite: Annotated[str, Field(min_length=20, max_length=128)]
+
+
+class InviteRead(BaseModel):
+    """The address an invite link is for."""
+
+    email: str
 
 
 class PasswordChange(BaseModel):

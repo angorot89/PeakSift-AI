@@ -15,17 +15,20 @@ from app.models import User
 from app.schemas.user import (
     AccountDelete,
     EmailVerificationConfirm,
+    InviteCheck,
+    InviteRead,
     PasswordChange,
     PasswordResetAvailability,
     PasswordResetConfirm,
     PasswordResetRequest,
     PreferencesUpdate,
     SessionRead,
+    SignupAvailability,
     UserCreate,
     UserLogin,
     UserRead,
 )
-from app.services import account, email_verification, markets, password_reset
+from app.services import account, email_verification, markets, password_reset, signup_invites
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -55,12 +58,20 @@ def _set_auth_cookie(response: Response, token: str) -> None:
 def register(
     payload: UserCreate, response: Response, background: BackgroundTasks, db: DbSession
 ) -> User:
+    settings = get_settings()
+    try:
+        invite = signup_invites.admit(db, settings, payload.email, payload.invite)
+    except signup_invites.SignupRefused as refused:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=refused.message) from None
     if db.scalar(select(User.id).where(User.email == payload.email)) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=EMAIL_TAKEN)
 
     user = User(email=payload.email, password_hash=hash_password(payload.password))
     db.add(user)
     try:
+        if invite is not None:  # spent in the same commit as the account
+            db.flush()
+            signup_invites.spend(invite, user)
         db.commit()
     except IntegrityError:
         # Lost a race with a concurrent registration for the same email.
@@ -68,11 +79,25 @@ def register(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=EMAIL_TAKEN) from None
 
     _set_auth_cookie(response, create_access_token(user.id, user.session_version))
-    settings = get_settings()
     if settings.mail_enabled:  # a confirmation link, sent after the response
         secret = email_verification.issue(db, settings, user)
         background.add_task(email_verification.send, settings, user.email, secret)
     return user
+
+
+@router.get("/signup", response_model=SignupAvailability)
+def signup_availability() -> SignupAvailability:
+    """Who can create an account (the sign-up page says so)."""
+    return SignupAvailability(mode=get_settings().signup_mode)
+
+
+@router.post("/invite", response_model=InviteRead, dependencies=[per_ip("invite_check_ip")])
+def check_invite(body: InviteCheck, db: DbSession) -> InviteRead:
+    """The address a usable invite link is for (the sign-up form fills it in); 404 otherwise."""
+    email = signup_invites.invited_email(db, body.invite)
+    if email is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=signup_invites.INVALID)
+    return InviteRead(email=email)
 
 
 @router.post("/login", response_model=UserRead, dependencies=[per_ip("login_ip")])
