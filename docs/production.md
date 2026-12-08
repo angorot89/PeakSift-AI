@@ -112,6 +112,26 @@ Inviting an address again replaces its unused invite. Only a hash of each link's
 stored, and the secret travels in the link's fragment. Deleting an account removes the invites
 for its address.
 
+## Accounts
+
+The operator looks after accounts on the API host (in the production stack, prefix each command
+with `docker compose exec api`):
+
+```bash
+python -m app.cli.accounts list [--suspended] [--limit 50]   # newest first: joined, storage, status
+python -m app.cli.accounts show person@example.com           # projects, storage, platforms, status
+python -m app.cli.accounts suspend person@example.com        # ends every session, refuses sign-in
+python -m app.cli.accounts unsuspend person@example.com
+python -m app.cli.accounts delete person@example.com --confirm person@example.com
+```
+
+A suspended account can't sign in or use the API, and its scheduled posts aren't published when
+they come due (they fail with "The account was suspended…"). Nothing is deleted, and lifting the
+suspension gives everything back. Only someone who knows the password is told the account is
+suspended; a wrong password gets the usual answer. `delete` is the same as the creator's own
+"Delete your account" and can't be undone. The commands print addresses, dates, counts and sizes,
+never passwords, tokens or storage keys.
+
 ## Publishing
 
 Off until configured: [youtube-setup.md](youtube-setup.md). Design and OAuth security:

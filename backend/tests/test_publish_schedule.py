@@ -389,3 +389,16 @@ def test_validate_time_rounds_to_the_second_in_utc():
     assert schedule.validate_time(when, now) == datetime(2026, 11, 27, 9, 30, 15, tzinfo=UTC)
     with pytest.raises(schedule.ScheduleError):
         schedule.validate_time(now + timedelta(minutes=1), now)
+
+
+def test_a_suspended_accounts_posts_are_not_published(client, db_session, world, settings):
+    from app.services import account
+
+    job = schedule_post(client, world, later(hours=1))
+    stored = row(db_session, job)
+    account.suspend(db_session, world["user"])
+
+    released, sent = release(db_session, settings, now=stored.scheduled_at)
+
+    assert released == [] and sent == []
+    assert (stored.status, stored.error_code) == (PublishStatus.FAILED, "account_suspended")

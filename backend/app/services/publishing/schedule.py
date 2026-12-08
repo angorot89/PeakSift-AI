@@ -30,6 +30,7 @@ from app.models import (
     PublishingConnection,
     PublishJob,
     PublishStatus,
+    User,
 )
 from app.workers.dispatch import JobQueueUnavailable, new_task_id
 
@@ -90,7 +91,15 @@ def release_due(
     for job in due:
         edit = db.get(ClipEdit, job.edit_id)
         connection = db.get(PublishingConnection, job.connection_id) if job.connection_id else None
-        if now - job.scheduled_at > grace:
+        owner = db.get(User, job.user_id)
+        if owner is None or owner.suspended:
+            _fail(
+                job,
+                "account_suspended",
+                "The account was suspended at the scheduled time, so this Short was not published.",
+                now,
+            )
+        elif now - job.scheduled_at > grace:
             _fail(
                 job,
                 "schedule_missed",

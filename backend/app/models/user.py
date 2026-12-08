@@ -26,6 +26,9 @@ class User(Base):
     # When the creator opened the confirmation link sent to this address (None: not yet).
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Set by the operator (``python -m app.cli.accounts suspend``): the account cannot sign in or
+    # use the API, and its scheduled posts are not published, until it is unsuspended.
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Where new projects are made for by default (a preference: never changes existing projects).
     default_market: Mapped[str] = mapped_column(
         String(8), default="global", server_default="global"
@@ -44,6 +47,10 @@ class User(Base):
 
     def __repr__(self) -> str:
         return f"User(id={self.id!r}, email={self.email!r})"
+
+    @property
+    def suspended(self) -> bool:
+        return self.suspended_at is not None
 
     @property
     def email_verified(self) -> bool:
