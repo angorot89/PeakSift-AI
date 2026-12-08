@@ -95,6 +95,11 @@ server runs) and `deploy/README.md` (how to deploy it).
    (`docs/production.md#who-can-sign-up`).
 8. **Error pages**: built 3 December 2026. A page that fails shows "This page stopped working"
    with Try again, a way home and the server's reference for support, never the error's message.
+9. **Looking after accounts**: built 8 December 2026. `python -m app.cli.accounts` lists
+   accounts (joined, storage, status), shows one, suspends or unsuspends it, and deletes it on
+   request (the address repeated with `--confirm`). A suspension ends every session, refuses
+   sign-in and the API, and holds the account's scheduled posts; nothing is deleted
+   (`docs/production.md#accounts`).
 
 All the build items are done; what's left is the owner's.
 

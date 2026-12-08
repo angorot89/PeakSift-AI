@@ -1,4 +1,5 @@
-"""The creator's own account: changing the password and deleting the account.
+"""The creator's own account: changing the password, deleting the account, and (for the operator)
+suspending it.
 
 **Changing the password** raises the session version, so every session signed in before the
 change ends (the caller gets a fresh one).
@@ -14,6 +15,10 @@ change ends (the caller gets a fresh one).
 4. only then are the files removed. A storage failure leaves orphans, counted and logged, that
    ``python -m app.cli.media cleanup`` removes — rows first, objects second, as for a project.
 
+**Suspending** (the operator, ``python -m app.cli.accounts``) ends every session and refuses
+sign-in and the API until it is lifted; scheduled posts that come due meanwhile are not published.
+Nothing is deleted: unsuspending gives the creator everything back.
+
 Nothing is published, unpublished or changed on any platform: videos already on YouTube,
 TikTok or Instagram stay there (the creator manages them on the platform).
 """
@@ -21,6 +26,7 @@ TikTok or Instagram stay there (the creator manages them on the platform).
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
@@ -119,3 +125,22 @@ def delete_account(
         len(owned), revoked, report.deleted, report.failed,
     )  # fmt: skip
     return AccountDeletion(len(owned), revoked, report.deleted, report.failed)
+
+
+def suspend(db: Session, user: User, *, now: datetime | None = None) -> bool:
+    """Suspend the account (every session ends). False when it already was."""
+    if user.suspended:
+        return False
+    user.suspended_at = now or datetime.now(UTC)
+    user.session_version += 1
+    db.commit()
+    return True
+
+
+def unsuspend(db: Session, user: User) -> bool:
+    """Lift a suspension. False when the account was not suspended."""
+    if not user.suspended:
+        return False
+    user.suspended_at = None
+    db.commit()
+    return True

@@ -34,6 +34,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 EMAIL_TAKEN = "An account with this email already exists"
 INVALID_CREDENTIALS = "Invalid email or password"
+SUSPENDED = "This account is suspended. Contact PeakSift support to find out why."
 
 
 def _set_auth_cookie(response: Response, token: str) -> None:
@@ -113,6 +114,8 @@ def login(payload: UserLogin, response: Response, db: DbSession) -> User:
 
     if not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=INVALID_CREDENTIALS)
+    if user.suspended:  # said only to someone who knows the password
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=SUSPENDED)
 
     _set_auth_cookie(response, create_access_token(user.id, user.session_version))
     return user

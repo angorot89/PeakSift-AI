@@ -29,8 +29,9 @@ def get_optional_user(request: Request, db: DbSession) -> User | None:
     if session is None:
         return None
     user = db.get(User, session[0])
-    # A password change raises the version: sessions signed in before it end.
-    if user is None or user.session_version != session[1]:
+    # A password change raises the version: sessions signed in before it end. A suspended
+    # account has no session at all.
+    if user is None or user.session_version != session[1] or user.suspended:
         return None
     return user
 
