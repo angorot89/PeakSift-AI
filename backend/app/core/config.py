@@ -408,6 +408,11 @@ class Settings(BaseSettings):
     # no one (closed). Invites come from `python -m app.cli.invites` and work for this many days.
     signup_mode: Literal["open", "invite", "closed"] = "open"
     signup_invite_days: int = Field(default=14, ge=1, le=90)
+    # The operator's daily report (`python -m app.cli.report`): emailed to this address at this
+    # hour (UTC) by Celery beat when set, and the backup age that counts as too old.
+    ops_report_email: str = ""
+    ops_report_hour: int = Field(default=7, ge=0, le=23)
+    ops_backup_max_hours: int = Field(default=26, ge=1, le=14 * 24)
 
     @property
     def mail_enabled(self) -> bool:
@@ -599,14 +604,20 @@ def publishing_problems(settings: "Settings") -> list[str]:
 _BUCKET_PATTERN = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
 
 
+_ADDRESS = re.compile(r"^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$")
 _MAIL_FROM = re.compile(r"^(?:[^<>\r\n]{1,80} <)?[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+>?$")
 
 
 def mail_problems(settings: Settings, *, production: bool = False) -> list[str]:
     """Why the email settings cannot work (names only, never values)."""
-    if settings.mail_backend == "disabled":
-        return []
     problems: list[str] = []
+    if report_to := settings.ops_report_email.strip():
+        if not _ADDRESS.fullmatch(report_to):
+            problems.append("OPS_REPORT_EMAIL must be an email address")
+        if settings.mail_backend == "disabled":
+            problems.append("OPS_REPORT_EMAIL needs MAIL_BACKEND")
+    if settings.mail_backend == "disabled":
+        return problems
     if production and settings.mail_backend == "outbox":
         problems.append("MAIL_BACKEND must not be outbox")
     if not _MAIL_FROM.fullmatch(settings.mail_from.strip()):

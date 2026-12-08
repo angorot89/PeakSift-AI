@@ -67,6 +67,10 @@ so the browser talks to one origin. If you publish to YouTube, register
   `docker compose … exec worker python -m app.cli.media cleanup --apply` daily to remove
   leftovers of crashed jobs and orphaned objects.
 - **Backups:** `docker compose -f deploy/docker-compose.prod.yml exec api python -m app.cli.backup create /work/backup-$(date +%F) --copy-media`, then `verify` and `restore-test` on it (a temporary database is created and dropped; media is restored to a temporary directory because the application key cannot create buckets). Copy the directory off the host — or set `BACKUP_S3_*` and add `--upload` — and run `restore-test` regularly. See backend/README.md "Backups and restore tests".
+- **Daily report:** `docker compose … exec worker python -m app.cli.report` shows the last day's
+  sign-ups, finished, failed and stuck work, overdue scheduled posts, health and the newest
+  backup's age, and exits 1 when something needs attention. Set `OPS_REPORT_EMAIL` (with an
+  email provider) and beat emails it every morning. See docs/production.md "Daily report".
 - **Upgrades:** rebuild and `up -d`; `migrate` applies new migrations before the API and
   worker start.
 
