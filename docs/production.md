@@ -49,6 +49,30 @@ Validation errors never echo values (`hide_input_in_errors`), and an empty varia
 - `python -m app.cli.health [--ping]` — the worker's equivalent (database, Redis, storage,
   scratch, FFmpeg/ffprobe with libass; `--ping`: a live worker answers over the broker).
 
+## Daily report
+
+`python -m app.cli.report [--hours 24] [--send]` (on a worker host; in the production stack,
+`docker compose exec worker …`) answers "is PeakSift working, and does anything need a
+person?" for the last day:
+
+- accounts: new, all, suspended;
+- for each kind of background work (transcripts, finding moments, clips, Shorts, word timing,
+  reframing, B-roll ideas, Auto Edit, visual search, publishing, analytics syncs, data
+  downloads): how many finished, failed and are **stuck**: waiting or working with nothing
+  happening for longer than that kind's stale setting (`*_STALE_AFTER_SECONDS`). Stuck work is
+  not restarted from here: the creator's retry does that;
+- scheduled posts past their time by 15 minutes and still waiting (Celery beat is not running);
+- storage kept for creators, the worker health checks, and the age of the newest backup in the
+  `BACKUP_S3_*` bucket (`backups/<name>/manifest.json`).
+
+**Needs attention** lists stuck work, overdue posts, failed health checks and a missing backup
+or one older than `OPS_BACKUP_MAX_HOURS` (26). Failures are counted but not flagged, since a
+creator's unreadable upload fails normally. The exit status is 1 when something needs attention,
+so cron or an uptime monitor can run it. With `OPS_REPORT_EMAIL` set (it needs an email
+provider), Celery beat emails the report every day at `OPS_REPORT_HOUR` (UTC, default 7);
+`--send` emails it now. It holds counts, sizes and ages only: never addresses, ids, file names
+or errors.
+
 ## Logs
 
 JSON lines in production (`ts`, `level`, `logger`, `message`, `request_id`, `task`, `job_id`,

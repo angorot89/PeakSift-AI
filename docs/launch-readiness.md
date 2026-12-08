@@ -100,6 +100,11 @@ server runs) and `deploy/README.md` (how to deploy it).
    request (the address repeated with `--confirm`). A suspension ends every session, refuses
    sign-in and the API, and holds the account's scheduled posts; nothing is deleted
    (`docs/production.md#accounts`).
+10. **A daily report for the operator**: built 8 December 2026. `python -m app.cli.report`
+    counts the last day's sign-ups and finished, failed and stuck work of every kind, and flags
+    stuck jobs, scheduled posts beat never released, failed health checks and a missing or old
+    backup. It exits 1 when something needs attention, and with `OPS_REPORT_EMAIL` set it is
+    emailed every morning (`docs/production.md#daily-report`).
 
 All the build items are done; what's left is the owner's.
 
@@ -121,4 +126,6 @@ All the build items are done; what's left is the owner's.
 - **The storage allowance**: set `CREATOR_STORAGE_BYTES` to what your storage budget allows per
   creator (item 6).
 - **Who can sign up at launch**: `SIGNUP_MODE` (item 7), and the invites to send.
-- **Monitoring**: someone watching the health checks, logs and backups after launch.
+- **Monitoring**: set `OPS_REPORT_EMAIL` (item 10) and read the report each morning, point an
+  uptime monitor at `/health/ready`, and schedule `app.cli.backup create --upload` and
+  `app.cli.media cleanup --apply` daily.

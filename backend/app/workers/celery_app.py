@@ -20,6 +20,7 @@ Semantics chosen for long transcription jobs:
 """
 
 from celery import Celery
+from celery.schedules import crontab
 from celery.signals import (
     before_task_publish,
     setup_logging,
@@ -50,6 +51,7 @@ celery_app = Celery(
         "app.workers.publish_tasks",
         "app.workers.performance_tasks",
         "app.workers.export_tasks",
+        "app.workers.ops_tasks",
     ],
 )
 
@@ -72,8 +74,8 @@ celery_app.conf.update(
     task_eager_propagates=True,
 )
 # Celery beat (one `celery -A app.workers.celery_app beat` process per deployment) runs the
-# analytics scheduler (the task does nothing unless analytics is enabled) and releases
-# scheduled posts.
+# analytics scheduler (the task does nothing unless analytics is enabled), releases scheduled
+# posts and, when OPS_REPORT_EMAIL is set, emails the operator's daily report.
 celery_app.conf.beat_schedule = {
     "schedule-performance-syncs": {
         "task": "peaksift.schedule_performance_syncs",
@@ -85,6 +87,11 @@ celery_app.conf.beat_schedule = {
         "schedule": float(settings.publish_schedule_interval_seconds),
     },
 }
+if settings.ops_report_email.strip():
+    celery_app.conf.beat_schedule["send-ops-report"] = {
+        "task": "peaksift.send_ops_report",
+        "schedule": crontab(minute=0, hour=settings.ops_report_hour),
+    }
 if settings.semantic_queue:
     # Model inference can get its own workers; everything else stays on the default queue.
     celery_app.conf.task_routes = {

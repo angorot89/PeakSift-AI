@@ -119,6 +119,20 @@ def test_a_scheduled_post_waits_and_is_not_queued(client, db_session, world, que
     assert count(db_session) == 1 and queue == []
 
 
+def test_a_post_past_its_time_shows_in_the_operator_report(client, db_session, world):
+    from app.services import ops_report
+
+    stored = row(db_session, schedule_post(client, world))
+    report = ops_report.build(db_session, get_settings(), health={})
+    assert report.overdue_posts == 0
+
+    stored.scheduled_at = datetime.now(UTC) - timedelta(hours=1)  # beat never released it
+    db_session.commit()
+    report = ops_report.build(db_session, get_settings(), health={})
+    assert report.overdue_posts == 1
+    assert any("is Celery beat running?" in note for note in report.attention)
+
+
 def test_times_are_stored_in_utc_whatever_zone_was_sent(client, db_session, world):
     casablanca = later(days=1).astimezone(timezone(timedelta(hours=1)))
 
