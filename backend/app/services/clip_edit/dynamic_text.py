@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.i18n import tr
 from app.models import (
     CaptionTrack,
     CaptionTrackStatus,
@@ -62,7 +63,7 @@ def transcript_segments(clip: Clip, db: Session) -> list[SourceSegment]:
     transcription = clip.video.transcription
     if transcription is None or transcription.status != TranscriptionStatus.COMPLETED:
         raise DynamicCaptionError(
-            "transcript_unavailable", "Captions need a completed transcript for this video"
+            "transcript_unavailable", tr("Captions need a completed transcript for this video")
         )
     rows = db.scalars(
         select(TranscriptSegment)
@@ -81,7 +82,7 @@ def censored_words(
     if track is None or track.clip_id != clip.id or track.status != CaptionTrackStatus.COMPLETED:
         raise DynamicCaptionError(
             "censor_words_unavailable",
-            "The word timing of the censored words is not available; generate it again",
+            tr("The word timing of the censored words is not available; generate it again"),
         )
     rows = db.execute(
         select(
@@ -103,7 +104,7 @@ def censored_words(
         )
     except ValueError:
         raise DynamicCaptionError(
-            "censor_words_unavailable", "A censored word is not in this clip's word timing"
+            "censor_words_unavailable", tr("A censored word is not in this clip's word timing")
         ) from None
 
 
@@ -116,7 +117,7 @@ def corrected_words(
     if track is None or track.clip_id != clip.id or track.status != CaptionTrackStatus.COMPLETED:
         raise DynamicCaptionError(
             "corrected_words_unavailable",
-            "The word timing of the corrected words is not available; generate it again",
+            tr("The word timing of the corrected words is not available; generate it again"),
         )
     rows = db.execute(
         select(
@@ -138,7 +139,7 @@ def corrected_words(
         )
     except ValueError:
         raise DynamicCaptionError(
-            "corrected_words_unavailable", "A corrected word is not in this clip's word timing"
+            "corrected_words_unavailable", tr("A corrected word is not in this clip's word timing")
         ) from None
 
 
@@ -213,12 +214,12 @@ def _dynamic_cues(
     except CaptionFontUnavailable:
         raise DynamicCaptionError(
             "caption_font_unavailable",
-            "This caption style's font is not installed on this server; choose another style",
+            tr("This caption style's font is not installed on this server; choose another style"),
         ) from None
     if timing != CaptionTiming.ALIGNED_WORD:
         if look is not None and look.big_words:
             raise DynamicCaptionError(
-                "big_words_unavailable", "Big words need word-synced captions"
+                "big_words_unavailable", tr("Big words need word-synced captions")
             )
         phrases = build_cues(
             transcript_segments(clip, db),
@@ -242,7 +243,7 @@ def _dynamic_cues(
     if not usable or track.clip_id != clip.id:
         raise DynamicCaptionError(
             "caption_track_unavailable",
-            "The word timing for these captions is not available; generate it again",
+            tr("The word timing for these captions is not available; generate it again"),
         )
     rows = db.scalars(
         select(CaptionWord)
@@ -257,7 +258,7 @@ def _dynamic_cues(
         )
     except TimingOutputError:
         raise DynamicCaptionError(
-            "caption_track_invalid", "The word timing for these captions is not valid"
+            "caption_track_invalid", tr("The word timing for these captions is not valid")
         ) from None
     big = _big_starts(rows, look, track.id)
     source = [SourceWord(w.text, w.start, w.end, big=w.start in big) for w in words]
@@ -280,7 +281,7 @@ def check_big_words(clip: Clip, db: Session, look: CaptionLook) -> None:
     if track is None or track.clip_id != clip.id or track.status != CaptionTrackStatus.COMPLETED:
         raise DynamicCaptionError(
             "big_words_unavailable",
-            "The word timing of the big words is not available; generate it again",
+            tr("The word timing of the big words is not available; generate it again"),
         )
     rows = db.scalars(
         select(CaptionWord).where(
@@ -301,7 +302,8 @@ def _big_starts(
         return set()
     if look.track_id != str(track_id):
         raise DynamicCaptionError(
-            "big_words_unavailable", "Big words need word-synced captions from the same word timing"
+            "big_words_unavailable",
+            tr("Big words need word-synced captions from the same word timing"),
         )
     wanted = set(look.big_words)
     found = {
@@ -311,6 +313,6 @@ def _big_starts(
     }
     if len(found) != len(wanted):
         raise DynamicCaptionError(
-            "big_words_unavailable", "A big word is not in this clip's word timing"
+            "big_words_unavailable", tr("A big word is not in this clip's word timing")
         )
     return set(found.values())

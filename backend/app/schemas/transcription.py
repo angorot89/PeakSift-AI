@@ -4,6 +4,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
 from app.schemas.model_name import PublicModelName
+from app.schemas.translated import ShownMessage
 
 
 class TranscriptionRead(BaseModel):
@@ -25,7 +26,7 @@ class TranscriptionRead(BaseModel):
     # Quick start: moment detection starts by itself when this transcript completes.
     auto_find_moments: bool = False
     error_code: str | None
-    error_message: str | None
+    error_message: ShownMessage
     created_at: datetime
     started_at: datetime | None
     completed_at: datetime | None

@@ -12,6 +12,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
+from app.core.i18n import tr
 from app.models import AudioAsset, Project, VisualAsset
 from app.services import asset_labels, markets
 
@@ -20,7 +21,8 @@ KIT_LIMIT = 200
 
 
 def _labels(mapping: dict[str, str]) -> list[dict[str, str]]:
-    return [{"code": code, "label": label} for code, label in mapping.items()]
+    # Labels in the request's language; codes stay as they are.
+    return [{"code": code, "label": tr(label)} for code, label in mapping.items()]
 
 
 @router.get("")

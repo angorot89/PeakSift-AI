@@ -1,5 +1,6 @@
 import type { AssetLabels } from "@/lib/asset-labels";
 import { API_URL, ApiError, apiFetch, messageFrom } from "@/lib/api";
+import { requestLanguage } from "@/lib/i18n/request-language";
 import type { VisualAsset, VisualKind } from "@/lib/visual-rules";
 import { searchText, type VisualSearchResults } from "@/lib/visual-search";
 
@@ -70,6 +71,7 @@ export function uploadVisual(
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `${API_URL}${base(projectId)}`);
     xhr.withCredentials = true;
+    xhr.setRequestHeader("Accept-Language", requestLanguage());
     xhr.responseType = "json";
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && onProgress) onProgress(Math.round((event.loaded / event.total) * 100));

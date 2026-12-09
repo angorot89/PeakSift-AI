@@ -18,6 +18,8 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
+from app.core.i18n import marked, tr
+
 FACECAM_VERSION = "facecam_v1"
 # The Short's size (config.OUTPUT_WIDTH / OUTPUT_HEIGHT; config imports this module).
 OUTPUT_WIDTH, OUTPUT_HEIGHT = 1080, 1920
@@ -46,7 +48,7 @@ FACECAM_LAYOUTS = frozenset(SLOTS)
 
 def _fraction(value: Any) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
-        raise ValueError("Box positions must be numbers between 0 and 1")
+        raise ValueError(tr("Box positions must be numbers between 0 and 1"))
     return round(float(value), DECIMALS)
 
 
@@ -62,12 +64,12 @@ class Region:
         if isinstance(value, Region):
             return value
         if not isinstance(value, dict):
-            raise ValueError(f"The {name} box is missing")
+            raise ValueError(tr("The {name} box is missing", name=tr(name)))
         x, y, w, h = (_fraction(value.get(k)) for k in ("x", "y", "w", "h"))
         if w < MIN_SIZE or h < MIN_SIZE:
-            raise ValueError(f"The {name} box is too small")
+            raise ValueError(tr("The {name} box is too small", name=tr(name)))
         if x < 0 or y < 0 or x + w > 1 + 1e-9 or y + h > 1 + 1e-9:
-            raise ValueError(f"The {name} box must lie inside the frame")
+            raise ValueError(tr("The {name} box must lie inside the frame", name=tr(name)))
         return cls(x, y, w, h)
 
     def snapshot(self) -> dict[str, float]:
@@ -84,15 +86,16 @@ class FacecamRegions:
         if isinstance(value, FacecamRegions):
             return value
         if not isinstance(value, dict):
-            raise ValueError("Facecam layouts need a facecam box and a main box")
+            raise ValueError(tr("Facecam layouts need a facecam box and a main box"))
         return cls(
-            Region.create(value.get("face"), "facecam"), Region.create(value.get("main"), "main")
+            Region.create(value.get("face"), marked("facecam")),
+            Region.create(value.get("main"), marked("main")),
         )
 
     @classmethod
     def from_snapshot(cls, snapshot: Any) -> "FacecamRegions":
         if not isinstance(snapshot, dict) or snapshot.get("version") != FACECAM_VERSION:
-            raise ValueError("Unsupported facecam boxes version")
+            raise ValueError(tr("Unsupported facecam boxes version"))
         return cls.create(snapshot)
 
     def snapshot(self) -> dict[str, Any]:
@@ -105,14 +108,16 @@ class FacecamRegions:
     def check(self, layout: str, width: int, height: int) -> None:
         """Each box must have its slot's shape on this source (ValueError otherwise)."""
         if width <= 0 or height <= 0:
-            raise ValueError("The clip's size is unknown")
+            raise ValueError(tr("The clip's size is unknown"))
         for name, region in (("face", self.face), ("main", self.main)):
             slot_w, slot_h = SLOTS[layout][name]
             shape = (region.w * width) / (region.h * height)
             wanted = slot_w / slot_h
             if abs(shape / wanted - 1) > SHAPE_TOLERANCE:
-                label = "facecam" if name == "face" else "main"
-                raise ValueError(f"The {label} box does not have this layout's shape")
+                label = marked("facecam") if name == "face" else marked("main")
+                raise ValueError(
+                    tr("The {name} box does not have this layout's shape", name=tr(label))
+                )
 
 
 def _n(value: float) -> str:

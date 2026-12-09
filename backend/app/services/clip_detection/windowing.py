@@ -12,6 +12,7 @@ import re
 import unicodedata
 from collections.abc import Iterable, Sequence
 
+from app.core.i18n import tr
 from app.services.clip_detection.contract import AnalysisWindow, TranscriptLine
 from app.services.media_timing import MediaTimingError, fit_to_media
 
@@ -61,17 +62,20 @@ def prepare_lines(
             start, end = fit_to_media(start, end, video_duration, tolerance=tolerance_seconds)
         except MediaTimingError as error:
             raise TranscriptError(
-                "transcript_invalid", f"Transcript line {index}: {error}"
+                "transcript_invalid",
+                tr("Transcript line {index}: {problem}", index=index, problem=error),
             ) from None
         if start < previous_start:
-            raise TranscriptError("transcript_invalid", f"Transcript line {index} is out of order")
+            raise TranscriptError(
+                "transcript_invalid", tr("Transcript line {index} is out of order", index=index)
+            )
         previous_start = start
         text = normalize_text(line.text)
         if not text:
             continue  # silence markers or empty segments carry no editorial content
         prepared.append(TranscriptLine(start=start, end=end, text=text))
     if not prepared:
-        raise TranscriptError("transcript_empty", "The transcript contains no spoken words")
+        raise TranscriptError("transcript_empty", tr("The transcript contains no spoken words"))
     return tuple(prepared)
 
 
@@ -134,7 +138,7 @@ def build_windows(
         if len(windows) > max_windows:
             raise TranscriptError(
                 "transcript_too_long",
-                f"The transcript needs more than {max_windows} analysis windows",
+                tr("The transcript needs more than {n} analysis windows", n=max_windows),
             )
         if last + 1 >= len(lines):
             break

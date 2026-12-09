@@ -18,6 +18,7 @@ import math
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
+from app.core.i18n import tr
 from app.services.branding.colors import normalize_color, text_on
 from app.services.clip_edit.caption_metrics import text_width
 from app.services.clip_edit.caption_v2 import ass_colour, ass_time, escape_ass_text_v2
@@ -84,9 +85,9 @@ class HookConfig:
     ) -> "HookConfig":
         clean = normalize_hook_text(text or "")
         if not clean:
-            raise ValueError("The hook needs some text")
+            raise ValueError(tr("The hook needs some text"))
         if len(clean) > MAX_HOOK_CHARS:
-            raise ValueError(f"The hook can be at most {MAX_HOOK_CHARS} characters")
+            raise ValueError(tr("The hook can be at most {n} characters", n=MAX_HOOK_CHARS))
         chosen_style = HookStyle(style) if style else HookStyle.HEADLINE
         chosen_position = HookPosition(position) if position else HookPosition.TOP
         seconds = DEFAULT_HOOK_SECONDS if duration is None else duration
@@ -95,14 +96,18 @@ class HookConfig:
             or not isinstance(seconds, int | float)
             or not math.isfinite(seconds)
         ):
-            raise ValueError("The hook duration must be a number of seconds")
+            raise ValueError(tr("The hook duration must be a number of seconds"))
         if not MIN_HOOK_SECONDS <= seconds <= MAX_HOOK_SECONDS:
             raise ValueError(
-                f"The hook shows for {MIN_HOOK_SECONDS:g}–{MAX_HOOK_SECONDS:g} seconds"
+                tr(
+                    "The hook shows for {low:g}–{high:g} seconds",
+                    low=MIN_HOOK_SECONDS,
+                    high=MAX_HOOK_SECONDS,
+                )
             )
         config = cls(clean, chosen_style, chosen_position, round(float(seconds), 1))
         if hook_lines(config) is None:
-            raise ValueError("The hook text is too long to fit on screen; shorten it")
+            raise ValueError(tr("The hook text is too long to fit on screen; shorten it"))
         return config
 
     def snapshot(self) -> dict:
@@ -175,7 +180,7 @@ def hook_ass(
         look = replace(look, outline_colour=accent, text=text_on(accent))
     lines = hook_lines(config, area)
     if lines is None:  # create() refuses this; a stored snapshot is re-checked here
-        raise ValueError("The hook text does not fit")
+        raise ValueError(tr("The hook text does not fit"))
     px = area.px()
     margin_h = max(px["left"], px["right"])
     alignment, margin_v = (8, px["top"]) if config.position == HookPosition.TOP else (5, 0)

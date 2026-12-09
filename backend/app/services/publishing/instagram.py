@@ -23,6 +23,7 @@ from dataclasses import dataclass
 
 import httpx
 
+from app.core.i18n import tr
 from app.services.publishing.instagram_oauth import GRAPH, GRAPH_VERSION, unseal
 from app.services.publishing.provider import (
     ProviderAuth,
@@ -74,20 +75,20 @@ def check_caption(text: str) -> str:
     if len(text) > CAPTION_MAX:
         raise PublishProviderError(
             PublishErrorCode.INVALID_METADATA,
-            f"An Instagram caption is at most {CAPTION_MAX} characters",
+            tr("An Instagram caption is at most {n} characters", n=CAPTION_MAX),
             platform=PLATFORM,
         )
     words = text.split()
     if sum(1 for word in words if word.startswith("#")) > MAX_HASHTAGS:
         raise PublishProviderError(
             PublishErrorCode.INVALID_METADATA,
-            f"Instagram allows at most {MAX_HASHTAGS} hashtags",
+            tr("Instagram allows at most {n} hashtags", n=MAX_HASHTAGS),
             platform=PLATFORM,
         )
     if sum(1 for word in words if word.startswith("@")) > MAX_MENTIONS:
         raise PublishProviderError(
             PublishErrorCode.INVALID_METADATA,
-            f"Instagram allows at most {MAX_MENTIONS} mentions",
+            tr("Instagram allows at most {n} mentions", n=MAX_MENTIONS),
             platform=PLATFORM,
         )
     return text
@@ -164,7 +165,7 @@ class InstagramProvider:
         if request.size_bytes > MAX_BYTES:
             raise PublishProviderError(
                 PublishErrorCode.INVALID_METADATA,
-                "Instagram accepts Reels up to 300 MB",
+                tr("Instagram accepts Reels up to 300 MB"),
                 platform=PLATFORM,
             )
         caption = check_caption(request.description)

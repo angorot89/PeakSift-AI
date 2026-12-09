@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.i18n import marked, tr
 from app.models import (
     AutoEditPlan,
     CandidateDecision,
@@ -40,37 +41,37 @@ from app.services.copilot.context import CopilotContext, Target, short_text
 from app.services.copilot.contract import ProposedAction
 
 GONE = {
-    "project": "This project is no longer available.",
-    "moment": "This moment is no longer available.",
-    "clip": "This clip is no longer available.",
-    "short": "This Short is no longer available.",
-    "draft": "This Auto Edit draft is no longer available.",
-    "published": "This published Short is no longer available.",
-    "template": "This template is no longer available.",
+    "project": marked("This project is no longer available."),
+    "moment": marked("This moment is no longer available."),
+    "clip": marked("This clip is no longer available."),
+    "short": marked("This Short is no longer available."),
+    "draft": marked("This Auto Edit draft is no longer available."),
+    "published": marked("This published Short is no longer available."),
+    "template": marked("This template is no longer available."),
 }
-NOT_READY = "This clip isn't ready yet. Try again in a moment."
+NOT_READY = marked("This clip isn't ready yet. Try again in a moment.")
 
 LABELS = {
-    "open_home": "Go to Home",
-    "new_project": "Create a project",
-    "open_analytics": "Open analytics",
-    "open_project": "Open project",
-    "open_source": "Open the source video",
-    "open_moments": "Review moments",
-    "open_assets": "Open visuals",
-    "search_assets": "Search visuals",
-    "open_project_analytics": "See how this project's Shorts are doing",
-    "create_short": "Create Short",
-    "open_create": "Create Short",
-    "open_auto_edit": "Open Auto Edit",
-    "open_editor": "Open the editor",
-    "open_short": "Open the Short",
-    "open_published": "See its performance",
-    "open_brand_studio": "Open Brand Studio",
-    "open_template": "Open the template",
+    "open_home": marked("Go to Home"),
+    "new_project": marked("Create a project"),
+    "open_analytics": marked("Open analytics"),
+    "open_project": marked("Open project"),
+    "open_source": marked("Open the source video"),
+    "open_moments": marked("Review moments"),
+    "open_assets": marked("Open visuals"),
+    "search_assets": marked("Search visuals"),
+    "open_project_analytics": marked("See how this project's Shorts are doing"),
+    "create_short": marked("Create Short"),
+    "open_create": marked("Create Short"),
+    "open_auto_edit": marked("Open Auto Edit"),
+    "open_editor": marked("Open the editor"),
+    "open_short": marked("Open the Short"),
+    "open_published": marked("See its performance"),
+    "open_brand_studio": marked("Open Brand Studio"),
+    "open_template": marked("Open the template"),
     # Offered by PeakSift only (never proposed by the model): Auto Edit for this clip with a
     # template; the clip travels in the action's ``query``, checked again when clicked.
-    "use_template": "Use this template",
+    "use_template": marked("Use this template"),
 }
 
 
@@ -94,7 +95,7 @@ class Resolution:
 def _project(db: Session, user: User, project_id) -> Project:
     project = db.scalar(select(Project).where(Project.id == project_id, Project.user_id == user.id))
     if project is None:
-        raise ActionUnavailable(GONE["project"])
+        raise ActionUnavailable(tr(GONE["project"]))
     return project
 
 
@@ -107,7 +108,7 @@ def _moment(db: Session, user: User, candidate_id) -> tuple[ClipCandidate, Video
         .where(ClipCandidate.id == candidate_id, Project.user_id == user.id)
     ).first()
     if row is None or row[0].decision == CandidateDecision.DISMISSED:
-        raise ActionUnavailable(GONE["moment"])
+        raise ActionUnavailable(tr(GONE["moment"]))
     clip = db.scalar(select(Clip).where(Clip.candidate_id == candidate_id))
     return row[0], row[1], clip
 
@@ -120,7 +121,7 @@ def _clip(db: Session, user: User, clip_id) -> tuple[Clip, uuid.UUID]:
         .where(Clip.id == clip_id, Project.user_id == user.id)
     ).first()
     if row is None:
-        raise ActionUnavailable(GONE["clip"])
+        raise ActionUnavailable(tr(GONE["clip"]))
     return row[0], row[1]
 
 
@@ -132,7 +133,7 @@ def _short(db: Session, user: User, edit_id) -> tuple[ClipEdit, uuid.UUID]:
         .where(ClipEdit.id == edit_id, Project.user_id == user.id)
     ).first()
     if row is None:
-        raise ActionUnavailable(GONE["short"])
+        raise ActionUnavailable(tr(GONE["short"]))
     return row[0], row[1]
 
 
@@ -145,7 +146,7 @@ def _draft(db: Session, user: User, plan_id) -> tuple[AutoEditPlan, uuid.UUID]:
         .where(AutoEditPlan.id == plan_id, Project.user_id == user.id)
     ).first()
     if row is None:
-        raise ActionUnavailable(GONE["draft"])
+        raise ActionUnavailable(tr(GONE["draft"]))
     return row[0], row[1]
 
 
@@ -159,7 +160,7 @@ def _template(db: Session, user: User, template_id) -> ShortTemplate:
         )
     )
     if template is None:
-        raise ActionUnavailable(GONE["template"])
+        raise ActionUnavailable(tr(GONE["template"]))
     return template
 
 
@@ -189,7 +190,7 @@ def resolve_action(
         if kind == "use_template":
             clip, owner = _clip(db, user, _uuid(query))
             if clip.status != "ready":
-                raise ActionUnavailable(NOT_READY)
+                raise ActionUnavailable(tr(NOT_READY))
             return Resolution(
                 "navigate", f"{routes.auto_edit(owner, clip.id)}?new=1&template={template.id}"
             )
@@ -205,7 +206,7 @@ def resolve_action(
             )
         )
         if content is None:
-            raise ActionUnavailable(GONE["published"])
+            raise ActionUnavailable(tr(GONE["published"]))
         return Resolution("navigate", routes.analytics(content.id))
     if target_kind == "project":
         project = _project(db, user, target_id)
@@ -241,7 +242,7 @@ def resolve_action(
     if target_kind == "short":
         edit, owner = _short(db, user, target_id)
         return Resolution("navigate", routes.short(edit.id))
-    raise ActionUnavailable("This step isn't available.")
+    raise ActionUnavailable(tr("This step isn't available."))
 
 
 def _clip_step(kind: str, clip: Clip, project_id: uuid.UUID) -> Resolution:
@@ -259,13 +260,15 @@ def _clip_step(kind: str, clip: Clip, project_id: uuid.UUID) -> Resolution:
 
 def label_for(kind: str, target: Target | None, query: str | None) -> str:
     if kind == "search_assets" and query:
-        return f"Search visuals for “{short_text(query, 40)}”"
+        return tr("Search visuals for “{query}”", query=short_text(query, 40))
     if kind == "open_project" and target is not None:
-        return f"Open {short_text(target.label, 40)}"
+        return tr("Open {name}", name=short_text(target.label, 40))
     if kind in ("open_template", "use_template") and target is not None:
-        name = target.label.split(": ", 1)[-1]
-        return f"{'Use' if kind == 'use_template' else 'Open'} “{short_text(name, 36)}”"
-    return LABELS[kind]
+        name = short_text(target.label.split(": ", 1)[-1], 36)
+        if kind == "use_template":
+            return tr("Use “{name}”", name=name)
+        return tr("Open “{name}”", name=name)
+    return tr(LABELS[kind])
 
 
 def record(kind: str, label: str, target: Target | None, query: str | None) -> dict:
@@ -318,7 +321,7 @@ def offer(db: Session, user: User, proposals: list[ProposedAction]) -> list[dict
     for item in offered:
         if seen[item["label"]] > 1 and item["target"]:
             name = item["target"]["label"].split(": ", 1)[-1]
-            item["label"] = f"{item['label']}: {short_text(name, 32)}"
+            item["label"] = tr("{label}: {name}", label=item["label"], name=short_text(name, 32))
     unique: list[dict] = []
     for item in offered:
         if all((i["type"], i["label"]) != (item["type"], item["label"]) for i in unique):

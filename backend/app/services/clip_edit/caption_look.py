@@ -19,6 +19,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from typing import Any
 
+from app.core.i18n import tr
 from app.services.clip_edit.dynamic_cues import WordCue
 
 CAPTION_LOOK_VERSION = "caption_look_v1"
@@ -44,29 +45,29 @@ class CaptionLook:
         if isinstance(value, CaptionLook):
             return value if value != CaptionLook() else None
         if not isinstance(value, dict):
-            raise ValueError("The caption look must be an object")
+            raise ValueError(tr("The caption look must be an object"))
         size = value.get("size") or DEFAULT_SIZE
         if size not in SIZES:
-            raise ValueError("The caption size must be small, medium or large")
+            raise ValueError(tr("The caption size must be small, medium or large"))
         hide = value.get("hide_punctuation", False)
         if not isinstance(hide, bool):
-            raise ValueError("hide_punctuation must be a boolean")
+            raise ValueError(tr("hide_punctuation must be a boolean"))
         items = value.get("big_words") or []
         if not isinstance(items, list | tuple):
-            raise ValueError("Big words must be a list of word positions")
+            raise ValueError(tr("Big words must be a list of word positions"))
         if len(items) > MAX_BIG_WORDS:
-            raise ValueError(f"A Short can have at most {MAX_BIG_WORDS} big words")
+            raise ValueError(tr("A Short can have at most {n} big words", n=MAX_BIG_WORDS))
         positions: set[int] = set()
         for item in items:
             if isinstance(item, bool) or not isinstance(item, int) or item < 0:
-                raise ValueError("A big word must be a position in the word timing")
+                raise ValueError(tr("A big word must be a position in the word timing"))
             positions.add(item)
         track = None
         if positions:
             try:
                 track = str(uuid.UUID(str(value.get("track_id"))))
             except ValueError:
-                raise ValueError("Big words need a word timing track") from None
+                raise ValueError(tr("Big words need a word timing track")) from None
         look = cls(size, hide, track, tuple(sorted(positions)))
         return None if look == CaptionLook() else look
 
@@ -75,7 +76,7 @@ class CaptionLook:
         if snapshot is None:
             return None
         if not isinstance(snapshot, dict) or snapshot.get("version") != CAPTION_LOOK_VERSION:
-            raise ValueError("Unsupported caption look version")
+            raise ValueError(tr("Unsupported caption look version"))
         return cls.create(snapshot)
 
     def snapshot(self) -> dict[str, Any]:
@@ -96,7 +97,7 @@ class CaptionLook:
     def check_track(self, caption_track_id: str | None) -> None:
         """Big words are words of the captions' own word timing (ValueError otherwise)."""
         if self.big_words and self.track_id != caption_track_id:
-            raise ValueError("Big words need word-synced captions from the same word timing")
+            raise ValueError(tr("Big words need word-synced captions from the same word timing"))
 
 
 def strip_punctuation(text: str) -> str:

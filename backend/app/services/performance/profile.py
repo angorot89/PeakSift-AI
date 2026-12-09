@@ -26,11 +26,12 @@ PLANNER_FEATURES = ("caption_style", "captions", "hook", "visuals", "layout")
 
 
 def _text(insight) -> str:
+    # Planner input frozen in the plan's snapshot: English whatever the creator's language.
     figure = "engaged views" if insight.metric == "engaged_views" else "average % viewed"
     trend = "higher" if insight.direction == "higher" else "lower"
     evidence = "moderate evidence" if insight.confidence == "moderate" else "limited evidence"
     return (
-        f"Your shorts {_phrase(insight.feature, insight.value)} have tended to have {trend} "
+        f"Your shorts {_phrase(insight.feature, insight.value, 'en')} have tended to have {trend} "
         f"first-week {figure} ({evidence}, {insight.group_size} vs {insight.comparison_size} "
         "shorts)."
     )

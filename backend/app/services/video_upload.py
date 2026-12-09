@@ -5,6 +5,7 @@ from pathlib import Path, PurePosixPath
 from fastapi import UploadFile
 from sqlalchemy.orm import Session
 
+from app.core.i18n import tr
 from app.models import Project, Video
 from app.services.storage import FileTooLarge, StorageProvider, copy_limited
 
@@ -51,12 +52,14 @@ def validate_upload(filename: str | None, content_type: str | None) -> tuple[str
     extension = PurePosixPath(safe_name).suffix.lower()
     if extension not in ALLOWED_VIDEO_TYPES:
         allowed = ", ".join(sorted(ALLOWED_VIDEO_TYPES))
-        raise UploadValidationError(415, f"Unsupported file type. Use one of: {allowed}")
+        raise UploadValidationError(
+            415, tr("Unsupported file type. Use one of: {allowed}", allowed=allowed)
+        )
 
     declared = (content_type or "").split(";", 1)[0].strip().lower()
     accepted = ALLOWED_VIDEO_TYPES[extension]
     if declared not in accepted and declared not in GENERIC_CONTENT_TYPES:
-        raise UploadValidationError(415, "The file's content type does not match its extension")
+        raise UploadValidationError(415, tr("The file's content type does not match its extension"))
 
     return safe_name, extension, accepted[0]
 
@@ -75,7 +78,7 @@ def check_declared_size(content_length: str | None, limit: int) -> None:
 
 
 def too_large_message(limit: int) -> str:
-    return f"File is too large. The maximum is {limit // (1024 * 1024)} MB"
+    return tr("File is too large. The maximum is {mb} MB", mb=limit // (1024 * 1024))
 
 
 def store_upload(
@@ -101,7 +104,7 @@ def store_upload(
     except FileTooLarge as error:
         raise UploadValidationError(413, too_large_message(error.limit)) from None
     if size == 0:
-        raise UploadValidationError(400, "The uploaded file is empty")
+        raise UploadValidationError(400, tr("The uploaded file is empty"))
 
     storage.put_file(spool, key)
     video = Video(

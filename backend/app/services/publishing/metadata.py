@@ -17,6 +17,7 @@ import unicodedata
 import uuid
 from dataclasses import dataclass, field
 
+from app.core.i18n import tr
 from app.models import Privacy
 
 TITLE_MAX_CHARS = 100
@@ -61,39 +62,53 @@ class PublishMetadata:
         cleaned_tags = tuple(tag.strip() for tag in tags)
         _check_text("title", title, allow_newlines=False)
         if not title:
-            raise MetadataError("title", "Add a title")
+            raise MetadataError("title", tr("Add a title"))
         if len(title) > TITLE_MAX_CHARS:
             raise MetadataError(
-                "title", f"The title is {len(title)} characters; YouTube allows {TITLE_MAX_CHARS}"
+                "title",
+                tr(
+                    "The title is {n} characters; YouTube allows {limit}",
+                    n=len(title),
+                    limit=TITLE_MAX_CHARS,
+                ),
             )
         _check_text("description", description, allow_newlines=True)
         size = len(description.encode())
         if size > DESCRIPTION_MAX_BYTES:
             raise MetadataError(
                 "description",
-                f"The description is {size} bytes; YouTube allows {DESCRIPTION_MAX_BYTES}",
+                tr(
+                    "The description is {n} bytes; YouTube allows {limit}",
+                    n=size,
+                    limit=DESCRIPTION_MAX_BYTES,
+                ),
             )
         if len(cleaned_tags) > TAG_MAX_COUNT:
-            raise MetadataError("tags", f"Use at most {TAG_MAX_COUNT} tags")
+            raise MetadataError("tags", tr("Use at most {n} tags", n=TAG_MAX_COUNT))
         for tag in cleaned_tags:
             if not tag:
-                raise MetadataError("tags", "Tags cannot be empty")
+                raise MetadataError("tags", tr("Tags cannot be empty"))
             if "," in tag:
-                raise MetadataError("tags", "A tag cannot contain a comma")
+                raise MetadataError("tags", tr("A tag cannot contain a comma"))
             _check_text("tags", tag, allow_newlines=False)
         if len({tag.casefold() for tag in cleaned_tags}) != len(cleaned_tags):
-            raise MetadataError("tags", "Each tag can appear only once")
+            raise MetadataError("tags", tr("Each tag can appear only once"))
         counted = tags_length(cleaned_tags)
         if counted > TAGS_MAX_CHARS:
             raise MetadataError(
-                "tags", f"The tags total {counted} characters; YouTube allows {TAGS_MAX_CHARS}"
+                "tags",
+                tr(
+                    "The tags total {n} characters; YouTube allows {limit}",
+                    n=counted,
+                    limit=TAGS_MAX_CHARS,
+                ),
             )
         try:
             privacy = Privacy(privacy)
         except ValueError:
             privacy = None
         if privacy not in YOUTUBE_PRIVACY:  # other platforms' levels are not YouTube's
-            raise MetadataError("privacy", "Choose private, unlisted or public")
+            raise MetadataError("privacy", tr("Choose private, unlisted or public"))
         return cls(title, description, cleaned_tags, privacy, bool(made_for_kids))
 
 
@@ -106,12 +121,12 @@ def tags_length(tags: tuple[str, ...] | list[str]) -> int:
 
 def _check_text(field_name: str, text: str, *, allow_newlines: bool) -> None:
     if _ANGLE.search(text):
-        raise MetadataError(field_name, "YouTube does not accept < or > here")
+        raise MetadataError(field_name, tr("YouTube does not accept < or > here"))
     for char in text:
         if char in "\n\r\t" and allow_newlines:
             continue
         if unicodedata.category(char) in ("Cc", "Cs"):
-            raise MetadataError(field_name, "Remove control characters")
+            raise MetadataError(field_name, tr("Remove control characters"))
 
 
 def fingerprint(

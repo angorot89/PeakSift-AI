@@ -28,6 +28,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
+from app.core.i18n import marked
 from app.models import (
     ClipEdit,
     ClipEditStatus,
@@ -147,14 +148,14 @@ def publish_short(
         return job
     except (StorageError, OSError):
         logger.exception("Storage failure while publishing %s", publish_job_id)
-        fail("storage_failure", "The short could not be read from storage; retry")
+        fail("storage_failure", marked("The short could not be read from storage; retry"))
         return job
     except SoftTimeLimitExceeded:
-        fail("time_limit", "Publishing ran longer than the worker allows; retry to resume")
+        fail("time_limit", marked("Publishing ran longer than the worker allows; retry to resume"))
         return job
     except Exception:
         logger.exception("Unexpected error publishing %s", publish_job_id)
-        fail("internal_error", "Unexpected error while publishing; retry")
+        fail("internal_error", marked("Unexpected error while publishing; retry"))
         return job
 
     if schedule_status_check is not None:

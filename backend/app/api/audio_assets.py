@@ -29,6 +29,7 @@ from app.api.media_streaming import object_present, stream_object
 from app.api.storage_allowance import has_room
 from app.api.videos import OwnedProject
 from app.core.config import get_settings
+from app.core.i18n import trn
 from app.core.rate_limit import per_user
 from app.models import AudioAsset, AudioAssetKind
 from app.schemas.audio_asset import (
@@ -155,8 +156,11 @@ def delete_audio(asset: OwnedAudioAsset, db: DbSession, storage: Storage) -> Med
     if users:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"This audio is used by {users} edit{'s' if users != 1 else ''}; "
-            "delete those edits first",
+            detail=trn(
+                users,
+                "This audio is used by {n} edit; delete those edits first",
+                "This audio is used by {n} edits; delete those edits first",
+            ),
         )
     report = delete_audio_asset(db, storage, asset)
     return MediaDeletionRead(

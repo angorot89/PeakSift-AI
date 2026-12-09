@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+from app.core.i18n import marked
 from app.models import AutoEditRecipe, ReframeConfidence
 from app.services.audio_mix.config import DuckingStrength
 from app.services.clip_edit.config import CaptionPosition, DynamicPreset
@@ -42,7 +43,7 @@ class Recipe:
     name: AutoEditRecipe
     version: str
     label: str
-    description: str  # one short creator-facing line
+    description: str  # one short creator-facing line (English; the API translates it)
     intent: str  # what the planner should aim for, in editor's terms
     # Framing: Smart Reframe only from a completed analysis at one of these confidence levels;
     # otherwise the source geometry decides (see planner fallback).
@@ -99,7 +100,7 @@ _RECIPES: tuple[Recipe, ...] = (
         name=AutoEditRecipe.CLEAN,
         version="clean_v1",
         label="Clean",
-        description="Professional and clear, with little on screen besides you.",
+        description=marked("Professional and clear, with little on screen besides you."),
         intent=(
             "Professional and clear. Low visual noise: only visuals that clearly help, a "
             "restrained hook, quiet music if any, no sound effects."
@@ -127,7 +128,7 @@ _RECIPES: tuple[Recipe, ...] = (
         name=AutoEditRecipe.PUNCHY,
         version="punchy_v1",
         label="Punchy",
-        description="High-energy short-form: bold captions, a sharp hook, quick cutaways.",
+        description=marked("High-energy short-form: bold captions, a sharp hook, quick cutaways."),
         intent=(
             "High-energy short-form, but never chaotic. Bold word captions, a concise hook, "
             "relevant cutaways with quick cuts, music a little more present, and at most a "
@@ -156,7 +157,7 @@ _RECIPES: tuple[Recipe, ...] = (
         name=AutoEditRecipe.STORY,
         version="story_v1",
         label="Story",
-        description="For explainers and stories: calm captions and meaningful cutaways.",
+        description=marked("For explainers and stories: calm captions and meaningful cutaways."),
         intent=(
             "Narrative or explainer. Smooth pacing, readable captions, meaningful cutaways held "
             "long enough to register, a restrained hook, quiet music under the voice."
@@ -184,7 +185,9 @@ _RECIPES: tuple[Recipe, ...] = (
         name=AutoEditRecipe.MINIMAL,
         version="minimal_v1",
         label="Minimal",
-        description="Speaker first: minimal captions, original sound, almost nothing added.",
+        description=marked(
+            "Speaker first: minimal captions, original sound, almost nothing added."
+        ),
         intent=(
             "Clean speaker-first output. Minimal captions, the original audio first, at most "
             "one visual, a hook only if it really helps, music only very quietly."

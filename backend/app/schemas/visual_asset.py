@@ -6,6 +6,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.translated import ShownMessage
 from app.services.visual_assets import (
     DESCRIPTION_MAX_LENGTH,
     TAG_MAX_LENGTH,
@@ -20,7 +21,7 @@ class VisualSearchRead(BaseModel):
     state: str
     frames_done: int | None = None  # videos while indexing: real progress
     frames_total: int | None = None
-    message: str | None = None  # failed only: a safe, creator-facing reason
+    message: ShownMessage = None  # failed only: a safe, creator-facing reason
     can_retry: bool = False
 
 

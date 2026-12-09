@@ -407,7 +407,7 @@ def _require_completed(run: ClipDetectionRun) -> None:
     if run.status != ClipDetectionStatus.COMPLETED:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Candidates are not available while the detection is {run.status}",
+            detail="Candidates are not available until the detection is complete",
         )
 
 

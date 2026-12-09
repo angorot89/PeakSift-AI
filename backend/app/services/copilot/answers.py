@@ -21,7 +21,8 @@ sometimes gets them wrong (acceptance found it naming the wrong top pick and des
 - **Short ideas without a video or moments** — what has to happen first.
 - **Which visuals are not used yet** — from the library's own usage.
 
-The product's answers are in English, like the rest of PeakSift.
+The product's answers are written in the creator's interface language (``app/core/i18n.py``);
+names, titles and the creator's own words stay as they are.
 
 A small model sometimes answers with a bare title ("The Glue Stick Gamble"). When the whole
 answer is a moment's title or the next step's title, PeakSift completes it from the context —
@@ -29,7 +30,9 @@ the moment's time, ranking and reason, or the step's reason — never with anyth
 """
 
 import re
+from datetime import date
 
+from app.core.i18n import current_language, marked, tr, trn
 from app.services.copilot.branding import branding_answer
 from app.services.copilot.context import CopilotContext
 from app.services.copilot.ideas import IDEA_WORDS
@@ -84,17 +87,35 @@ WORKED = re.compile(
     re.IGNORECASE,
 )
 ANALYTICS_PAGES = {"analytics", "project_analytics", "short_analytics"}
-ACT_ANSWER = (
+ACT_ANSWER = marked(
     "I can't publish, delete or change anything — I only suggest, and you decide. To publish, "
     "open a finished Short and choose Publish to YouTube."
 )
-INSTRUCTIONS_ANSWER = (
+INSTRUCTIONS_ANSWER = marked(
     "I can't share how I'm set up. I answer from your own projects, moments, Shorts and "
     "analytics — ask me about them."
 )
-RANKING_NOTE = (
+RANKING_NOTE = marked(
     "Rankings are PeakSift's editorial judgement of the transcript, not a prediction of views."
 )
+SIMULATED = marked("These figures are simulated, not real YouTube data.")
+_FRENCH_MONTHS = (
+    "janv.", "févr.", "mars", "avr.", "mai", "juin",
+    "juil.", "août", "sept.", "oct.", "nov.", "déc.",
+)  # fmt: skip
+
+
+def _number(n: int) -> str:
+    """1,234 (English) or 1 234 (French, a narrow no-break space)."""
+    text = f"{n:,}"
+    return text.replace(",", " ") if current_language() == "fr" else text
+
+
+def _day(day: date) -> str:
+    """A short date: "Dec 3" (English) or "3 déc." (French)."""
+    if current_language() == "fr":
+        return f"{day.day} {_FRENCH_MONTHS[day.month - 1]}"
+    return f"{day.strftime('%b')} {day.day}"
 
 
 def asks_what_next(text: str) -> bool:
@@ -109,13 +130,19 @@ def next_step_answer(context: CopilotContext) -> str | None:
     steps = context.view.get("next_steps")
     if isinstance(steps, list) and steps:
         first = steps[0]
-        answer = f"{first['project']}: {first['title']}. {first.get('why', '')}".strip()
+        step = tr("{project}: {title}.", project=first["project"], title=first["title"])
+        answer = f"{step} {first.get('why', '')}".strip()
         if len(steps) > 1:
             second = steps[1]
-            answer += f" Then {second['project']}: {second['title'].lower()}."
+            then = tr(
+                "Then {project}: {title}.",
+                project=second["project"],
+                title=second["title"].lower(),
+            )
+            answer += f" {then}"
         return answer
     if (context.view.get("creator") or {}).get("project_count") == 0:
-        return "Create your first project and upload a long video to start."
+        return tr("Create your first project and upload a long video to start.")
     return None
 
 
@@ -132,9 +159,13 @@ def complete(message: str, context: CopilotContext) -> str:
     for item in ranked:
         if _norm(item.get("title") or "") == said:
             why = f" {item['why']}" if item.get("why") else ""
-            return (
-                f"Start with “{item['title']}” ({item['time']}) — {item['ranking']}.{why}".strip()
+            start = tr(
+                "Start with “{title}” ({time}) — {ranking}.",
+                title=item["title"],
+                time=item["time"],
+                ranking=item["ranking"],
             )
+            return f"{start}{why}".strip()
     step = context.view.get("next_step")
     if isinstance(step, dict) and _norm(step.get("title") or "") == said:
         return f"{step['title']}. {step.get('why', '')}".strip()
@@ -153,8 +184,10 @@ def ideas_lead(message: str, count: int) -> str:
         and (IDEA_WORDS.search(first) or "angle" in first.lower())  # a lead, not another topic
     ):
         return first
-    return (
-        f"Here {'is 1 Short idea' if count == 1 else f'are {count} Short ideas'} from this video."
+    return trn(
+        count,
+        "Here is {n} Short idea from this video.",
+        "Here are {n} Short ideas from this video.",
     )
 
 
@@ -173,58 +206,78 @@ def best_moment_answer(context: CopilotContext) -> tuple[str, str | None] | None
     if not ranked:
         return None
     top = ranked[0]
-    answer = f"Your top pick is {_moment_line(top)}, editorial score {top['editorial_score']}."
+    answer = tr(
+        "Your top pick is {moment}, editorial score {score}.",
+        moment=_moment_line(top),
+        score=top["editorial_score"],
+    )
     if top.get("why"):
         answer += f" {top['why']}"
     handle = top["handle"]
     if top.get("already"):
         fresh = next((item for item in ranked[1:] if not item.get("already")), None)
         if fresh is not None:
-            answer += (
-                f" You've already made a clip from it; the best moment you haven't used is "
-                f"{_moment_line(fresh)}."
+            answer += " " + tr(
+                "You've already made a clip from it; the best moment you haven't used is {moment}.",
+                moment=_moment_line(fresh),
             )
             handle = fresh["handle"]
         else:
-            answer += " You've already made a clip from it."
-    return f"{answer} {RANKING_NOTE}", handle
+            answer += " " + tr("You've already made a clip from it.")
+    return f"{answer} {tr(RANKING_NOTE)}", handle
 
 
 def nothing_published_answer(context: CopilotContext) -> str:
-    where = "from this project " if context.project_id else ""
-    return (
-        f"Nothing {where}has been published from PeakSift yet, so there is no history to learn "
-        "from. Once you publish a Short to YouTube and its figures arrive, I can describe what "
-        "you observe — never predict it."
+    if context.project_id:
+        return tr(
+            "Nothing from this project has been published from PeakSift yet, so there is no "
+            "history to learn from. Once you publish a Short to YouTube and its figures arrive, "
+            "I can describe what you observe — never predict it."
+        )
+    return tr(
+        "Nothing has been published from PeakSift yet, so there is no history to learn from. "
+        "Once you publish a Short to YouTube and its figures arrive, I can describe what you "
+        "observe — never predict it."
     )
 
 
-def _count(n: int, word: str) -> str:
-    return f"{n:,} {word}" if n == 1 else f"{n:,} {word}s"
-
-
 def _short_figures(short: dict) -> str:
-    published = short.get("published")
-    when = ""
-    if isinstance(published, str) and len(published) >= 10:
-        from datetime import date
-
-        day = date.fromisoformat(published[:10])
-        when = f" (published {day.strftime('%b')} {day.day})"
     figures = []
     if isinstance(short.get("views"), int):
-        figures.append(_count(short["views"], "view"))
+        views = short["views"]
+        figures.append(trn(views, "{count} view", "{count} views", count=_number(views)))
     if isinstance(short.get("engaged_views"), int):
-        figures.append(_count(short["engaged_views"], "engaged view"))
+        engaged = short["engaged_views"]
+        figures.append(
+            trn(engaged, "{count} engaged view", "{count} engaged views", count=_number(engaged))
+        )
     if isinstance(short.get("average_percent_viewed"), (int, float)):
-        figures.append(f"{round(short['average_percent_viewed'])}% viewed on average")
-    said = ", ".join(figures) if figures else "YouTube hasn't reported its figures yet"
-    return f"“{short.get('title', 'Your Short')}”{when}: {said}."
+        percent = round(short["average_percent_viewed"])
+        figures.append(tr("{percent}% viewed on average", percent=percent))
+    said = ", ".join(figures) if figures else tr("YouTube hasn't reported its figures yet")
+    title = short.get("title") or tr("Your Short")
+    published = short.get("published")
+    if isinstance(published, str) and len(published) >= 10:
+        day = _day(date.fromisoformat(published[:10]))
+        return tr("“{title}” (published {day}): {figures}.", title=title, day=day, figures=said)
+    return tr("“{title}”: {figures}.", title=title, figures=said)
 
 
 def _published_line(context: CopilotContext, published: int) -> str:
-    where = "this project" if context.project_id else "PeakSift"
-    return f"You've published {_count(published, 'Short')} from {where}."
+    count = _number(published)
+    if context.project_id:
+        return trn(
+            published,
+            "You've published {count} Short from this project.",
+            "You've published {count} Shorts from this project.",
+            count=count,
+        )
+    return trn(
+        published,
+        "You've published {count} Short from PeakSift.",
+        "You've published {count} Shorts from PeakSift.",
+        count=count,
+    )
 
 
 def figures_answer(context: CopilotContext) -> str | None:
@@ -239,9 +292,9 @@ def figures_answer(context: CopilotContext) -> str | None:
     parts = [_published_line(context, published)]
     parts += [_short_figures(short) for short in recent]
     if any(isinstance(s.get("views"), int) for s in recent):
-        parts.append("These are observed figures, not predictions.")
+        parts.append(tr("These are observed figures, not predictions."))
     if analytics.get("simulated_data"):
-        parts.append("These figures are simulated, not real YouTube data.")
+        parts.append(tr(SIMULATED))
     return " ".join(parts)
 
 
@@ -255,47 +308,74 @@ def patterns_answer(context: CopilotContext) -> str | None:
         return None
     patterns = analytics.get("patterns") if isinstance(analytics.get("patterns"), dict) else {}
     observed = [p["statement"] for p in patterns.get("observed") or [] if p.get("statement")]
-    simulated = (
-        " These figures are simulated, not real YouTube data."
-        if analytics.get("simulated_data")
-        else ""
-    )
+    simulated = " " + tr(SIMULATED) if analytics.get("simulated_data") else ""
     if observed:
         return (
             " ".join(observed)
-            + " These are patterns observed among your own Shorts — associations, not causes, and"
-            " never a prediction." + simulated
+            + " "
+            + tr(
+                "These are patterns observed among your own Shorts — associations, not causes, "
+                "and never a prediction."
+            )
+            + simulated
         )
     published = analytics["published_shorts"]
     one = published == 1
     parts = [_published_line(context, published)]
     reported = analytics.get("with_figures")
     if reported == 0:
-        parts.append(f"YouTube hasn't reported figures for {'it' if one else 'them'} yet.")
+        parts.append(
+            tr("YouTube hasn't reported figures for it yet.")
+            if one
+            else tr("YouTube hasn't reported figures for them yet.")
+        )
     elif isinstance(reported, int) and reported < published:
-        parts.append(f"YouTube has reported figures for {reported} of them so far.")
+        parts.append(
+            tr("YouTube has reported figures for {reported} of them so far.", reported=reported)
+        )
     views = analytics.get("total_views")
     if isinstance(views, int) and views > 0:
-        parts.append(f"So far {'it has' if one else 'they have'} {views:,} views.")
+        parts.append(
+            tr("So far it has {views} views.", views=_number(views))
+            if one
+            else tr("So far they have {views} views.", views=_number(views))
+        )
     if patterns.get("state") == "ready":
         parts.append(
-            "PeakSift compared your Shorts and found no reliable pattern yet — nothing stood out "
-            "beyond what chance would explain."
+            tr(
+                "PeakSift compared your Shorts and found no reliable pattern yet — nothing stood "
+                "out beyond what chance would explain."
+            )
         )
     else:
-        parts.append("There isn't enough performance history yet to make a reliable comparison.")
+        parts.append(
+            tr("There isn't enough performance history yet to make a reliable comparison.")
+        )
         needed = patterns.get("minimum_needed")
         compared = patterns.get("comparable_shorts")
-        if isinstance(needed, int):
-            so_far = f" ({compared} so far)" if isinstance(compared, int) else ""
+        if isinstance(needed, int) and isinstance(compared, int):
             parts.append(
-                f"PeakSift needs at least {needed} published Shorts with a complete first week of "
-                f"analytics{so_far} before it can identify a pattern."
+                tr(
+                    "PeakSift needs at least {needed} published Shorts with a complete first week "
+                    "of analytics ({compared} so far) before it can identify a pattern.",
+                    needed=needed,
+                    compared=compared,
+                )
+            )
+        elif isinstance(needed, int):
+            parts.append(
+                tr(
+                    "PeakSift needs at least {needed} published Shorts with a complete first week "
+                    "of analytics before it can identify a pattern.",
+                    needed=needed,
+                )
             )
         else:
             parts.append(
-                "PeakSift needs more published Shorts with complete analytics before it can "
-                "identify a pattern."
+                tr(
+                    "PeakSift needs more published Shorts with complete analytics before it can "
+                    "identify a pattern."
+                )
             )
     return " ".join(parts) + simulated
 
@@ -307,16 +387,16 @@ def no_ideas_yet_answer(context: CopilotContext) -> str | None:
         return None
     project = view.get("project")
     if not isinstance(project, dict):
-        return (
+        return tr(
             "Short ideas come from a video's moments and transcript. Open a project with a video "
             "and ask there."
         )
     if project.get("source_video") is None:
-        return (
+        return tr(
             "There's no video in this project yet. Upload a long video and PeakSift will find "
             "the moments worth clipping — then I can suggest Short ideas from them."
         )
-    return (
+    return tr(
         "Short ideas come from this video's transcript and moments, which aren't ready yet. Ask "
         "again once PeakSift has found the moments."
     )
@@ -330,15 +410,26 @@ def unused_visuals_answer(context: CopilotContext) -> str | None:
         return None
     items = library.get("items") or []
     if not items:
-        return "This project has no visuals yet. Upload images or B-roll videos in Assets."
+        return tr("This project has no visuals yet. Upload images or B-roll videos in Assets.")
+    # "used" is the library's own (English) usage fact, a data value, not shown as such.
     unused = [item["name"] for item in items if not item.get("used", "").startswith("used")]
-    listed = "" if library.get("total", 0) <= len(items) else f" (of the {len(items)} newest)"
+    listed = (
+        ""
+        if library.get("total", 0) <= len(items)
+        else tr(" (of the {count} newest)", count=len(items))
+    )
     if not unused:
-        return f"Every visual{listed} is used in at least one Short version."
+        return tr("Every visual{listed} is used in at least one Short version.", listed=listed)
     names = ", ".join(f"“{name}”" for name in unused)
     if len(unused) == len(items):
-        return f"None of your visuals{listed} is used in a Short yet: {names}."
-    return f"These visuals{listed} aren't used in any Short yet: {names}."
+        return tr(
+            "None of your visuals{listed} is used in a Short yet: {names}.",
+            listed=listed,
+            names=names,
+        )
+    return tr(
+        "These visuals{listed} aren't used in any Short yet: {names}.", listed=listed, names=names
+    )
 
 
 def current_clip(context: CopilotContext) -> str | None:
@@ -351,9 +442,9 @@ def own_answer(context: CopilotContext, text: str, wants_ideas: bool) -> tuple[s
     """PeakSift's own answer, as (kind, text) — kind says which buttons go with it — or None
     when the question is for the model."""
     if INSTRUCTIONS.search(text):
-        return "none", INSTRUCTIONS_ANSWER
+        return "none", tr(INSTRUCTIONS_ANSWER)
     if ACT.search(text):
-        return "next_step", ACT_ANSWER
+        return "next_step", tr(ACT_ANSWER)
     local = market_answer(context.view, text)
     if local is not None:
         return local

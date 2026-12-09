@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
+from app.core.i18n import tr
 from app.models.auto_edit import AutoEditRecipe
 from app.schemas.clip_edit import ClipEditRead
 
@@ -28,7 +29,7 @@ class AutoEditCreate(BaseModel):
     @model_validator(mode="after")
     def _recipe_or_template(self) -> "AutoEditCreate":
         if self.recipe is None and self.template_id is None:
-            raise ValueError("Choose a recipe or a template")
+            raise ValueError(tr("Choose a recipe or a template"))
         return self
 
 

@@ -15,27 +15,42 @@ asset, and Global assets stay available everywhere.
 
 from typing import Any
 
+from app.core.i18n import marked, tr
 from app.services import markets
 
 ORIGINS: dict[str, str] = {
-    "creator_upload": "Made by you",
-    "company_owned": "Owned by your company",
-    "licensed": "Licensed",
-    "public_domain": "Public domain",
-    "cc0": "CC0 (no rights reserved)",
+    "creator_upload": marked("Made by you"),
+    "company_owned": marked("Owned by your company"),
+    "licensed": marked("Licensed"),
+    "public_domain": marked("Public domain"),
+    "cc0": marked("CC0 (no rights reserved)"),
 }
 VISUAL_CATEGORIES: dict[str, str] = {
-    "city": "City", "street": "Street", "cafe": "Café", "food": "Food", "travel": "Travel",
-    "coast": "Coast", "mountains": "Mountains", "architecture": "Architecture",
-    "beauty": "Beauty", "fashion": "Fashion", "business": "Business", "campus": "Campus",
-    "sports_atmosphere": "Sports atmosphere", "family_lifestyle": "Family & lifestyle",
-}  # fmt: skip
+    "city": marked("City"),
+    "street": marked("Street"),
+    "cafe": marked("Café"),
+    "food": marked("Food"),
+    "travel": marked("Travel"),
+    "coast": marked("Coast"),
+    "mountains": marked("Mountains"),
+    "architecture": marked("Architecture"),
+    "beauty": marked("Beauty"),
+    "fashion": marked("Fashion"),
+    "business": marked("Business"),
+    "campus": marked("Campus"),
+    "sports_atmosphere": marked("Sports atmosphere"),
+    "family_lifestyle": marked("Family & lifestyle"),
+}
 AUDIO_CATEGORIES: dict[str, str] = {
-    "cafe_ambience": "Café ambience", "street_ambience": "Street ambience",
-    "market_ambience": "Market ambience", "crowd_ambience": "Crowd ambience",
-    "celebration_ambience": "Celebration ambience", "transition_sfx": "Transition effect",
-    "percussion_sfx": "Percussion effect", "voice_reaction": "Voice reaction",
-}  # fmt: skip
+    "cafe_ambience": marked("Café ambience"),
+    "street_ambience": marked("Street ambience"),
+    "market_ambience": marked("Market ambience"),
+    "crowd_ambience": marked("Crowd ambience"),
+    "celebration_ambience": marked("Celebration ambience"),
+    "transition_sfx": marked("Transition effect"),
+    "percussion_sfx": marked("Percussion effect"),
+    "voice_reaction": marked("Voice reaction"),
+}
 LICENSE_NOTE_MAX = 300
 FIELDS = ("origin", "license_note", "market", "category", "location")
 
@@ -50,24 +65,24 @@ def clean_labels(family: str, current: dict[str, Any], changes: dict[str, Any]) 
     labels = {**current, **{k: v for k, v in changes.items() if k in FIELDS}}
     origin = labels.get("origin") or "creator_upload"
     if origin not in ORIGINS:
-        raise ValueError("Choose where this asset comes from")
+        raise ValueError(tr("Choose where this asset comes from"))
     note = " ".join(str(labels.get("license_note") or "").split()) or None
     if note and len(note) > LICENSE_NOTE_MAX:
-        raise ValueError(f"Keep the licence note under {LICENSE_NOTE_MAX} characters")
+        raise ValueError(tr("Keep the licence note under {n} characters", n=LICENSE_NOTE_MAX))
     if origin == "licensed" and not note:
-        raise ValueError("Write down the licence or where you licensed it from")
+        raise ValueError(tr("Write down the licence or where you licensed it from"))
     try:
         profile = markets.market(labels.get("market"))
     except ValueError:
-        raise ValueError("Unknown market") from None
+        raise ValueError(tr("Unknown market")) from None
     category = labels.get("category") or None
     if category is not None and category not in categories(family):
-        raise ValueError("Unknown category")
+        raise ValueError(tr("Unknown category"))
     location = labels.get("location") or None
     if not profile.is_local:
         location = None  # a Global asset has no local location
     elif location is not None and location not in profile.locations:
-        raise ValueError("Choose a location from the list")
+        raise ValueError(tr("Choose a location from the list"))
     return {"origin": origin, "license_note": note, "market": profile.code,
             "category": category, "location": location}  # fmt: skip
 

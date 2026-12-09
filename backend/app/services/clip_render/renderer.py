@@ -23,6 +23,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.core.i18n import marked, tr
 from app.services.ffprobe import ProbeError, VideoMetadata, probe
 
 logger = logging.getLogger(__name__)
@@ -130,21 +131,24 @@ def validate_range(
     start: float, end: float, source_duration: float | None, tolerance: float
 ) -> float:
     """Return the clip duration, or raise ``invalid_range``. Never trust the numbers blindly."""
-    for name, value in (("start", start), ("end", end)):
+    for problem, value in (
+        (marked("The clip start time is not a valid number"), start),
+        (marked("The clip end time is not a valid number"), end),
+    ):
         if (
             not isinstance(value, int | float)
             or isinstance(value, bool)
             or not math.isfinite(value)
         ):
-            raise RenderError("invalid_range", f"The clip {name} time is not a valid number")
+            raise RenderError("invalid_range", tr(problem))
     if start < 0:
-        raise RenderError("invalid_range", "The clip starts before the beginning of the video")
+        raise RenderError("invalid_range", tr("The clip starts before the beginning of the video"))
     if end <= start:
-        raise RenderError("invalid_range", "The clip must end after it starts")
+        raise RenderError("invalid_range", tr("The clip must end after it starts"))
     if source_duration and start >= source_duration:
-        raise RenderError("invalid_range", "The clip starts after the end of the video")
+        raise RenderError("invalid_range", tr("The clip starts after the end of the video"))
     if source_duration and end > source_duration + tolerance:
-        raise RenderError("invalid_range", "The clip ends after the end of the video")
+        raise RenderError("invalid_range", tr("The clip ends after the end of the video"))
     return end - start
 
 

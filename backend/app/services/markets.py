@@ -10,20 +10,26 @@ Markets are data here, not code paths: business logic asks a ``MarketProfile`` w
 (``local_label``, ``hook_languages``…) instead of testing for Morocco, so a future market is a new
 entry, not a rewrite. ``snapshot`` freezes what a Short or a plan was made with (provenance), so
 later changes to a profile never rewrite history.
+
+Names and labels are English data; ``read`` (and the markets API, for ``CONTENT_LANGUAGES``)
+word them in the request's language for screens (snapshots keep the English). Location labels
+are data the creator picks and stay as they are.
 """
 
 from dataclasses import dataclass
 from typing import Any
 
+from app.core.i18n import marked, tr
+
 MARKET_PROFILE_VERSION = "market_v1"
 GLOBAL = "global"
 CONTENT_LANGUAGES: dict[str, str] = {
-    "auto": "Detect from the video",
-    "darija": "Darija (Moroccan Arabic)",
-    "arabic": "Arabic",
-    "french": "French",
-    "english": "English",
-    "mixed": "Mixed languages",
+    "auto": marked("Detect from the video"),
+    "darija": marked("Darija (Moroccan Arabic)"),
+    "arabic": marked("Arabic"),
+    "french": marked("French"),
+    "english": marked("English"),
+    "mixed": marked("Mixed languages"),
 }
 
 
@@ -46,19 +52,19 @@ class MarketProfile:
     def read(self) -> dict[str, Any]:
         return {
             "code": self.code,
-            "name": self.name,
-            "local_label": self.local_label,
+            "name": tr(self.name),
+            "local_label": tr(self.local_label) if self.local_label else None,
             "hook_languages": list(self.hook_languages),
             "locations": list(self.locations),
         }
 
 
 MARKETS: dict[str, MarketProfile] = {
-    GLOBAL: MarketProfile(GLOBAL, "Global", None, ("english", "french", "arabic")),
+    GLOBAL: MarketProfile(GLOBAL, marked("Global"), None, ("english", "french", "arabic")),
     "ma": MarketProfile(
         "ma",
-        "Morocco",
-        "Moroccan",
+        marked("Morocco"),
+        marked("Moroccan"),
         ("darija", "french", "arabic", "english"),
         locations=(
             "Casablanca",
@@ -79,13 +85,13 @@ def market(code: str | None) -> MarketProfile:
     """The profile for ``code``; ValueError for anything that is not a known market."""
     profile = MARKETS.get(code or GLOBAL)
     if profile is None:
-        raise ValueError("Unknown market")
+        raise ValueError(marked("Unknown market"))
     return profile
 
 
 def content_language(value: str | None) -> str:
     if (value or "auto") not in CONTENT_LANGUAGES:
-        raise ValueError("Unknown content language")
+        raise ValueError(marked("Unknown content language"))
     return value or "auto"
 
 

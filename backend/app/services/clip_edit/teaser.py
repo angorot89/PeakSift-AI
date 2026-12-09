@@ -17,6 +17,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from app.core.i18n import tr
+
 TEASER_VERSION = "teaser_v1"
 DECIMALS = 2
 MIN_TEASER_SECONDS = 1.0
@@ -26,7 +28,7 @@ END_TOLERANCE_SECONDS = 0.05
 
 def _seconds(value: Any) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
-        raise ValueError("The teaser's times must be numbers of seconds")
+        raise ValueError(tr("The teaser's times must be numbers of seconds"))
     return round(float(value), DECIMALS)
 
 
@@ -42,14 +44,18 @@ class TeaserConfig:
         if isinstance(value, TeaserConfig):
             return value
         if not isinstance(value, dict):
-            raise ValueError("The teaser must be an object")
+            raise ValueError(tr("The teaser must be an object"))
         start, end = _seconds(value.get("start")), _seconds(value.get("end"))
         if start < 0 or end <= start:
-            raise ValueError("The teaser must end after it starts, inside the clip")
+            raise ValueError(tr("The teaser must end after it starts, inside the clip"))
         length = end - start
         if not MIN_TEASER_SECONDS - 1e-9 <= length <= MAX_TEASER_SECONDS + 1e-9:
             raise ValueError(
-                f"A teaser lasts {MIN_TEASER_SECONDS:g} to {MAX_TEASER_SECONDS:g} seconds"
+                tr(
+                    "A teaser lasts {low:g} to {high:g} seconds",
+                    low=MIN_TEASER_SECONDS,
+                    high=MAX_TEASER_SECONDS,
+                )
             )
         return cls(start, end)
 
@@ -58,7 +64,7 @@ class TeaserConfig:
         if snapshot is None:
             return None
         if not isinstance(snapshot, dict) or snapshot.get("version") != TEASER_VERSION:
-            raise ValueError("Unsupported teaser version")
+            raise ValueError(tr("Unsupported teaser version"))
         return cls.create(snapshot)
 
     def snapshot(self) -> dict[str, Any]:
@@ -70,7 +76,7 @@ class TeaserConfig:
 
     def check(self, clip_seconds: float) -> None:
         if self.end > clip_seconds + END_TOLERANCE_SECONDS:
-            raise ValueError("The teaser ends after the end of the clip")
+            raise ValueError(tr("The teaser ends after the end of the clip"))
 
 
 class ShortTimeline:

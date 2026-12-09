@@ -32,6 +32,7 @@ from dataclasses import dataclass
 import httpx
 
 from app.core.config import Settings
+from app.core.i18n import marked, tr
 from app.services.publishing.provider import (
     ProviderAuth,
     PublishErrorCode,
@@ -79,19 +80,25 @@ _METADATA = {
 
 # What TikTok's own restriction means for the creator, in words they can act on.
 MESSAGES = {
-    "unaudited_client_can_only_post_to_private_accounts": (
+    "unaudited_client_can_only_post_to_private_accounts": marked(
         "TikTok only lets this app post to private accounts for now. Set your TikTok account "
         "to private, or wait until the app has passed TikTok's review"
     ),
-    "reached_active_user_cap": (
+    "reached_active_user_cap": marked(
         "TikTok limits how many people can post through this app each day until it has passed "
         "TikTok's review. Try again tomorrow"
     ),
-    "spam_risk_too_many_posts": "TikTok's daily posting limit for this account is reached",
-    "privacy_level_option_mismatch": (
+    "spam_risk_too_many_posts": marked("TikTok's daily posting limit for this account is reached"),
+    "privacy_level_option_mismatch": marked(
         "That visibility is not available for your TikTok account. Choose another one"
     ),
 }
+
+
+def _message(code: str) -> str | None:
+    """TikTok's restriction in the creator's words (in the request's language), if known."""
+    text = MESSAGES.get(code)
+    return tr(text) if text else None
 
 
 def classify(status: int, code: str, *, upload: bool = False) -> PublishErrorCode:
@@ -113,7 +120,7 @@ def classify(status: int, code: str, *, upload: bool = False) -> PublishErrorCod
 
 def _error(status: int, code: str = "", *, upload: bool = False) -> PublishProviderError:
     return PublishProviderError(
-        classify(status, code, upload=upload), MESSAGES.get(code), platform=PLATFORM
+        classify(status, code, upload=upload), _message(code), platform=PLATFORM
     )
 
 
@@ -180,7 +187,7 @@ def caption(request: VideoRequest) -> str:
     if len(text.encode("utf-16-le")) // 2 > CAPTION_MAX_UTF16:
         raise PublishProviderError(
             PublishErrorCode.INVALID_METADATA,
-            f"A TikTok caption is at most {CAPTION_MAX_UTF16} characters",
+            tr("A TikTok caption is at most {n} characters", n=CAPTION_MAX_UTF16),
             platform=PLATFORM,
         )
     return text
@@ -295,7 +302,7 @@ class TikTokProvider:
         if level not in PRIVACY_LEVELS:  # the creator must have chosen one; never defaulted
             raise PublishProviderError(
                 PublishErrorCode.INVALID_METADATA,
-                "Choose who can see this TikTok post",
+                tr("Choose who can see this TikTok post"),
                 platform=PLATFORM,
             )
         chunk, count = chunk_plan(request.size_bytes, self._chunk_bytes)
@@ -382,7 +389,7 @@ class TikTokProvider:
         if reason in _QUOTA:
             return _error(200, reason)
         return PublishProviderError(
-            PublishErrorCode.PROCESSING_FAILED, MESSAGES.get(reason), platform=PLATFORM
+            PublishErrorCode.PROCESSING_FAILED, _message(reason), platform=PLATFORM
         )
 
     def video_status(self, auth: ProviderAuth, video_id: str) -> VideoStatus:

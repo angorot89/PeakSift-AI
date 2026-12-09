@@ -18,6 +18,7 @@ from sqlalchemy import func, literal, select, union_all
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.i18n import marked, tr
 from app.models import AudioAsset, Clip, ClipEdit, Project, Video, VisualAsset
 
 # Multipart framing adds a little to an announced body.
@@ -96,14 +97,35 @@ def check_room(db: Session, user_id: uuid.UUID, settings: Settings, announced: s
     if limit is None:
         return
     current = usage(db, user_id, settings)
-    used, total = size_label(current.used_bytes), size_label(limit)
-    advice = "Delete Shorts, files or projects you no longer need to make room."
+    used, total = _size_words(current.used_bytes), _size_words(limit)
     if current.used_bytes >= limit:
-        raise OverAllowance(f"Your storage is full ({used} of {total}). {advice}")
+        raise OverAllowance(
+            tr(
+                "Your storage is full ({used} of {total}). Delete Shorts, files or projects you "
+                "no longer need to make room.",
+                used=used,
+                total=total,
+            )
+        )
     try:
         incoming = int(announced) if announced is not None else 0
     except ValueError:
         incoming = 0
     if incoming - FRAMING_SLACK > limit - current.used_bytes:
-        free = size_label(limit - current.used_bytes)
-        raise OverAllowance(f"This file is larger than the {free} you have left. {advice}")
+        free = _size_words(limit - current.used_bytes)
+        raise OverAllowance(
+            tr(
+                "This file is larger than the {free} you have left. Delete Shorts, files or "
+                "projects you no longer need to make room.",
+                free=free,
+            )
+        )
+
+
+_UNITS = {"GB": marked("{size} GB"), "MB": marked("{size} MB"), "KB": marked("{size} KB")}
+
+
+def _size_words(size: int) -> str:
+    """``size_label`` with its unit in the request's language ("1.4 GB", "1.4 Go")."""
+    number, unit = size_label(size).split(" ")
+    return tr(_UNITS[unit], size=number)

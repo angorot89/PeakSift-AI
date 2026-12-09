@@ -44,6 +44,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.i18n import marked, tr
 from app.models import Project, VisualAsset, VisualAssetKind
 from app.services.ffprobe import ProbeError, parse_frame_rate, run_ffprobe
 from app.services.storage import FileTooLarge, StorageProvider, copy_limited
@@ -114,25 +115,43 @@ def validate_visual_upload(
     extension = PurePosixPath(safe_name).suffix.lower()
     if extension not in ALLOWED_VISUAL_TYPES:
         raise UploadValidationError(
-            415, f"Unsupported file type. Use one of: {', '.join(ACCEPTED_EXTENSIONS)}"
+            415,
+            tr(
+                "Unsupported file type. Use one of: {allowed}",
+                allowed=", ".join(ACCEPTED_EXTENSIONS),
+            ),
         )
     kind, _, accepted = ALLOWED_VISUAL_TYPES[extension]
     declared = (content_type or "").split(";", 1)[0].strip().lower()
     if declared not in accepted and declared not in GENERIC_CONTENT_TYPES:
-        raise UploadValidationError(415, "The file's content type does not match its extension")
+        raise UploadValidationError(415, tr("The file's content type does not match its extension"))
     return safe_name, extension, kind
 
 
+# (too small, too narrow, too large) for an image and a video, in the creator's words.
+_GEOMETRY_MESSAGES = {
+    "image": (
+        marked("The image is too small (at least {n} pixels)"),
+        marked("The image is too narrow to place in a short"),
+        marked("The image is too large (at most {megapixels} megapixels)"),
+    ),
+    "video": (
+        marked("The video is too small (at least {n} pixels)"),
+        marked("The video is too narrow to place in a short"),
+        marked("The video is too large (at most {megapixels} megapixels)"),
+    ),
+}
+
+
 def _check_geometry(width: int, height: int, pixel_limit: int, what: str) -> None:
+    too_small, too_narrow, too_large = _GEOMETRY_MESSAGES[what]
     if width < MIN_SIDE or height < MIN_SIDE:
-        raise UploadValidationError(422, f"The {what} is too small (at least {MIN_SIDE} pixels)")
+        raise UploadValidationError(422, tr(too_small, n=MIN_SIDE))
     if max(width, height) / min(width, height) > MAX_ASPECT:
-        raise UploadValidationError(422, f"The {what} is too narrow to place in a short")
+        raise UploadValidationError(422, tr(too_narrow))
     if width * height > pixel_limit:
-        megapixels = pixel_limit / 1_000_000
-        raise UploadValidationError(
-            413, f"The {what} is too large (at most {megapixels:g} megapixels)"
-        )
+        megapixels = f"{pixel_limit / 1_000_000:g}"
+        raise UploadValidationError(413, tr(too_large, megapixels=megapixels))
 
 
 # --- images -------------------------------------------------------------------------------
@@ -192,7 +211,7 @@ def inspect_image(path: Path, extension: str, work: Path, settings: Settings) ->
                     getattr(opened, "is_animated", False) or getattr(opened, "n_frames", 1) > 1
                 )
                 if animated and not multi_picture:
-                    raise UploadValidationError(415, "Animated images are not supported")
+                    raise UploadValidationError(415, tr("Animated images are not supported"))
                 if multi_picture:
                     opened.seek(0)
                 profile = opened.info.get("icc_profile")
@@ -205,10 +224,12 @@ def inspect_image(path: Path, extension: str, work: Path, settings: Settings) ->
     except UploadValidationError:
         raise
     except (Image.DecompressionBombError, Image.DecompressionBombWarning):
-        raise UploadValidationError(413, "The image is too large to process") from None
+        raise UploadValidationError(413, tr("The image is too large to process")) from None
     except (UnidentifiedImageError, OSError, ValueError, SyntaxError):
         # Wrong format for the extension, truncated, or otherwise undecodable.
-        raise UploadValidationError(415, "The file is not a readable image of its type") from None
+        raise UploadValidationError(
+            415, tr("The file is not a readable image of its type")
+        ) from None
     if max(image.size) > IMAGE_MAX_SIDE:
         image.thumbnail((IMAGE_MAX_SIDE, IMAGE_MAX_SIDE), Image.Resampling.LANCZOS)
     media_extension = "png" if alpha else "jpg"
@@ -301,7 +322,7 @@ def parse_video_probe(data: dict[str, Any], extension: str) -> VideoProbe:
     container = data.get("format") if isinstance(data.get("format"), dict) else {}
     family = ALLOWED_VISUAL_TYPES[extension][1]
     if family not in str(container.get("format_name") or "").split(","):
-        raise UploadValidationError(415, "The file's contents do not match its extension")
+        raise UploadValidationError(415, tr("The file's contents do not match its extension"))
     video = next(
         (
             s
@@ -312,20 +333,20 @@ def parse_video_probe(data: dict[str, Any], extension: str) -> VideoProbe:
         None,
     )
     if video is None:
-        raise UploadValidationError(415, "The file does not contain a video stream")
+        raise UploadValidationError(415, tr("The file does not contain a video stream"))
     codec = str(video.get("codec_name") or "")
     if codec not in ALLOWED_VIDEO_CODECS:
-        raise UploadValidationError(415, "This video codec is not supported")
+        raise UploadValidationError(415, tr("This video codec is not supported"))
     coded_w, coded_h = video.get("width"), video.get("height")
     if not (isinstance(coded_w, int) and isinstance(coded_h, int) and coded_w > 0 and coded_h > 0):
-        raise UploadValidationError(422, "The video has no usable picture size")
+        raise UploadValidationError(422, tr("The video has no usable picture size"))
     width = max(1, round(coded_w * _sample_aspect(video)))
     height = coded_h
     if abs(_rotation(video)) % 180 == 90:
         width, height = height, width
     duration = _positive(container.get("duration")) or _positive(video.get("duration"))
     if duration is None:
-        raise UploadValidationError(422, "The video has no duration")
+        raise UploadValidationError(422, tr("The video has no duration"))
     fps = parse_frame_rate(video.get("avg_frame_rate")) or parse_frame_rate(
         video.get("r_frame_rate")
     )
@@ -370,26 +391,32 @@ def video_thumbnail(source: Path, target: Path, duration: float, *, ffmpeg_path:
         if result.returncode == 0 and target.is_file() and target.stat().st_size > 0:
             return
     target.unlink(missing_ok=True)
-    raise UploadValidationError(422, "The video could not be decoded")
+    raise UploadValidationError(422, tr("The video could not be decoded"))
 
 
 def inspect_video(path: Path, extension: str, work: Path, settings: Settings) -> Inspection:
     try:
         data = json.loads(run_ffprobe(path, ffprobe_path=settings.ffprobe_path))
     except (ProbeError, ValueError):
-        raise UploadValidationError(422, "The video file could not be read") from None
+        raise UploadValidationError(422, tr("The video file could not be read")) from None
     if not isinstance(data, dict):
-        raise UploadValidationError(422, "The video file could not be read")
+        raise UploadValidationError(422, tr("The video file could not be read"))
     probed = parse_video_probe(data, extension)
     _check_geometry(probed.width, probed.height, 2**62, "video")
     if probed.coded_pixels > settings.visual_asset_max_video_pixel_count:
         megapixels = settings.visual_asset_max_video_pixel_count / 1_000_000
         raise UploadValidationError(
-            413, f"The video resolution is too high (at most {megapixels:.1f} megapixels)"
+            413,
+            tr(
+                "The video resolution is too high (at most {megapixels} megapixels)",
+                megapixels=f"{megapixels:.1f}",
+            ),
         )
     limit = settings.visual_asset_max_video_duration_seconds
     if probed.duration_seconds > limit:
-        raise UploadValidationError(413, f"Videos can be at most {limit:g} seconds long")
+        raise UploadValidationError(
+            413, tr("Videos can be at most {limit} seconds long", limit=f"{limit:g}")
+        )
     thumbnail = work / "thumbnail.jpg"
     video_thumbnail(path, thumbnail, probed.duration_seconds, ffmpeg_path=settings.ffmpeg_path)
     return Inspection(
@@ -456,7 +483,7 @@ def store_visual_upload(
         except FileTooLarge as error:
             raise UploadValidationError(413, too_large_message(error.limit)) from None
         if size == 0:
-            raise UploadValidationError(400, "The uploaded file is empty")
+            raise UploadValidationError(400, tr("The uploaded file is empty"))
         digest = reader.digest.hexdigest()
         existing = _existing(db, project, digest)
         if existing is not None:
@@ -528,7 +555,7 @@ def clean_display_name(raw: str) -> str:
     """A safe display name (metadata only); refused when nothing printable remains."""
     name = sanitize_filename(raw, fallback="")
     if not name:
-        raise UploadValidationError(422, "The name cannot be empty")
+        raise UploadValidationError(422, tr("The name cannot be empty"))
     return name
 
 
@@ -536,7 +563,7 @@ def clean_description(raw: str) -> str:
     text = " ".join("".join(ch for ch in raw if ch.isprintable()).split())
     if len(text) > DESCRIPTION_MAX_LENGTH:
         raise UploadValidationError(
-            422, f"The description can be at most {DESCRIPTION_MAX_LENGTH} characters"
+            422, tr("The description can be at most {n} characters", n=DESCRIPTION_MAX_LENGTH)
         )
     return text
 
@@ -551,8 +578,10 @@ def clean_tags(raw: list[str]) -> list[str]:
         if not tag or tag in tags:
             continue
         if len(tag) > TAG_MAX_LENGTH:
-            raise UploadValidationError(422, f"A tag can be at most {TAG_MAX_LENGTH} characters")
+            raise UploadValidationError(
+                422, tr("A tag can be at most {n} characters", n=TAG_MAX_LENGTH)
+            )
         tags.append(tag)
     if len(tags) > TAGS_MAX:
-        raise UploadValidationError(422, f"An asset can have at most {TAGS_MAX} tags")
+        raise UploadValidationError(422, tr("An asset can have at most {n} tags", n=TAGS_MAX))
     return tags

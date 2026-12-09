@@ -9,6 +9,7 @@ import importlib
 from dataclasses import dataclass
 
 from app.core.config import Settings, get_settings
+from app.core.i18n import marked, tr
 from app.services.clip_detection.contract import (
     ClipAnalysisProvider,
     ClipProviderConfigurationError,
@@ -20,7 +21,7 @@ PROVIDER_REGISTRY: dict[str, str] = {
     "openai": "app.services.clip_detection.openai_provider:OpenAIClipProvider",
 }
 
-PROVIDER_LABELS = {"ollama": "Local (Ollama)", "openai": "OpenAI"}
+PROVIDER_LABELS = {"ollama": marked("Local (Ollama)"), "openai": "OpenAI"}
 
 
 @dataclass(frozen=True)
@@ -52,15 +53,15 @@ def provider_options(settings: Settings | None = None) -> list[ProviderOption]:
 
     ollama_models = _split_models(settings.ollama_clip_models)
     if not settings.clip_detection_ollama_enabled:
-        reason: str | None = "The local provider is disabled on this server"
+        reason: str | None = tr("The local provider is disabled on this server")
     elif not ollama_models:
-        reason = "No local models are allowed on this server"
+        reason = tr("No local models are allowed on this server")
     else:
         reason = None
     options.append(
         ProviderOption(
             name="ollama",
-            label=PROVIDER_LABELS["ollama"],
+            label=tr(PROVIDER_LABELS["ollama"]),
             models=ollama_models if reason is None else (),
             default_model=ollama_models[0] if reason is None else None,
             configured=reason is None,
@@ -71,9 +72,9 @@ def provider_options(settings: Settings | None = None) -> list[ProviderOption]:
     openai_models = _split_models(settings.openai_clip_models)
     has_key = bool(settings.openai_api_key and settings.openai_api_key.get_secret_value())
     if not has_key:
-        reason = "OpenAI is not configured on this server"
+        reason = tr("OpenAI is not configured on this server")
     elif not openai_models:
-        reason = "No OpenAI models are allowed on this server"
+        reason = tr("No OpenAI models are allowed on this server")
     else:
         reason = None
     options.append(
@@ -98,14 +99,20 @@ def resolve_choice(
     if option is None:
         supported = ", ".join(sorted(PROVIDER_REGISTRY))
         raise ClipProviderConfigurationError(
-            f"Unknown provider '{provider}'. Supported: {supported}", code="unknown_provider"
+            tr(
+                "Unknown provider '{provider}'. Supported: {supported}",
+                provider=provider,
+                supported=supported,
+            ),
+            code="unknown_provider",
         )
     if not option.configured:
-        raise ClipProviderConfigurationError(option.reason or "Provider unavailable")
+        raise ClipProviderConfigurationError(option.reason or tr("Provider unavailable"))
     chosen = model or option.default_model
     if chosen not in option.models:
         raise ClipProviderConfigurationError(
-            f"Model is not allowed for provider '{provider}'", code="model_not_allowed"
+            tr("Model is not allowed for provider '{provider}'", provider=provider),
+            code="model_not_allowed",
         )
     return provider, chosen
 
@@ -121,7 +128,11 @@ def get_clip_provider(
         module = importlib.import_module(module_name)
     except ImportError as error:
         raise ClipProviderConfigurationError(
-            f"Clip provider '{name}' is not available: {error.name or error}"
+            tr(
+                "Clip provider '{name}' is not available: {reason}",
+                name=name,
+                reason=error.name or error,
+            )
         ) from error
     instance: ClipAnalysisProvider = getattr(module, attribute)(settings, chosen)
     return instance

@@ -28,6 +28,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+from app.core.i18n import marked, tr
+
 VISUALS_VERSION = "visuals_v1"
 MAX_ELEMENTS = 12
 MIN_ELEMENT_SECONDS = 0.5
@@ -77,16 +79,16 @@ INSET_MODES = (VisualMode.PIP, VisualMode.OVERLAY)
 
 def _number(value: object, name: str) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float):
-        raise ValueError(f"{name} must be a number")
+        raise ValueError(tr("{name} must be a number", name=tr(name)))
     if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
+        raise ValueError(tr("{name} must be a finite number", name=tr(name)))
     return float(value)
 
 
 def _seconds(value: object, name: str) -> float:
     number = _number(value, name)
     if number < 0:
-        raise ValueError(f"{name} must not be negative")
+        raise ValueError(tr("{name} must not be negative", name=tr(name)))
     return round(number, TIME_DECIMALS) + 0.0
 
 
@@ -94,14 +96,14 @@ def _asset_id(value: object) -> str:
     try:
         return str(uuid.UUID(str(value)))
     except (TypeError, ValueError):
-        raise ValueError("Each visual needs a visual asset id") from None
+        raise ValueError(tr("Each visual needs a visual asset id")) from None
 
 
 def _enum(kind: type[StrEnum], value: object, name: str) -> StrEnum:
     try:
         return kind(value)
     except ValueError:
-        raise ValueError(f"Unsupported {name}") from None
+        raise ValueError(tr("Unsupported {name}", name=tr(name))) from None
 
 
 @dataclass(frozen=True, order=True)
@@ -130,50 +132,58 @@ class VisualElement:
     @classmethod
     def create(cls, data: dict[str, Any]) -> "VisualElement":
         if not isinstance(data, dict):
-            raise ValueError("Each visual must be an object")
-        mode = _enum(VisualMode, data.get("mode"), "visual mode")
-        start = _seconds(data.get("start_seconds"), "Visual start")
-        end = _seconds(data.get("end_seconds"), "Visual end")
+            raise ValueError(tr("Each visual must be an object"))
+        mode = _enum(VisualMode, data.get("mode"), marked("visual mode"))
+        start = _seconds(data.get("start_seconds"), marked("Visual start"))
+        end = _seconds(data.get("end_seconds"), marked("Visual end"))
         if end - start < MIN_ELEMENT_SECONDS:
-            raise ValueError(f"A visual must last at least {MIN_ELEMENT_SECONDS:g} seconds")
-        offset = _seconds(data.get("asset_offset_seconds", 0.0), "Video start")
+            raise ValueError(tr("A visual must last at least {n:g} seconds", n=MIN_ELEMENT_SECONDS))
+        offset = _seconds(data.get("asset_offset_seconds", 0.0), marked("Video start"))
         loop = data.get("loop", False)
         if not isinstance(loop, bool):
-            raise ValueError("loop must be true or false")
+            raise ValueError(tr("loop must be true or false"))
         fit = position = size = opacity = None
         if mode == VisualMode.CUTAWAY:
-            fit = _enum(VisualFit, data.get("fit") or DEFAULT_FIT, "fit")
+            fit = _enum(VisualFit, data.get("fit") or DEFAULT_FIT, marked("fit"))
         else:
-            position = _enum(VisualPosition, data.get("position") or DEFAULT_POSITION, "position")
+            position = _enum(
+                VisualPosition, data.get("position") or DEFAULT_POSITION, marked("position")
+            )
             if position == VisualPosition.CENTER and mode == VisualMode.PIP:
-                raise ValueError("Picture-in-picture goes in a corner")
-            size = _enum(VisualSize, data.get("size") or DEFAULT_SIZE, "size")
+                raise ValueError(tr("Picture-in-picture goes in a corner"))
+            size = _enum(VisualSize, data.get("size") or DEFAULT_SIZE, marked("size"))
             if size == VisualSize.FULL:
                 if mode != VisualMode.OVERLAY:
-                    raise ValueError("Only overlays can fill the frame")
+                    raise ValueError(tr("Only overlays can fill the frame"))
                 position = VisualPosition.CENTER  # a full-frame overlay has one place
         if mode == VisualMode.OVERLAY:
             raw = data.get("opacity", 1.0)
-            value = _number(1.0 if raw is None else raw, "Opacity")
+            value = _number(1.0 if raw is None else raw, marked("Opacity"))
             low, high = OPACITY_RANGE
             if not low <= value <= high:
-                raise ValueError(f"Opacity must be between {low:g} and {high:g}")
+                raise ValueError(
+                    tr("Opacity must be between {low:g} and {high:g}", low=low, high=high)
+                )
             opacity = round(value, OPACITY_DECIMALS) + 0.0
         transition = _enum(
-            VisualTransition, data.get("transition") or VisualTransition.NONE, "transition"
+            VisualTransition, data.get("transition") or VisualTransition.NONE, marked("transition")
         )
         ramp = None
         if transition == VisualTransition.FADE:
             raw_ramp = data.get("transition_seconds")
             ramp = round(
-                _number(DEFAULT_FADE_SECONDS if raw_ramp is None else raw_ramp, "Fade length"),
+                _number(
+                    DEFAULT_FADE_SECONDS if raw_ramp is None else raw_ramp, marked("Fade length")
+                ),
                 TIME_DECIMALS,
             )
             low, high = TRANSITION_RANGE
             if not low <= ramp <= high:
-                raise ValueError(f"A fade lasts between {low:g} and {high:g} seconds")
+                raise ValueError(
+                    tr("A fade lasts between {low:g} and {high:g} seconds", low=low, high=high)
+                )
             if ramp * 2 > end - start:
-                raise ValueError("A fade cannot be longer than half the visual")
+                raise ValueError(tr("A fade cannot be longer than half the visual"))
         return cls(
             start=start,
             end=end,
@@ -225,22 +235,24 @@ class VisualsConfig:
         if data is None:
             return None
         if not isinstance(data, dict):
-            raise ValueError("visuals must be an object")
+            raise ValueError(tr("visuals must be an object"))
         items = data.get("elements") or []
         if not isinstance(items, list):
-            raise ValueError("visuals.elements must be a list")
+            raise ValueError(tr("visuals.elements must be a list"))
         if len(items) > MAX_ELEMENTS:
-            raise ValueError(f"An edit can have at most {MAX_ELEMENTS} visuals")
+            raise ValueError(tr("An edit can have at most {n} visuals", n=MAX_ELEMENTS))
         elements = tuple(sorted(VisualElement.create(item) for item in items))
         cutaways = [e for e in elements if e.mode == VisualMode.CUTAWAY]
         insets = [e for e in elements if e.is_inset]
         for group, label in (
-            (cutaways, "cutaways"),
-            (insets, "picture-in-picture or overlay visuals"),
+            (cutaways, marked("cutaways")),
+            (insets, marked("picture-in-picture or overlay visuals")),
         ):
             for first, second in zip(group, group[1:], strict=False):
                 if _overlap(first, second):
-                    raise ValueError(f"Two {label} cannot overlap; adjust their timing")
+                    raise ValueError(
+                        tr("Two {label} cannot overlap; adjust their timing", label=tr(label))
+                    )
         return cls(elements) if elements else None
 
     @classmethod
@@ -248,7 +260,7 @@ class VisualsConfig:
         if snapshot is None:
             return None
         if not isinstance(snapshot, dict) or snapshot.get("version") != VISUALS_VERSION:
-            raise ValueError("Unsupported visuals configuration version")
+            raise ValueError(tr("Unsupported visuals configuration version"))
         return cls.create({"elements": snapshot.get("elements")})
 
     @property

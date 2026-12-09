@@ -297,7 +297,11 @@ split screen, speaker diarization or active-speaker detection, generic object tr
   (`useMessages()`; `lib/i18n/en` is the source, `lib/i18n/fr` has the same shape), never
   hard-coded; pure rules return kinds, not sentences; new layout uses logical classes (`ms-`,
   `ps-`, `start-`, `text-start`) for right-to-left. The interface language never changes a
-  project's market or content language, and PeakSift never writes Darija.
+  project's market or content language, and PeakSift never writes Darija. The server's own
+  words follow `Accept-Language`: every creator-facing sentence is an English template through
+  `tr`/`trn` (or a `marked` constant, or a literal `detail=`) with an entry in
+  `app/i18n/fr.py` — never an f-string detail; without a request, `tr_for(user.interface_language,
+  …)`; keys, enums, fingerprints and snapshots stay English (`tests/test_server_language.py`).
 - Shorts library: a Short is one rendered version (`ClipEdit`); a draft is a clip without a
   version. Its creator-level status is derived only in `services/shorts_library.py` and worded
   only in `lib/shorts-rules.ts` — never re-derive status words on a page. Never call an upload

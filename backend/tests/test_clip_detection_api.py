@@ -514,7 +514,9 @@ def test_candidates_are_hidden_until_completed(client, db_session, settings):
     run_id = start(client, project_id, video_id).json()["id"]
     response = client.get(f"{base(project_id, video_id)}/{run_id}/candidates")
     assert response.status_code == 409
-    assert "queued" in response.json()["detail"]
+    assert response.json()["detail"] == (
+        "Candidates are not available until the detection is complete"
+    )
 
 
 def test_candidates_are_ranked_paginated_and_complete(client, db_session, settings):

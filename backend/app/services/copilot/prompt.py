@@ -11,6 +11,7 @@ anything.
 
 import re
 
+from app.core.i18n import current_language
 from app.services.copilot.context import CopilotContext
 from app.services.copilot.contract import ACTION_TYPES
 
@@ -136,6 +137,9 @@ def answer_language(question: str) -> str:
         return "Chinese"
     french = len(_FRENCH.findall(question))
     if french >= 2 and french > len(_ENGLISH.findall(question)):
+        return "French"
+    # A question in no clear language ("ok", a title) follows the creator's interface language.
+    if current_language() == "fr" and not _ENGLISH.search(question):
         return "French"
     return "English"
 

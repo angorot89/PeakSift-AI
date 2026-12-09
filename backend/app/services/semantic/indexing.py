@@ -37,6 +37,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import ObjectDeletedError, StaleDataError
 
 from app.core.config import Settings, get_settings
+from app.core.i18n import marked
 from app.models import (
     AssetEmbedding,
     Project,
@@ -184,7 +185,7 @@ def mark_enqueue_failed(db: Session, index: VisualSemanticIndex) -> None:
     db.rollback()
     index.status = SemanticIndexStatus.FAILED
     index.error_code = "queue_unavailable"
-    index.error_message = "Visual analysis could not start; try again"
+    index.error_message = marked("Visual analysis could not start; try again")
     index.completed_at = now()
     db.commit()
 

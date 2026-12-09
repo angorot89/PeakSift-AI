@@ -3,6 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
+from app.schemas.translated import ShownMessage
 from app.services.publishing.youtube_oauth import has_analytics_access
 
 
@@ -158,7 +159,7 @@ class PublishJobRead(BaseModel):
     studio_url: str | None
     simulated: bool
     error_code: str | None
-    error_message: str | None
+    error_message: ShownMessage
     retryable: bool
     is_stale: bool
     # True while YouTube's processing is still being checked; false once it is known or

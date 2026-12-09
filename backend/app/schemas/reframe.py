@@ -3,6 +3,8 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from app.schemas.translated import ShownMessage
+
 
 class ReframeAnalysisRead(BaseModel):
     """A smart-reframing analysis. Never task ids, paths, model files or worker details."""
@@ -27,7 +29,7 @@ class ReframeAnalysisRead(BaseModel):
     subject_switches: int | None
     fallback_fraction: float | None
     error_code: str | None
-    error_message: str | None
+    error_message: ShownMessage
     created_at: datetime
     started_at: datetime | None
     completed_at: datetime | None

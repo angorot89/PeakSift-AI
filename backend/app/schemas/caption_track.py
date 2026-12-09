@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.schemas.model_name import PublicModelName
+from app.schemas.translated import ShownMessage
 
 
 class CaptionTrackRead(BaseModel):
@@ -25,7 +26,7 @@ class CaptionTrackRead(BaseModel):
     rejected_word_count: int | None
     average_confidence: float | None
     error_code: str | None
-    error_message: str | None
+    error_message: ShownMessage
     created_at: datetime
     started_at: datetime | None
     completed_at: datetime | None

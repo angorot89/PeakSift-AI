@@ -16,6 +16,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from app.core.i18n import tr
+
 CUTS_VERSION = "cuts_v1"
 DECIMALS = 3  # a millisecond: finer drag noise must not create a new render
 MIN_CUT_SECONDS = 0.05  # shorter gaps are not worth a join
@@ -28,7 +30,7 @@ END_TOLERANCE_SECONDS = 0.05
 
 def _seconds(value: Any) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
-        raise ValueError("Cut times must be numbers of seconds")
+        raise ValueError(tr("Cut times must be numbers of seconds"))
     return round(float(value), DECIMALS)
 
 
@@ -49,16 +51,16 @@ class CutsConfig:
         if ranges is None:
             return None
         if not isinstance(ranges, list | tuple):
-            raise ValueError("Cuts must be a list of [start, end] ranges")
+            raise ValueError(tr("Cuts must be a list of [start, end] ranges"))
         if len(ranges) > MAX_CUTS:
-            raise ValueError(f"A Short can leave out at most {MAX_CUTS} parts")
+            raise ValueError(tr("A Short can leave out at most {n} parts", n=MAX_CUTS))
         spans: list[tuple[float, float]] = []
         for item in ranges:
             if not isinstance(item, list | tuple) or len(item) != 2:
-                raise ValueError("Each cut is a [start, end] pair")
+                raise ValueError(tr("Each cut is a [start, end] pair"))
             start, end = _seconds(item[0]), _seconds(item[1])
             if start < 0 or end <= start:
-                raise ValueError("A cut must end after it starts, inside the clip")
+                raise ValueError(tr("A cut must end after it starts, inside the clip"))
             spans.append((start, end))
         merged: list[tuple[float, float]] = []
         for start, end in sorted(spans):
@@ -74,7 +76,7 @@ class CutsConfig:
         if snapshot is None:
             return None
         if not isinstance(snapshot, dict) or snapshot.get("version") != CUTS_VERSION:
-            raise ValueError("Unsupported cuts version")
+            raise ValueError(tr("Unsupported cuts version"))
         return cls.create(snapshot.get("removed"))
 
     def snapshot(self) -> dict[str, Any]:
@@ -85,9 +87,9 @@ class CutsConfig:
     def check(self, duration: float) -> None:
         """Refuse cuts that leave the clip or leave too little of it (ValueError)."""
         if self.removed[-1][1] > duration + END_TOLERANCE_SECONDS:
-            raise ValueError("A cut ends after the end of the clip")
+            raise ValueError(tr("A cut ends after the end of the clip"))
         if self.output_duration(duration) < MIN_KEPT_SECONDS:
-            raise ValueError("Leave at least one second of the clip")
+            raise ValueError(tr("Leave at least one second of the clip"))
 
     def kept(self, duration: float) -> list[tuple[float, float]]:
         """The parts of ``[0, duration]`` that stay, in order (slivers folded away)."""

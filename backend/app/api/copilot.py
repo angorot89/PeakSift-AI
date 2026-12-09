@@ -17,6 +17,7 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import get_settings
+from app.core.i18n import tr
 from app.core.rate_limit import per_user
 from app.models import CopilotMessage, CopilotThread, Project
 from app.schemas.copilot import (
@@ -149,7 +150,9 @@ def ask_copilot(body: CopilotAskRequest, current_user: CurrentUser, db: DbSessio
     if len(text) > settings.copilot_message_max_chars:
         raise HTTPException(
             status_code=422,
-            detail=f"Questions can be up to {settings.copilot_message_max_chars} characters",
+            detail=tr(
+                "Questions can be up to {n} characters", n=settings.copilot_message_max_chars
+            ),
         )
     try:
         exchange = service.ask(

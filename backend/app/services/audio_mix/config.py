@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
+from app.core.i18n import marked, tr
+
 AUDIO_MIX_VERSION = "audio_mix_v1"
 # PeakSift's internal social-video mix target (see loudness.py): not any platform's spec.
 LOUDNESS_PROFILE = "social_v1"
@@ -47,9 +49,9 @@ DEFAULT_DUCKING = DuckingStrength.MEDIUM
 
 def _number(value: object, name: str) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float):
-        raise ValueError(f"{name} must be a number")
+        raise ValueError(tr("{name} must be a number", name=tr(name)))
     if not math.isfinite(value):
-        raise ValueError(f"{name} must be a finite number")
+        raise ValueError(tr("{name} must be a finite number", name=tr(name)))
     return float(value)
 
 
@@ -57,15 +59,20 @@ def _gain(value: object, bounds: tuple[float, float], name: str) -> float:
     number = _number(value, name)
     low, high = bounds
     if not low <= number <= high:
-        raise ValueError(f"{name} must be between {low:g} and {high:g} dB")
+        raise ValueError(
+            tr("{name} must be between {low:g} and {high:g} dB", name=tr(name), low=low, high=high)
+        )
     return round(number, GAIN_DECIMALS) + 0.0  # + 0.0 turns -0.0 into 0.0
 
 
 def _seconds(value: object, name: str, *, maximum: float | None = None) -> float:
     number = _number(value, name)
     if number < 0 or (maximum is not None and number > maximum):
-        limit = f" and {maximum:g}" if maximum is not None else ""
-        raise ValueError(f"{name} must be between 0{limit} seconds")
+        if maximum is None:
+            raise ValueError(tr("{name} must be between 0 seconds", name=tr(name)))
+        raise ValueError(
+            tr("{name} must be between 0 and {maximum:g} seconds", name=tr(name), maximum=maximum)
+        )
     return round(number, TIME_DECIMALS) + 0.0
 
 
@@ -73,12 +80,12 @@ def _asset_id(value: object, name: str) -> str:
     try:
         return str(uuid.UUID(str(value)))
     except (TypeError, ValueError):
-        raise ValueError(f"{name} must be an audio asset id") from None
+        raise ValueError(tr("{name} must be an audio asset id", name=name)) from None
 
 
 def _bool(value: object, name: str) -> bool:
     if not isinstance(value, bool):
-        raise ValueError(f"{name} must be true or false")
+        raise ValueError(tr("{name} must be true or false", name=name))
     return value
 
 
@@ -96,20 +103,22 @@ class MusicConfig:
     @classmethod
     def create(cls, data: dict[str, Any]) -> "MusicConfig":
         if not isinstance(data, dict):
-            raise ValueError("music must be an object")
+            raise ValueError(tr("music must be an object"))
         return cls(
             asset_id=_asset_id(data.get("asset_id"), "music.asset_id"),
             gain_db=_gain(
-                data.get("gain_db", DEFAULT_MUSIC_GAIN_DB), MUSIC_GAIN_DB, "Music volume"
+                data.get("gain_db", DEFAULT_MUSIC_GAIN_DB), MUSIC_GAIN_DB, marked("Music volume")
             ),
-            source_start_seconds=_seconds(data.get("source_start_seconds", 0.0), "Music start"),
+            source_start_seconds=_seconds(
+                data.get("source_start_seconds", 0.0), marked("Music start")
+            ),
             loop=_bool(data.get("loop", True), "loop"),
             fade_in_seconds=_seconds(
-                data.get("fade_in_seconds", DEFAULT_FADE_IN_SECONDS), "Fade in",
+                data.get("fade_in_seconds", DEFAULT_FADE_IN_SECONDS), marked("Fade in"),
                 maximum=MAX_FADE_SECONDS,
             ),
             fade_out_seconds=_seconds(
-                data.get("fade_out_seconds", DEFAULT_FADE_OUT_SECONDS), "Fade out",
+                data.get("fade_out_seconds", DEFAULT_FADE_OUT_SECONDS), marked("Fade out"),
                 maximum=MAX_FADE_SECONDS,
             ),
             ducking=DuckingStrength(data.get("ducking", DEFAULT_DUCKING)),
@@ -136,11 +145,13 @@ class SfxCue:
     @classmethod
     def create(cls, data: dict[str, Any]) -> "SfxCue":
         if not isinstance(data, dict):
-            raise ValueError("Each sound effect must be an object")
+            raise ValueError(tr("Each sound effect must be an object"))
         return cls(
-            at_seconds=_seconds(data.get("at_seconds"), "Sound effect time"),
+            at_seconds=_seconds(data.get("at_seconds"), marked("Sound effect time")),
             asset_id=_asset_id(data.get("asset_id"), "sfx.asset_id"),
-            gain_db=_gain(data.get("gain_db", DEFAULT_SFX_GAIN_DB), SFX_GAIN_DB, "Effect volume"),
+            gain_db=_gain(
+                data.get("gain_db", DEFAULT_SFX_GAIN_DB), SFX_GAIN_DB, marked("Effect volume")
+            ),
         )
 
     def snapshot(self) -> dict[str, Any]:
@@ -160,16 +171,16 @@ class AudioMix:
         if data is None:
             return None
         if not isinstance(data, dict):
-            raise ValueError("audio must be an object")
+            raise ValueError(tr("audio must be an object"))
         cues = data.get("sfx") or []
         if not isinstance(cues, list):
-            raise ValueError("sfx must be a list")
+            raise ValueError(tr("sfx must be a list"))
         if len(cues) > MAX_SFX_CUES:
-            raise ValueError(f"An edit can have at most {MAX_SFX_CUES} sound effects")
+            raise ValueError(tr("An edit can have at most {n} sound effects", n=MAX_SFX_CUES))
         music = data.get("music")
         mix = cls(
             source_gain_db=_gain(
-                data.get("source_gain_db", 0.0), SOURCE_GAIN_DB, "Original volume"
+                data.get("source_gain_db", 0.0), SOURCE_GAIN_DB, marked("Original volume")
             ),
             normalize=_bool(data.get("normalize", True), "normalize"),
             music=MusicConfig.create(music) if music is not None else None,
@@ -184,7 +195,7 @@ class AudioMix:
         if snapshot is None:
             return None
         if not isinstance(snapshot, dict) or snapshot.get("version") != AUDIO_MIX_VERSION:
-            raise ValueError("Unsupported audio configuration version")
+            raise ValueError(tr("Unsupported audio configuration version"))
         return cls.create({k: v for k, v in snapshot.items() if k not in ("version", "loudness")})
 
     @property

@@ -24,6 +24,8 @@ from typing import Any, Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.core.i18n import tr
+
 # v2 (V1.3): assets are matched by what they show as well as by their words, in strong /
 # possible tiers; only strong matches may be placed.
 PLANNER_VERSION = "auto_edit_planner_v2"
@@ -317,8 +319,12 @@ def parse_proposal(data: Any, *, provider: str) -> AutoEditProposal:
         return AutoEditProposal.model_validate(data)
     except ValidationError as error:
         raise PlannerOutputError(
-            f"{provider} returned a plan that does not match the expected schema "
-            f"({error.error_count()} problem(s))"
+            tr(
+                "{provider} returned a plan that does not match the expected schema "
+                "({count} problem(s))",
+                provider=provider,
+                count=error.error_count(),
+            )
         ) from error
 
 

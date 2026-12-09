@@ -21,6 +21,8 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 
+from app.core.i18n import marked, tr
+
 ARABIC_LETTER = re.compile(r"[ء-يٮ-ۓۺ-ۿ]")
 LATIN_LETTER = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ]")
 WORD = re.compile(r"[\w'’]+", re.UNICODE)
@@ -149,10 +151,20 @@ def detect(text: str) -> LanguageGuess:
 
 def label(guess: LanguageGuess) -> str:
     """ "Likely Darija", "Possibly French", "Likely mixed (Darija, French)" — never certain."""
-    names = {"darija": "Darija", "arabic": "Arabic", "french": "French", "english": "English"}
+    # Darija is the language's own name in every interface language.
+    names = {"darija": "Darija", "arabic": marked("Arabic"), "french": marked("French"),
+             "english": marked("English")}  # fmt: skip
     if guess.language == "unknown":
-        return "Not enough speech to tell"
-    prefix = "Likely" if guess.confidence == "likely" else "Possibly"
+        return tr("Not enough speech to tell")
+    likely = guess.confidence == "likely"
     if guess.language == "mixed":
-        return f"{prefix} mixed ({', '.join(names[lang] for lang in guess.languages)})"
-    return f"{prefix} {names[guess.language]}"
+        languages = ", ".join(tr(names[lang]) for lang in guess.languages)
+        if likely:
+            return tr("Likely mixed ({languages})", languages=languages)
+        return tr("Possibly mixed ({languages})", languages=languages)
+    name = tr(names[guess.language])
+    return (
+        tr("Likely {language}", language=name)
+        if likely
+        else tr("Possibly {language}", language=name)
+    )

@@ -14,6 +14,7 @@ from collections.abc import Iterable
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.i18n import tr
 from app.models import VisualAsset, VisualAssetKind
 from app.services.visuals.config import VisualMode, VisualsConfig
 
@@ -54,29 +55,29 @@ def check_visuals(
         if asset is None:
             raise VisualsProblem(
                 "visual_asset_unavailable",
-                "Choose visuals from this project's visual assets",
+                tr("Choose visuals from this project's visual assets"),
                 409,
             )
         if element.end > clip_duration + END_TOLERANCE_SECONDS:
             raise VisualsProblem(
-                "visual_outside_clip", "A visual ends after the end of the clip", 422
+                "visual_outside_clip", tr("A visual ends after the end of the clip"), 422
             )
         if asset.kind == VisualAssetKind.IMAGE:
             if element.asset_offset_seconds > 0 or element.loop:
                 raise VisualsProblem(
-                    "visual_image_options", "Images have no video start or loop", 422
+                    "visual_image_options", tr("Images have no video start or loop"), 422
                 )
             continue
         if element.mode == VisualMode.OVERLAY and not asset.has_alpha:
             raise VisualsProblem(
                 "visual_overlay_video",
-                "Overlays use images or transparent videos; use picture-in-picture for a video",
+                tr("Overlays use images or transparent videos; use picture-in-picture for a video"),
                 422,
             )
         duration = float(asset.duration_seconds or 0.0)
         if element.asset_offset_seconds >= duration:
             raise VisualsProblem(
-                "visual_offset_outside", "The video start is after the end of the video", 422
+                "visual_offset_outside", tr("The video start is after the end of the video"), 422
             )
         if (
             not element.loop
@@ -84,8 +85,10 @@ def check_visuals(
         ):
             raise VisualsProblem(
                 "visual_video_too_short",
-                "This video is shorter than the visual: shorten the visual, start earlier in "
-                "the video, or turn on loop",
+                tr(
+                    "This video is shorter than the visual: shorten the visual, start earlier in "
+                    "the video, or turn on loop"
+                ),
                 422,
             )
 

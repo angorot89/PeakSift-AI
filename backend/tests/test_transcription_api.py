@@ -325,7 +325,10 @@ def test_transcript_hidden_until_completed(client, db_session, status):
 
     response = client.get(f"{base(project_id, video_id)}/transcript")
 
-    assert response.status_code == 409 and status in response.json()["detail"]
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "The transcript is not available until the transcription has finished"
+    )
     assert "partial" not in response.text
 
 

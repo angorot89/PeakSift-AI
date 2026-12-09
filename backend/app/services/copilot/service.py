@@ -16,6 +16,7 @@ from datetime import timedelta
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.i18n import marked, tr
 from app.models import CopilotMessage, User
 from app.services.copilot import history, safety
 from app.services.copilot.answers import complete, current_clip, ideas_lead, own_answer
@@ -32,9 +33,11 @@ from app.services.copilot.provider import CopilotProvider, CopilotProviderError,
 
 logger = logging.getLogger(__name__)
 
-UNAVAILABLE = "PeakSift's local assistant isn't available right now."
-UNUSABLE = "PeakSift's local assistant couldn't give a usable answer this time. Please try again."
-IDEAS_FALLBACK = "Here are Short ideas from this video's moments instead."
+UNAVAILABLE = marked("PeakSift's local assistant isn't available right now.")
+UNUSABLE = marked(
+    "PeakSift's local assistant couldn't give a usable answer this time. Please try again."
+)
+IDEAS_FALLBACK = marked("Here are Short ideas from this video's moments instead.")
 # Two words or fewer without closing punctuation: not an answer ("You don").
 FRAGMENT = re.compile(r"\s*\S+(?:\s+\S+)?\s*(?<![.!?。！？؟”\"')])")
 
@@ -110,7 +113,7 @@ def ask(
 
     parsed: ParsedReply | None = None
     raw_ideas = None
-    status, content = "unavailable", UNAVAILABLE
+    status, content = "unavailable", tr(UNAVAILABLE)
     try:
         want_ideas = asks_for_ideas(text) and context.project_id is not None
         reply = (provider or get_provider(settings)).reply(
@@ -128,10 +131,10 @@ def ask(
     except CopilotProviderError as error:
         logger.warning("Copilot answered without the local assistant: %s", error.code)
         if error.code == "malformed":
-            content = UNUSABLE
+            content = tr(UNUSABLE)
     except CopilotOutputError:
         logger.warning("Copilot answer had no usable message")
-        content = UNUSABLE
+        content = tr(UNUSABLE)
 
     actions, refs, suggestion = [], [], None
     if parsed is not None:
@@ -148,7 +151,7 @@ def ask(
         # answer brought no usable idea (a small model sometimes lists moments in its text).
         ideas = fallback_cards(context)
         if ideas and status != "ok":
-            content = f"{content} {IDEAS_FALLBACK}"
+            content = f"{content} {tr(IDEAS_FALLBACK)}"
     cards = attach_idea_actions(db, user, ideas, actions)
     if cards and status == "ok":
         content = ideas_lead(content, len(cards))
@@ -231,13 +234,13 @@ def attach_idea_actions(
             offered = offer(db, user, [idea.action])
             if offered:
                 item = offered[0]
-                item["label"] = "Create Short"
+                item["label"] = tr("Create Short")
                 same = next((i for i, a in enumerate(actions) if _same(a, item)), None)
                 if same is None:
                     actions.append(item)
                     same = len(actions) - 1
                 else:
-                    actions[same]["label"] = "Create Short"
+                    actions[same]["label"] = tr("Create Short")
                 card["action"] = same  # one button per moment, shown on its card
         cards.append(card)
     return cards

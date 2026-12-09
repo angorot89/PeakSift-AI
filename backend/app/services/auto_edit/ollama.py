@@ -23,6 +23,7 @@ from typing import Any
 import httpx
 
 from app.core.config import Settings
+from app.core.i18n import tr
 from app.services.auto_edit.contract import (
     AutoEditContext,
     PlannerError,
@@ -155,10 +156,10 @@ class OllamaAutoEditPlanner:
             try:
                 data = json.loads(content)
             except (TypeError, ValueError):
-                last = PlannerOutputError("The model did not return valid JSON")
+                last = PlannerOutputError(tr("The model did not return valid JSON"))
             else:
                 try:
-                    proposal = parse_proposal(data, provider="The local model")
+                    proposal = parse_proposal(data, provider=tr("The local model"))
                 except PlannerOutputError as error:
                     last = error
                 else:
@@ -168,7 +169,7 @@ class OllamaAutoEditPlanner:
                 {"role": "assistant", "content": str(content)[:4000]},
                 {"role": "user", "content": CORRECTION},
             ]
-        raise last or PlannerTimeoutError("The local model ran out of planning time")
+        raise last or PlannerTimeoutError(tr("The local model ran out of planning time"))
 
     def _chat(self, client: httpx.Client, messages: list[dict[str, str]], *, timeout: float) -> str:
         payload: dict[str, Any] = {
@@ -182,33 +183,42 @@ class OllamaAutoEditPlanner:
         try:
             response = client.post("/api/chat", json=payload, timeout=limits)
         except httpx.ConnectError as error:
-            raise PlannerUnavailableError("The local inference server is not reachable") from error
+            raise PlannerUnavailableError(
+                tr("The local inference server is not reachable")
+            ) from error
         except httpx.TimeoutException as error:
             raise PlannerTimeoutError(
-                "The local inference server did not answer in time"
+                tr("The local inference server did not answer in time")
             ) from error
         except httpx.HTTPError as error:
-            raise PlannerUnavailableError("Could not talk to the local inference server") from error
+            raise PlannerUnavailableError(
+                tr("Could not talk to the local inference server")
+            ) from error
         if response.status_code == 404:
             raise PlannerUnavailableError(
-                "The configured local model is not installed", code="model_not_installed"
+                tr("The configured local model is not installed"), code="model_not_installed"
             )
         if response.status_code >= 500:
             raise PlannerUnavailableError(
-                f"The local inference server failed (HTTP {response.status_code})",
+                tr(
+                    "The local inference server failed (HTTP {status})", status=response.status_code
+                ),
                 code="planner_server_error",
             )
         if response.status_code >= 400:
             raise PlannerError(
                 "planner_request_rejected",
-                f"The local inference server rejected the request (HTTP {response.status_code})",
+                tr(
+                    "The local inference server rejected the request (HTTP {status})",
+                    status=response.status_code,
+                ),
             )
         try:
             body = response.json()
             content = body["message"]["content"]
         except (ValueError, KeyError, TypeError) as error:
             raise PlannerOutputError(
-                "The local inference server returned an unexpected response"
+                tr("The local inference server returned an unexpected response")
             ) from error
         if body.get("done_reason") == "length":
             return ""  # cut off: treated as malformed (one corrective attempt)

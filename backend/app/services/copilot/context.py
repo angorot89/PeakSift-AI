@@ -28,6 +28,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import Settings
+from app.core.i18n import tr
 from app.models import (
     AudioAsset,
     AutoEditPlan,
@@ -383,7 +384,12 @@ def _strategy(db, project: Project, page: str, view: dict, handles: _Handles, se
             ref["clip"] = fact.clip_id
         moment_handles[fact.candidate_id] = handles.add(
             "moment",
-            Target("moment", fact.candidate_id, f"Moment: {short_text(fact.title, 48)}", ref),
+            Target(
+                "moment",
+                fact.candidate_id,
+                tr("Moment: {name}", name=short_text(fact.title, 48)),
+                ref,
+            ),
         )
     by_id = {m.candidate_id: m for m in strategy.moments}
     ranked = ((view.get("project") or {}).get("moments") or {}).get("ranked") or []
@@ -411,7 +417,10 @@ def _step_target(db: Session, project: Project, action: dict) -> tuple[str, Targ
             return None
         title = db.scalar(select(ClipCandidate.title).where(ClipCandidate.id == clip.candidate_id))
         return "clip", Target(
-            "clip", clip.id, f"Clip: {short_text(title, 48)}", {**ref, "clip": clip.id}
+            "clip",
+            clip.id,
+            tr("Clip: {name}", name=short_text(title, 48)),
+            {**ref, "clip": clip.id},
         )
     if kind == "short":
         edit = db.get(ClipEdit, target_id)
@@ -425,7 +434,7 @@ def _step_target(db: Session, project: Project, action: dict) -> tuple[str, Targ
         return "short", Target(
             "short",
             edit.id,
-            f"Short: {short_text(title, 48)}",
+            tr("Short: {name}", name=short_text(title, 48)),
             {**ref, "clip": edit.clip_id, "edit": edit.id},
         )
     if kind == "moment":
@@ -437,7 +446,10 @@ def _step_target(db: Session, project: Project, action: dict) -> tuple[str, Targ
         if clip is not None:
             moment_ref["clip"] = clip.id
         return "moment", Target(
-            "moment", candidate.id, f"Moment: {short_text(candidate.title, 48)}", moment_ref
+            "moment",
+            candidate.id,
+            tr("Moment: {name}", name=short_text(candidate.title, 48)),
+            moment_ref,
         )
     return None
 
@@ -610,7 +622,8 @@ def _moments(db: Session, project: Project, video: Video, run, page: str, handle
         if clip is not None:
             ref["clip"] = clip.id
         handle = handles.add(
-            "moment", Target("moment", c.id, f"Moment: {short_text(c.title, 48)}", ref)
+            "moment",
+            Target("moment", c.id, tr("Moment: {name}", name=short_text(c.title, 48)), ref),
         )
         item = {
             "handle": handle,
@@ -682,7 +695,7 @@ def _shorts(db: Session, project: Project, video: Video, handles: _Handles) -> d
     for edit, title in recent:
         ref = {"project": project.id, "clip": edit.clip_id, "edit": edit.id}
         handle = handles.add(
-            "short", Target("short", edit.id, f"Short: {short_text(title, 48)}", ref)
+            "short", Target("short", edit.id, tr("Short: {name}", name=short_text(title, 48)), ref)
         )
         listed.append(
             {
@@ -708,7 +721,8 @@ def _drafts(db: Session, project: Project, video: Video, handles: _Handles) -> l
     for plan, title in rows:
         ref = {"project": project.id, "clip": plan.clip_id, "plan": plan.id}
         handle = handles.add(
-            "draft", Target("draft", plan.id, f"Auto Edit draft: {plan.recipe}", ref)
+            "draft",
+            Target("draft", plan.id, tr("Auto Edit draft: {recipe}", recipe=plan.recipe), ref),
         )
         out.append({"handle": handle, "style": plan.recipe, "clip_title": short_text(title, 80)})
     return out
@@ -718,7 +732,8 @@ def _current(db, project, clip: Clip, edit_id, page, handles: _Handles, settings
     candidate = db.get(ClipCandidate, clip.candidate_id)
     ref = {"project": project.id, "clip": clip.id, "video": clip.video_id}
     clip_handle = handles.add(
-        "clip", Target("clip", clip.id, f"Clip: {short_text(candidate.title, 48)}", ref)
+        "clip",
+        Target("clip", clip.id, tr("Clip: {name}", name=short_text(candidate.title, 48)), ref),
     )
     current: dict[str, Any] = {
         "clip": {
@@ -748,7 +763,7 @@ def _current(db, project, clip: Clip, edit_id, page, handles: _Handles, settings
             Target(
                 "short",
                 edit.id,
-                f"Short: {short_text(candidate.title, 48)}",
+                tr("Short: {name}", name=short_text(candidate.title, 48)),
                 {**ref, "edit": edit.id},
             ),
         )
@@ -851,7 +866,7 @@ def _visuals(db, project: Project, page: str, handles: _Handles, settings, quest
             Target(
                 "visual",
                 asset.id,
-                f"Visual: {short_text(asset.display_name, 40)}",
+                tr("Visual: {name}", name=short_text(asset.display_name, 40)),
                 {"project": project.id, "visual": asset.id},
             ),
         )
@@ -883,7 +898,7 @@ def _visuals(db, project: Project, page: str, handles: _Handles, settings, quest
                 Target(
                     "visual",
                     match.asset.id,
-                    f"Visual: {short_text(match.asset.display_name, 40)}",
+                    tr("Visual: {name}", name=short_text(match.asset.display_name, 40)),
                     {"project": project.id, "visual": match.asset.id},
                 ),
             )
@@ -909,7 +924,7 @@ def _analytics(db, user: User, project: Project | None, handles: _Handles, setti
     counters = perf.latest_counters(db, [c.id for c in contents])
     processed = perf.processed_totals(db, {i: c.source for i, c in counters.items()})
     analytics_ref = {"project": project.id} if project else {}
-    handles.fixed("analytics", Target("analytics", None, "Your analytics", analytics_ref))
+    handles.fixed("analytics", Target("analytics", None, tr("Your analytics"), analytics_ref))
 
     def total(values: list[int | None]) -> int | None:
         known = [v for v in values if v is not None]
@@ -924,7 +939,7 @@ def _analytics(db, user: User, project: Project | None, handles: _Handles, setti
             Target(
                 "published",
                 content.id,
-                f"Published: {short_text(content.title, 40)}",
+                tr("Published: {name}", name=short_text(content.title, 40)),
                 {"published": content.id},
             ),
         )
@@ -953,7 +968,7 @@ def _analytics(db, user: User, project: Project | None, handles: _Handles, setti
     if insight_set is None:
         out["patterns"] = {"state": "not computed yet"}
     else:
-        from app.services.performance.insights import MIN_SAMPLE
+        from app.services.performance.insights import MIN_SAMPLE, statement
 
         rows = db.scalars(
             select(CreatorInsight)
@@ -963,9 +978,11 @@ def _analytics(db, user: User, project: Project | None, handles: _Handles, setti
         ).all()
         listed = []
         for row in rows:
-            handle = handles.add("insight", Target("insight", row.id, "Pattern in your Shorts", {}))
+            handle = handles.add(
+                "insight", Target("insight", row.id, tr("Pattern in your Shorts"), {})
+            )
             listed.append(
-                {"handle": handle, "statement": row.statement, "confidence": row.confidence}
+                {"handle": handle, "statement": statement(row), "confidence": row.confidence}
             )
         out["patterns"] = {
             "state": insight_set.status,  # "insufficient": too few comparable Shorts

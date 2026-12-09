@@ -1,5 +1,7 @@
 /** Minimal fetch wrapper for the PeakSift API. Cookies are always sent. */
 
+import { requestLanguage } from "@/lib/i18n/request-language";
+
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(
   /\/$/,
   "",
@@ -36,6 +38,8 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
       ...init,
       credentials: "include",
       headers: {
+        // The server writes its own words (errors, next steps, answers) in this language.
+        "Accept-Language": requestLanguage(),
         ...(init.body ? { "Content-Type": "application/json" } : {}),
         ...init.headers,
       },

@@ -22,6 +22,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Protocol
 
+from app.core.i18n import marked, tr
+
 
 class PublishErrorCode(StrEnum):
     AUTHENTICATION_REQUIRED = "authentication_required"  # reconnect the account
@@ -42,27 +44,36 @@ RETRYABLE = frozenset(
 
 # Safe to show the creator; ``{platform}`` is the platform's own name ("YouTube", "TikTok").
 USER_MESSAGES = {
-    PublishErrorCode.AUTHENTICATION_REQUIRED: "{platform} needs you to reconnect your account",
-    PublishErrorCode.PERMISSION_DENIED: "This {platform} account cannot publish videos",
-    PublishErrorCode.QUOTA_EXCEEDED: "{platform}'s upload quota is used up for today; try tomorrow",
-    PublishErrorCode.RATE_LIMITED: "{platform} asked us to slow down; try again in a few minutes",
-    PublishErrorCode.INVALID_METADATA: "{platform} rejected the title, description or tags",
-    PublishErrorCode.UPLOAD_SESSION_EXPIRED: "The upload session expired; retry to start again",
-    PublishErrorCode.NETWORK_ERROR: "{platform} could not be reached; try again",
-    PublishErrorCode.PROVIDER_ERROR: "{platform} had a problem; try again",
-    PublishErrorCode.PROCESSING_FAILED: "{platform} could not process this video",
+    PublishErrorCode.AUTHENTICATION_REQUIRED: marked(
+        "{platform} needs you to reconnect your account"
+    ),
+    PublishErrorCode.PERMISSION_DENIED: marked("This {platform} account cannot publish videos"),
+    PublishErrorCode.QUOTA_EXCEEDED: marked(
+        "{platform}'s upload quota is used up for today; try tomorrow"
+    ),
+    PublishErrorCode.RATE_LIMITED: marked(
+        "{platform} asked us to slow down; try again in a few minutes"
+    ),
+    PublishErrorCode.INVALID_METADATA: marked("{platform} rejected the title, description or tags"),
+    PublishErrorCode.UPLOAD_SESSION_EXPIRED: marked(
+        "The upload session expired; retry to start again"
+    ),
+    PublishErrorCode.NETWORK_ERROR: marked("{platform} could not be reached; try again"),
+    PublishErrorCode.PROVIDER_ERROR: marked("{platform} had a problem; try again"),
+    PublishErrorCode.PROCESSING_FAILED: marked("{platform} could not process this video"),
 }
 # Wording a platform needs beyond the general message.
 PLATFORM_MESSAGES = {
     ("YouTube", PublishErrorCode.PERMISSION_DENIED): (
-        "This YouTube account cannot upload videos (it may need a channel)"
+        marked("This YouTube account cannot upload videos (it may need a channel)")
     ),
 }
 
 
 def user_message(code: PublishErrorCode, platform: str = "YouTube") -> str:
     code = PublishErrorCode(code)
-    return PLATFORM_MESSAGES.get((platform, code)) or USER_MESSAGES[code].format(platform=platform)
+    own = PLATFORM_MESSAGES.get((platform, code))
+    return tr(own) if own else tr(USER_MESSAGES[code], platform=platform)
 
 
 class PublishProviderError(Exception):

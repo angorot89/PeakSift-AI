@@ -15,6 +15,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.i18n import tr
 from app.models import BrandProfile, Project, User, VisualAsset
 from app.models.brand import (
     END_CARD_TEXT_MAX_LENGTH,
@@ -58,7 +59,7 @@ class BrandValues:
 def _name(value: object) -> str:
     name = " ".join(str(value or "").split())
     if not 1 <= len(name) <= NAME_MAX_LENGTH:
-        raise BrandProblem(422, f"Give the brand a name of 1–{NAME_MAX_LENGTH} characters")
+        raise BrandProblem(422, tr("Give the brand a name of 1–{n} characters", n=NAME_MAX_LENGTH))
     return name
 
 
@@ -70,7 +71,7 @@ def _end_card_text(value: object) -> str | None:
         return None
     if len(text) > END_CARD_TEXT_MAX_LENGTH:
         raise BrandProblem(
-            422, f"The end-card line can be at most {END_CARD_TEXT_MAX_LENGTH} characters"
+            422, tr("The end-card line can be at most {n} characters", n=END_CARD_TEXT_MAX_LENGTH)
         )
     return text
 
@@ -83,9 +84,9 @@ def owned_image(db: Session, user: User, asset_id: uuid.UUID) -> VisualAsset:
         .where(VisualAsset.id == asset_id, Project.user_id == user.id)
     )
     if asset is None:
-        raise BrandProblem(404, "That logo image was not found")
+        raise BrandProblem(404, tr("That logo image was not found"))
     if asset.kind != "image":
-        raise BrandProblem(422, "A logo must be an image (PNG, WebP or JPEG), not a video")
+        raise BrandProblem(422, tr("A logo must be an image (PNG, WebP or JPEG), not a video"))
     return asset
 
 
@@ -103,9 +104,9 @@ def values(db: Session, user: User, data: dict, current: BrandProfile | None = N
     position = merged.get("logo_position") or "top_right"
     size = merged.get("logo_size") or "small"
     if position not in LOGO_POSITIONS:
-        raise BrandProblem(422, "The logo goes in one of the four corners")
+        raise BrandProblem(422, tr("The logo goes in one of the four corners"))
     if size not in LOGO_SIZES:
-        raise BrandProblem(422, "The logo size is small, medium or large")
+        raise BrandProblem(422, tr("The logo size is small, medium or large"))
     logo = merged.get("logo_asset_id")
     if logo is not None:
         logo = owned_image(db, user, uuid.UUID(str(logo))).id
@@ -138,7 +139,7 @@ def owned_brand(db: Session, user: User, brand_id: uuid.UUID) -> BrandProfile:
         select(BrandProfile).where(BrandProfile.id == brand_id, BrandProfile.user_id == user.id)
     )
     if brand is None:
-        raise BrandProblem(404, "Brand not found")
+        raise BrandProblem(404, tr("Brand not found"))
     return brand
 
 
@@ -154,8 +155,10 @@ def _commit(db: Session) -> None:
     except IntegrityError as error:
         db.rollback()
         if "uq_brand_profiles_name" in str(error.orig):
-            raise BrandProblem(409, "You already have a brand with that name") from None
-        raise BrandProblem(409, "Another change to your brands happened at the same time") from None
+            raise BrandProblem(409, tr("You already have a brand with that name")) from None
+        raise BrandProblem(
+            409, tr("Another change to your brands happened at the same time")
+        ) from None
 
 
 def _clear_default(db: Session, user: User, keep: uuid.UUID | None) -> None:
@@ -170,7 +173,7 @@ def _clear_default(db: Session, user: User, keep: uuid.UUID | None) -> None:
 def create_brand(db: Session, user: User, data: dict, *, make_default: bool) -> BrandProfile:
     count = db.scalar(select(func.count()).where(BrandProfile.user_id == user.id)) or 0
     if count >= MAX_BRANDS:
-        raise BrandProblem(409, f"You can have up to {MAX_BRANDS} brands")
+        raise BrandProblem(409, tr("You can have up to {n} brands", n=MAX_BRANDS))
     checked = values(db, user, data)
     brand = BrandProfile(user_id=user.id, **checked.__dict__)
     # The creator's first brand becomes the default unless they said otherwise.

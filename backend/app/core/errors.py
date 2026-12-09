@@ -3,17 +3,44 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from fastapi import FastAPI, Request, Response
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.i18n import tr, translate
 from app.services.storage import StorageUnavailable
 
 logger = logging.getLogger(__name__)
 
+# Pydantic's prefix for a ValueError raised by one of our validators (kept: clients strip it).
+_VALUE_ERROR = "Value error, "
+
+
+def _translated_msg(msg: str) -> str:
+    """Our own validator messages in the request's language (pydantic's own stay as they are)."""
+    if msg.startswith(_VALUE_ERROR):
+        return _VALUE_ERROR + translate(msg.removeprefix(_VALUE_ERROR))
+    return translate(msg)
+
 
 def _public_error(error: dict[str, Any]) -> dict[str, Any]:
     """Keep what a client needs to show a message; drop the echoed input and context."""
-    return {"type": error["type"], "loc": list(error["loc"]), "msg": error["msg"]}
+    return {"type": error["type"], "loc": list(error["loc"]), "msg": _translated_msg(error["msg"])}
+
+
+def _translated_detail(detail: Any) -> Any:
+    """A string detail (or the ``msg`` of each item of a list detail) in the request's language."""
+    if isinstance(detail, str):
+        return translate(detail)
+    if isinstance(detail, list):
+        return [
+            {**item, "msg": _translated_msg(item["msg"])}
+            if isinstance(item, dict) and isinstance(item.get("msg"), str)
+            else item
+            for item in detail
+        ]
+    return detail
 
 
 def register_error_handlers(app: FastAPI) -> None:
@@ -29,14 +56,23 @@ def register_error_handlers(app: FastAPI) -> None:
             return await call_next(request)
         except Exception:
             logger.exception("Unhandled error on %s %s", request.method, request.url.path)
-            return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+            return JSONResponse(status_code=500, content={"detail": tr("Internal server error")})
+
+    @app.exception_handler(StarletteHTTPException)
+    async def translated_http_exception(request: Request, exc: StarletteHTTPException) -> Response:
+        # FastAPI's own handler (status, headers, {"detail": ...}) with the detail translated,
+        # into a new exception: the raised one may be reused and must keep its English.
+        translated = StarletteHTTPException(
+            exc.status_code, detail=_translated_detail(exc.detail), headers=exc.headers
+        )
+        return await http_exception_handler(request, translated)
 
     @app.exception_handler(StorageUnavailable)
     async def storage_unavailable_handler(request: Request, _: StorageUnavailable) -> JSONResponse:
         # Media storage is down or misconfigured: a temporary condition, not a missing file.
         logger.error("Media storage unavailable on %s %s", request.method, request.url.path)
         return JSONResponse(
-            status_code=503, content={"detail": "Media storage is temporarily unavailable"}
+            status_code=503, content={"detail": tr("Media storage is temporarily unavailable")}
         )
 
     @app.exception_handler(RequestValidationError)
