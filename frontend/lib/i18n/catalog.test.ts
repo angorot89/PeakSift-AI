@@ -12,8 +12,22 @@ function leaves(tree: Tree, prefix = ""): [string, string | ((...args: never[]) 
   );
 }
 
-// Entries that are the same word in both languages (names, and words French borrows).
-const SAME_IN_FRENCH = new Set(["shell.nav.shorts", "shell.navigation"]);
+// Words written the same in French (names, and words French shares or borrows). An entry may be
+// identical to English only when every word in it is one of these, so a sentence left in English
+// still fails.
+const SHARED_WORDS = new Set(
+  (
+    "Shorts Short Clips Moments Moment Navigation Global Source Style Notifications Timeline " +
+    "pauses version Version Image image Images Portrait Description M Transition Transitions " +
+    "Volume Stickers Suspense Tags public hashtags mentions Focus Pop Logo Conversation " +
+    "Suggestion Darija Architecture Question Mode"
+  ).split(" "),
+);
+
+function sharedWithFrench(text: string): boolean {
+  const words = text.replace(/«\d+»/g, " ").match(/[\p{L}]+/gu) ?? [];
+  return words.length > 0 && words.every((word) => SHARED_WORDS.has(word));
+}
 
 function sample(value: string | ((...args: never[]) => string)): string {
   if (typeof value === "string") return value;
@@ -40,7 +54,7 @@ describe("catalogs", () => {
       if (typeof value === "function") {
         for (let i = 0; i < value.length; i += 1) assert.ok(text.includes(`«${i}»`), `${path} drops parameter ${i}`);
       }
-      if (!SAME_IN_FRENCH.has(path)) assert.notEqual(text, sample(english.get(path)!), `${path} is still in English`);
+      if (!sharedWithFrench(text)) assert.notEqual(text, sample(english.get(path)!), `${path} is still in English`);
     }
   });
 

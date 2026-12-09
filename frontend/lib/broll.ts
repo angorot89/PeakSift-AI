@@ -68,18 +68,21 @@ export const getVisualLayout = () => apiFetch<VisualLayout>("/visual-layout");
 
 export const BROLL_ACTIVE: BrollStatus[] = ["queued", "analyzing", "validating"];
 
-/** A plain-language stage for the analysis (never a fake percentage). */
-export function brollStage(analysis: BrollAnalysis): string {
-  if (analysis.status === "queued") return "Waiting to start…";
-  if (analysis.status === "analyzing") return "Reading the transcript…";
-  if (analysis.status === "validating") return "Checking the suggestions…";
-  if (analysis.status === "failed") return "Suggestions could not be made";
-  return analysis.suggestion_count ? `${analysis.suggestion_count} suggestion${analysis.suggestion_count === 1 ? "" : "s"}` : "No visual moments found";
+/** The analysis's stage, for the component to word (never a fake percentage); `found` carries
+ * the number of suggestions. */
+export type BrollStage =
+  | { kind: "queued" | "analyzing" | "validating" | "failed" | "none" }
+  | { kind: "found"; count: number };
+
+export function brollStage(analysis: BrollAnalysis): BrollStage {
+  if (analysis.status === "queued" || analysis.status === "analyzing" || analysis.status === "validating" || analysis.status === "failed")
+    return { kind: analysis.status };
+  return analysis.suggestion_count ? { kind: "found", count: analysis.suggestion_count } : { kind: "none" };
 }
 
-/** Where the suggestions came from, said honestly. */
-export function methodNote(method: BrollMethod): string | null {
-  if (method === "keyword_fallback") return "The local AI was unavailable, so these are based on names mentioned in the clip.";
-  if (method === "keyword") return "Based on names mentioned in the clip.";
+/** Where the suggestions came from, said honestly: a note only for the keyword methods. */
+export function methodNote(method: BrollMethod): "keyword" | "keywordFallback" | null {
+  if (method === "keyword_fallback") return "keywordFallback";
+  if (method === "keyword") return "keyword";
   return null;
 }

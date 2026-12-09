@@ -44,11 +44,8 @@ export const DEFAULT_MUSIC: Omit<MusicRequest, "asset_id"> = {
 };
 export const DEFAULT_SFX_GAIN_DB = -6;
 
-export const DUCKING_LABELS: Record<Exclude<DuckingStrength, "off">, string> = {
-  light: "Light",
-  medium: "Medium",
-  strong: "Strong",
-};
+/** The ducking strengths offered when ducking is on (the component words them). */
+export const DUCKING_STRENGTHS: readonly Exclude<DuckingStrength, "off">[] = ["light", "medium", "strong"];
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const round = (value: number, decimals: number) => {
@@ -156,13 +153,20 @@ export function crossedCues<T extends { at_seconds: number }>(cues: readonly T[]
   return cues.filter((cue) => cue.at_seconds > previous && cue.at_seconds <= now);
 }
 
-/** "Music", "Music · 2 sound effects", "1 sound effect" or "Original audio −3 dB" (null: untouched). */
-export function audioSummary(audio: AudioRequest | null | undefined): string | null {
+/** What the sound of an edit amounts to, for the settings summary (the editor words each part):
+ * music, sound effects, or else normalized / original audio at a level (null: untouched). */
+export type AudioPart =
+  | { kind: "music" }
+  | { kind: "soundEffects"; count: number }
+  | { kind: "normalizedAudio" }
+  | { kind: "originalAudio"; level: string };
+export function audioParts(audio: AudioRequest | null | undefined): AudioPart[] | null {
   const normalized = normalizeAudio(audio);
   if (!normalized) return null;
-  const parts: string[] = [];
-  if (normalized.music) parts.push("Music");
-  if (normalized.sfx.length) parts.push(`${normalized.sfx.length} sound effect${normalized.sfx.length === 1 ? "" : "s"}`);
-  if (!parts.length) parts.push(normalized.source_gain_db === 0 ? "Normalized audio" : `Original audio ${formatDb(normalized.source_gain_db)}`);
-  return parts.join(" · ");
+  const parts: AudioPart[] = [];
+  if (normalized.music) parts.push({ kind: "music" });
+  if (normalized.sfx.length) parts.push({ kind: "soundEffects", count: normalized.sfx.length });
+  if (!parts.length)
+    parts.push(normalized.source_gain_db === 0 ? { kind: "normalizedAudio" } : { kind: "originalAudio", level: formatDb(normalized.source_gain_db) });
+  return parts;
 }

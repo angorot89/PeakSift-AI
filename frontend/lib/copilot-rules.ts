@@ -1,5 +1,13 @@
 // Ask PeakSift: what the current page is about, what to suggest asking, and how answers read.
-// Pure functions (unit-tested); the API calls live in copilot.ts.
+// Pure functions (unit-tested); the API calls live in copilot.ts. Words come from the interface
+// catalog (English by default).
+
+import { copilot as englishCopilot } from "./i18n/en/copilot.ts";
+
+/** A suggested question (its words are in the catalog's `copilot.questions`). */
+export type StarterKey = keyof typeof englishCopilot.questions;
+export type QuestionWords = Record<StarterKey, string>;
+export type PanelWords = Pick<typeof englishCopilot.panel, "lookingAtProject" | "thinking" | "charactersLeft" | "charactersOver">;
 
 export type CopilotPage =
   | "home" | "projects" | "new_project" | "overview" | "source" | "moments" | "create"
@@ -50,35 +58,40 @@ export function threadKey(scope: CopilotScope): string {
   return scope.projectId ?? "workspace";
 }
 
-const STARTERS: Record<CopilotPage, string[]> = {
-  home: ["What should I work on next?", "What has worked best for my recent Shorts?"],
-  projects: ["Which project should I finish first?", "What should I work on next?"],
-  new_project: ["What kind of video works best to start with?"],
-  overview: ["What should I do next?", "Give me 3 Short ideas from this video"],
-  source: ["Give me 3 Short ideas from this video", "What is this video about?"],
-  moments: ["Which moment should I start with?", "Why is this the top pick?"],
-  create: ["Which template fits this clip?", "Should I use Auto Edit or edit by hand?"],
-  auto_edit: ["Should I use Punchy or Story here?", "Why didn't Auto Edit add B-roll?"],
-  editor: ["How can I improve this edit?", "What template am I using?"],
-  assets: ["Do I have a visual of a bridge?", "Which visuals am I not using?"],
-  project_analytics: ["How are this project's Shorts doing?", "Do I have enough data yet?"],
-  analytics: ["What seems to be working?", "Do I have enough data yet?"],
-  short_analytics: ["How is this Short doing?", "Do I have enough data yet?"],
-  settings: ["What does PeakSift do with my YouTube connection?"],
-  brand: ["Do I have a default brand?", "What template am I using?"],
+const STARTERS: Record<CopilotPage, StarterKey[]> = {
+  home: ["workNext", "bestRecent"],
+  projects: ["finishFirst", "workNext"],
+  new_project: ["startVideo"],
+  overview: ["doNext", "shortIdeas"],
+  source: ["shortIdeas", "aboutVideo"],
+  moments: ["startMoment", "topPick"],
+  create: ["templateFits", "autoOrHand"],
+  auto_edit: ["punchyOrStory", "whyNoBroll"],
+  editor: ["improveEdit", "templateInUse"],
+  assets: ["bridgeVisual", "unusedVisuals"],
+  project_analytics: ["projectShorts", "enoughData"],
+  analytics: ["working", "enoughData"],
+  short_analytics: ["thisShort", "enoughData"],
+  settings: ["youtubeConnection"],
+  brand: ["defaultBrand", "templateInUse"],
 };
 
 const PROJECT_PAGES: CopilotPage[] = ["overview", "source", "moments", "assets", "project_analytics"];
-const NO_SOURCE = ["What should I do next?", "What kind of video works best to start with?"];
+const NO_SOURCE: StarterKey[] = ["doNext", "startVideo"];
 
-/** The suggested questions for a page — about getting started while a project has no video. */
-export function starters(page: CopilotPage, hasSource: boolean | null = null): string[] {
+/** Which questions to suggest on a page — about getting started while a project has no video. */
+export function starterKeys(page: CopilotPage, hasSource: boolean | null = null): StarterKey[] {
   return hasSource === false && PROJECT_PAGES.includes(page) ? NO_SOURCE : STARTERS[page];
 }
 
+/** The suggested questions for a page, in the interface language. */
+export function starters(page: CopilotPage, hasSource: boolean | null = null, words: QuestionWords = englishCopilot.questions): string[] {
+  return starterKeys(page, hasSource).map((key) => words[key]);
+}
+
 /** The waiting line: the context first, then the local model. */
-export function waitingText(elapsedMs: number): string {
-  return elapsedMs < 1200 ? "Looking at this project…" : "Thinking…";
+export function waitingText(elapsedMs: number, words: PanelWords = englishCopilot.panel): string {
+  return elapsedMs < 1200 ? words.lookingAtProject : words.thinking;
 }
 
 export const QUESTION_MAX = 1000;
@@ -89,9 +102,9 @@ export function charCount(text: string): number {
 }
 
 /** What to tell the creator about the length of their question, if anything. */
-export function lengthNote(text: string): string | null {
+export function lengthNote(text: string, words: PanelWords = englishCopilot.panel): string | null {
   const left = QUESTION_MAX - charCount(text);
-  if (left < 0) return `${-left} characters too long`;
-  if (left <= 100) return `${left} characters left`;
+  if (left < 0) return words.charactersOver(-left);
+  if (left <= 100) return words.charactersLeft(left);
   return null;
 }

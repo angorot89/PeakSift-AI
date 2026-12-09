@@ -16,7 +16,7 @@ describe("asset labels", () => {
     assert.deepEqual(labelChanges(before, before), {});
   });
   it("asks for the licence of a licensed asset", () => {
-    assert.match(labelProblem(labelsOf({ origin: "licensed" })) ?? "", /licence/);
+    assert.equal(labelProblem(labelsOf({ origin: "licensed" })), "licenceMissing");
     assert.equal(labelProblem(labelsOf({ origin: "licensed", license_note: "Envato #42" })), null);
   });
   it("describes a local asset in one line", () => {

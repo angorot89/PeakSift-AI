@@ -7,7 +7,7 @@ import {
   lookFromConfiguration,
   lookKey,
   lookRequest,
-  lookSummary,
+  lookParts,
   MAX_BIG_WORDS,
   stripPunctuation,
   toggleBigWord,
@@ -62,9 +62,9 @@ describe("caption extras", () => {
     const configuration = { caption_look: { version: "caption_look_v1", size: "small", hide_punctuation: true, track_id: T, big_words: [2, 5] } };
     const state = lookFromConfiguration(configuration);
     assert.deepEqual(state, { size: "small", hidePunctuation: true, trackId: T, bigWords: [2, 5] });
-    assert.equal(lookSummary(state), "Small captions · Big words · No punctuation");
+    assert.deepEqual(lookParts(state), ["smallCaptions", "bigWords", "noPunctuation"]);
     assert.deepEqual(lookFromConfiguration(null), DEFAULT_LOOK);
-    assert.equal(lookSummary(DEFAULT_LOOK), "");
+    assert.deepEqual(lookParts(DEFAULT_LOOK), []);
     assert.equal(lookKey(state), lookKey(lookFromConfiguration(JSON.parse(JSON.stringify(configuration)))));
   });
 });

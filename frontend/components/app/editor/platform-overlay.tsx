@@ -20,6 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { CSSProperties } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { PLATFORMS, PLATFORM_CHOICES, type Platform, type PlatformChoice, type Zone } from "@/lib/platform-preview";
 
 const RAIL: Record<Platform, LucideIcon[]> = {
@@ -97,20 +98,21 @@ export function PlatformOverlay({ platform }: { platform: Platform }) {
 
 /** "See it in: Off · TikTok · Shorts · Reels" beside the preview. */
 export function PlatformPicker({ value, onChange }: { value: PlatformChoice; onChange: (value: PlatformChoice) => void }) {
+  const words = useMessages().editor.platform;
   return (
-    <label className="inline-flex h-8 items-center gap-2 rounded-control border border-border bg-surface-2 pl-2.5 text-small font-medium text-muted pointer-coarse:h-11 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
+    <label className="inline-flex h-8 items-center gap-2 rounded-control border border-border bg-surface-2 ps-2.5 text-small font-medium text-muted pointer-coarse:h-11 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
       <span aria-hidden="true" className="hidden sm:inline">
-        See it in
+        {words.seeItIn}
       </span>
       <select
-        aria-label="See it in an app"
+        aria-label={words.seeItInApp}
         value={value}
         onChange={(event) => onChange(event.target.value as PlatformChoice)}
-        className="h-full cursor-pointer rounded-r-control bg-transparent pr-2 text-foreground focus:outline-none"
+        className="h-full cursor-pointer rounded-e-control bg-transparent pe-2 text-foreground focus:outline-none"
       >
         {PLATFORM_CHOICES.map((choice) => (
           <option key={choice.value} value={choice.value}>
-            {choice.label}
+            {choice.value === "off" ? words.off : choice.label}
           </option>
         ))}
       </select>

@@ -8,11 +8,7 @@ export type CaptionSize = "small" | "medium" | "large";
 export type LookState = { size: CaptionSize; hidePunctuation: boolean; trackId: string | null; bigWords: number[] };
 export const DEFAULT_LOOK: LookState = { size: "medium", hidePunctuation: false, trackId: null, bigWords: [] };
 export const SIZE_SCALE: Record<CaptionSize, number> = { small: 0.85, medium: 1, large: 1.15 };
-export const CAPTION_SIZES: { value: CaptionSize; label: string }[] = [
-  { value: "small", label: "Small" },
-  { value: "medium", label: "Medium" },
-  { value: "large", label: "Large" },
-];
+export const CAPTION_SIZES: readonly CaptionSize[] = ["small", "medium", "large"];
 /** A big word's size relative to the caption's (the server's `BIG_WORD_SCALE`). */
 export const BIG_WORD_SCALE = 1.3;
 export const MAX_BIG_WORDS = 60;
@@ -85,12 +81,14 @@ export function lookFromConfiguration(configuration: Record<string, unknown> | n
 
 export const lookKey = (state: LookState) => JSON.stringify(lookRequest(state, state.trackId));
 
-/** "Large captions · Big words" for a version's summary; "" for the default look. */
-export function lookSummary(state: LookState): string {
-  const parts = [
-    state.size !== "medium" ? `${state.size === "large" ? "Large" : "Small"} captions` : "",
-    state.bigWords.length ? "Big words" : "",
-    state.hidePunctuation ? "No punctuation" : "",
-  ].filter(Boolean);
-  return parts.join(" · ");
+export type LookPart = "largeCaptions" | "smallCaptions" | "bigWords" | "noPunctuation";
+
+/** What a version's summary says about its caption extras ("Large captions · Big words"), as
+ * kinds the editor words; none for the default look. */
+export function lookParts(state: LookState): LookPart[] {
+  const parts: LookPart[] = [];
+  if (state.size !== "medium") parts.push(state.size === "large" ? "largeCaptions" : "smallCaptions");
+  if (state.bigWords.length) parts.push("bigWords");
+  if (state.hidePunctuation) parts.push("noPunctuation");
+  return parts;
 }

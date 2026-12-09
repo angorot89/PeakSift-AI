@@ -19,8 +19,8 @@ describe("download your data", () => {
   });
 
   it("words the real stages while it is made", () => {
-    assert.deepEqual(exportView(base), { kind: "working", text: "Waiting to start" });
-    assert.deepEqual(exportView({ ...base, status: "building" }), { kind: "working", text: "Putting your archive together" });
+    assert.deepEqual(exportView(base), { kind: "working", stage: "queued" });
+    assert.deepEqual(exportView({ ...base, status: "building" }), { kind: "working", stage: "building" });
   });
 
   it("offers the download with its size and date, or says why it failed", () => {
@@ -28,8 +28,8 @@ describe("download your data", () => {
     assert.deepEqual(ready, { kind: "ready", id: "e1", size: 2048, until: "2026-12-09T10:00:00Z" });
     assert.deepEqual(exportView({ ...base, status: "failed", error_message: "Storage was unavailable." }), {
       kind: "failed",
-      text: "Storage was unavailable.",
+      message: "Storage was unavailable.",
     });
-    assert.equal(exportView({ ...base, status: "failed" }).kind, "failed");
+    assert.deepEqual(exportView({ ...base, status: "failed" }), { kind: "failed", message: null });
   });
 });

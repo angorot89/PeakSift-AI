@@ -4,6 +4,7 @@ import { CalendarClock, ChevronLeft, ChevronRight, Clock, ListChecks, Smartphone
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { PublishBody } from "@/components/app/editor/publish-dialog";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { PageHeader } from "@/components/app/page-header";
 import { PostingTimes } from "@/components/app/schedule/posting-times";
 import { ScheduledPost, formatWhen } from "@/components/app/schedule/scheduled-post";
@@ -18,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill, type StatusTone } from "@/components/ui/status-pill";
 import { VideoFrame } from "@/components/ui/video-frame";
 import { editContentUrl } from "@/lib/edits";
+import { currentFormatLocale } from "@/lib/format";
 import { getCalendar, getPostingSlots, type CalendarItem, type PostingSlots, type PublishCalendar } from "@/lib/publishing";
 import {
   addDays,
@@ -47,11 +49,12 @@ const WORKING = ["queued", "preparing", "uploading"];
 
 type Loaded = { week: PublishCalendar; upcoming: CalendarItem[]; shorts: ShortItem[]; posting: PostingSlots };
 
-const clockTime = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const clockTime = (iso: string) => new Date(iso).toLocaleTimeString(currentFormatLocale(), { hour: "numeric", minute: "2-digit" });
 
 function Post({ item, onChanged }: { item: CalendarItem; onChanged: () => void }) {
+  const words = useMessages().schedule;
   const [managing, setManaging] = useState(false);
-  const state = postState(item.job);
+  const state = postState(item.job, words);
   const scheduled = item.job.status === "scheduled";
   return (
     <li className="rounded-control border border-border bg-surface-2/70 p-2.5">
@@ -90,7 +93,7 @@ function Post({ item, onChanged }: { item: CalendarItem; onChanged: () => void }
               onClick={() => setManaging(true)}
               className="min-h-8 rounded text-caption text-accent-soft underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-coarse:min-h-11"
             >
-              Change, publish now or cancel
+              {words.manage}
             </button>
           )}
         </div>
@@ -109,6 +112,7 @@ function ReadyShort({
   slot?: Date;
   onSchedule: (when?: string) => void;
 }) {
+  const words = useMessages().schedule;
   return (
     <li className="flex flex-col gap-3 rounded-block border border-border bg-surface p-3">
       <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -134,10 +138,12 @@ function ReadyShort({
           </Button>
         ) : null}
         <Button variant="secondary" size="sm" onClick={() => onSchedule()}>
-          {slot ? "Other time" : (
+          {slot ? (
+            words.otherTime
+          ) : (
             <>
               <CalendarClock aria-hidden="true" />
-              Schedule
+              {words.schedule}
             </>
           )}
         </Button>
@@ -152,6 +158,8 @@ function ReadyShort({
  * publishing; nothing is uploaded before its time.
  */
 export function ScheduleView() {
+  const words = useMessages().schedule;
+  const locale = currentFormatLocale();
   const [start, setStart] = useState(() => weekStart(new Date()));
   // The Short being scheduled, and the time offered for it (its next free posting slot, if any).
   const [scheduling, setScheduling] = useState<{ short: ShortItem; when?: string } | null>(null);
@@ -192,48 +200,48 @@ export function ScheduleView() {
   return (
     <div className="space-y-10">
       <PageHeader
-        title="Schedule"
-        description="What goes out, and when. Times are in your local time; nothing is uploaded before its time."
+        title={words.title}
+        description={words.description}
         action={
           <Button variant="secondary" onClick={() => setEditingTimes(true)} disabled={!posting}>
             <Clock aria-hidden="true" />
-            Posting times
+            {words.postingTimes}
           </Button>
         }
       />
 
-      {error && !week ? <ErrorState title="Your schedule could not be loaded" message={error} onRetry={reload} /> : null}
+      {error && !week ? <ErrorState title={words.loadFailed} message={error} onRetry={reload} /> : null}
 
       {week && !week.connection_ready ? (
         <InlineAlert
           tone="info"
-          title="Connect YouTube to schedule posts"
-          action={<ButtonLink href="/settings#youtube">Open Settings</ButtonLink>}
+          title={words.connectTitle}
+          action={<ButtonLink href="/settings#youtube">{words.openSettings}</ButtonLink>}
         >
-          Scheduled posts go to your connected channel. Connect it once, then pick a time for any ready Short.
+          {words.connectText}
         </InlineAlert>
       ) : null}
 
       <section aria-labelledby="week-heading">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 id="week-heading" className="text-section">
-            <time dateTime={dayKey(start)}>{weekLabel(start)}</time>
+            <time dateTime={dayKey(start)}>{weekLabel(start, locale)}</time>
           </h2>
           <div className="flex items-center gap-1.5">
-            <IconButton aria-label="Previous week" onClick={() => setStart((value) => addDays(value, -7))}>
+            <IconButton aria-label={words.previousWeek} onClick={() => setStart((value) => addDays(value, -7))}>
               <ChevronLeft aria-hidden="true" />
             </IconButton>
             <Button variant="secondary" size="sm" disabled={thisWeek} onClick={() => setStart(weekStart(new Date()))}>
-              This week
+              {words.thisWeek}
             </Button>
-            <IconButton aria-label="Next week" onClick={() => setStart((value) => addDays(value, 7))}>
+            <IconButton aria-label={words.nextWeek} onClick={() => setStart((value) => addDays(value, 7))}>
               <ChevronRight aria-hidden="true" />
             </IconButton>
           </div>
         </div>
 
         {!week && !error ? (
-          <div role="status" aria-label="Loading your schedule" className="grid gap-3 2xl:grid-cols-7">
+          <div role="status" aria-label={words.loading} className="grid gap-3 2xl:grid-cols-7">
             {days.map((day) => (
               <Skeleton key={dayKey(day)} className="h-12 rounded-block 2xl:h-56" />
             ))}
@@ -258,9 +266,9 @@ export function ScheduleView() {
                 >
                   <h3 className="flex shrink-0 items-baseline justify-between gap-2 px-0.5 text-small font-medium sm:w-28 sm:flex-col sm:justify-start sm:gap-0.5 2xl:w-auto 2xl:flex-row 2xl:justify-between">
                     <time dateTime={key} className={isToday ? "text-accent-soft" : "text-foreground"}>
-                      {day.toLocaleDateString(undefined, { weekday: "short" })} {day.getDate()}
+                      {day.toLocaleDateString(locale, { weekday: "short" })} {day.getDate()}
                     </time>
-                    {isToday ? <span className="text-caption text-accent-soft">Today</span> : null}
+                    {isToday ? <span className="text-caption text-accent-soft">{words.today}</span> : null}
                   </h3>
                   {posts.length || free.length ? (
                     <ul className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-1">
@@ -276,12 +284,12 @@ export function ScheduleView() {
                           <time dateTime={slot.at} className="tabular text-small text-muted">
                             {clockTime(slot.at)}
                           </time>
-                          <span className="text-caption text-subtle">Free slot</span>
+                          <span className="text-caption text-subtle">{words.freeSlot}</span>
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <p className="px-0.5 text-caption text-subtle sm:pt-0.5">Nothing planned</p>
+                    <p className="px-0.5 text-caption text-subtle sm:pt-0.5">{words.nothingPlanned}</p>
                   )}
                 </li>
               );
@@ -294,21 +302,21 @@ export function ScheduleView() {
         <section aria-labelledby="ready-heading">
           <SectionHeader
             id="ready-heading"
-            title="Ready to schedule"
+            title={words.readyTitle}
             actions={
               ready.length > 1 ? (
                 <ButtonLink href={REVIEW_HREF} variant="secondary" size="sm">
                   <ListChecks aria-hidden="true" />
-                  Review them one by one
+                  {words.reviewOneByOne}
                 </ButtonLink>
               ) : null
             }
             description={
               ready.length
                 ? posting?.slots.length
-                  ? `Finished Shorts with no post planned. Your rhythm: ${slotsSummary(posting.slots)}.`
-                  : "Finished Shorts with no post planned. Pick a time, or set your posting times once and take the next free one."
-                : "Every ready Short already has a post planned, or nothing is ready yet."
+                  ? words.readyRhythm(slotsSummary(posting.slots, words))
+                  : words.readyNoRhythm
+                : words.noneReady
             }
           />
           {ready.length ? (
@@ -325,7 +333,7 @@ export function ScheduleView() {
             </ul>
           ) : (
             <ButtonLink href="/shorts" variant="secondary">
-              Open your Shorts
+              {words.openShorts}
             </ButtonLink>
           )}
         </section>
@@ -337,7 +345,7 @@ export function ScheduleView() {
           setScheduling(null);
           reload();
         }}
-        title="Publish"
+        title={words.publish}
         description={scheduling?.short.title}
       >
         {scheduling?.short.edit_id ? (
@@ -357,8 +365,8 @@ export function ScheduleView() {
       <Dialog
         open={editingTimes}
         onClose={() => setEditingTimes(false)}
-        title="Posting times"
-        description="The times you like to post at each week."
+        title={words.postingTimes}
+        description={words.postingTimesDescription}
       >
         {editingTimes && posting ? (
           <PostingTimes current={posting} onSaved={reload} onClose={() => setEditingTimes(false)} />

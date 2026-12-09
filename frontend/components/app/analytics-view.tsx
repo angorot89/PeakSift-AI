@@ -6,6 +6,7 @@ import { useCallback, useState } from "react";
 import { AnalyticsAccessGate } from "@/components/app/analytics/analytics-access";
 import { InsightsPanel } from "@/components/app/analytics/insights-panel";
 import { PageHeader } from "@/components/app/page-header";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { Button } from "@/components/ui/button";
 import { SectionHeader } from "@/components/ui/section-header";
@@ -37,6 +38,12 @@ import {
 import { useApi } from "@/lib/use-api";
 import { usePolling } from "@/lib/use-polling";
 
+/** A recipe's name in the interface language (the recorded key when it is not a known recipe). */
+function useRecipeName() {
+  const recipes = useMessages().brand.recipes as Record<string, string>;
+  return (key: string) => recipes[key] ?? key;
+}
+
 /** The most recent Shorts listed before "Show all". */
 const RECENT_SHORTS = 6;
 
@@ -44,6 +51,7 @@ const isRefreshing = (video: VideoPerformance) =>
   video.latest_sync?.status === "queued" || video.latest_sync?.status === "syncing";
 
 export function useRefresh(id: string, onQueued: () => void) {
+  const tooSoon = useMessages().analytics.refreshedRecently;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const refresh = useCallback(async () => {
@@ -55,26 +63,27 @@ export function useRefresh(id: string, onQueued: () => void) {
     } catch (failure) {
       setMessage(
         failure instanceof ApiError && failure.status === 429
-          ? "Metrics were refreshed moments ago. Try again in a few minutes."
+          ? tooSoon
           : errorMessage(failure),
       );
     } finally {
       setBusy(false);
     }
-  }, [id, onQueued]);
+  }, [id, onQueued, tooSoon]);
   return { busy, message, refresh };
 }
 
 function VideoStatus({ video, pageSimulated }: { video: VideoPerformance; pageSimulated: boolean }) {
-  const syncing = syncLabel(video.latest_sync);
+  const words = useMessages().analytics;
+  const syncing = syncLabel(video.latest_sync, words.rules);
   return (
     <div className="flex flex-wrap gap-1.5 empty:hidden">
       {/* Said once for the whole page when the whole page is simulated. */}
-      {video.simulated && !pageSimulated ? <StatusPill tone="warning">Simulated data</StatusPill> : null}
-      {video.remote_status === "remote_missing" ? <StatusPill tone="neutral">No longer on YouTube</StatusPill> : null}
+      {video.simulated && !pageSimulated ? <StatusPill tone="warning">{words.simulatedData}</StatusPill> : null}
+      {video.remote_status === "remote_missing" ? <StatusPill tone="neutral">{words.noLongerOnYouTube}</StatusPill> : null}
       {syncing ? (
         <StatusPill tone={video.latest_sync?.status === "failed" ? "warning" : "processing"}>
-          {video.latest_sync?.status === "failed" ? "Refresh failed" : syncing}
+          {video.latest_sync?.status === "failed" ? words.refreshFailed : syncing}
         </StatusPill>
       ) : null}
     </div>
@@ -104,6 +113,8 @@ function VideoRow({
   onQueued: () => void;
 }) {
   const { busy, message, refresh } = useRefresh(video.id, onQueued);
+  const words = useMessages().analytics;
+  const recipeName = useRecipeName();
   return (
     <li className="flex gap-4 rounded-card border border-border bg-surface p-4 shadow-card sm:p-5">
       <VideoFrame
@@ -122,9 +133,9 @@ function VideoRow({
             {video.title}
           </Link>
           <p className="mt-0.5 text-xs text-muted">
-            Published {formatDate(video.published_at)}
-            {video.recipe ? ` · ${video.recipe === "manual" ? "edited by hand" : `${video.recipe} recipe`}` : ""}
-            {video.privacy ? ` · ${video.privacy}` : ""}
+            {words.published(formatDate(video.published_at))}
+            {video.recipe ? ` · ${video.recipe === "manual" ? words.byHand : words.recipe(recipeName(video.recipe))}` : ""}
+            {video.privacy ? ` · ${words.privacy[video.privacy] ?? video.privacy}` : ""}
           </p>
           <div className="mt-2 empty:hidden">
             <VideoStatus video={video} pageSimulated={pageSimulated} />
@@ -136,7 +147,7 @@ function VideoRow({
               href={`/shorts/${video.edit_id}`}
               className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:min-h-11"
             >
-              Open Short
+              {words.openShort}
             </Link>
           ) : null}
           {video.video_url ? (
@@ -152,23 +163,23 @@ function VideoRow({
           {canRefresh ? (
             <Button variant="secondary" size="sm" onClick={refresh} disabled={busy || isRefreshing(video)}>
               <RefreshCw aria-hidden="true" />
-              Refresh
+              {words.refresh}
             </Button>
           ) : null}
         </div>
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-5">
-        <Figure label="Views" value={metric(video.views)} hint="YouTube's live counter" />
-        <Figure label="Engaged views" value={metric(video.engaged_views)} hint="Processed by YouTube, about 2–3 days behind" />
-        <Figure label="Avg. % viewed" value={percent(video.average_view_percentage)} hint="Weighted by daily views; above 100% means replays" />
-        <Figure label="Likes" value={metric(video.likes)} />
-        <Figure label="Comments" value={metric(video.comments)} />
+        <Figure label={words.figures.views} value={metric(video.views)} hint={words.figures.viewsHint} />
+        <Figure label={words.figures.engaged} value={metric(video.engaged_views)} hint={words.figures.engagedHint} />
+        <Figure label={words.figures.avgViewed} value={percent(video.average_view_percentage)} hint={words.figures.avgViewedHint} />
+        <Figure label={words.figures.likes} value={metric(video.likes)} />
+        <Figure label={words.figures.comments} value={metric(video.comments)} />
       </dl>
       <FirstWeek video={video} />
       <p className="mt-3 text-xs text-subtle">
         {video.last_synced_at
-          ? `Updated ${formatDate(video.last_synced_at)}. ${video.processed_through ? `Processed analytics through ${reportingDay(video.processed_through)} (Pacific Time).` : "YouTube has not processed analytics for this short yet."}`
-          : "Not synced yet."}
+          ? `${words.updated(formatDate(video.last_synced_at))}${video.processed_through ? words.processedThrough(reportingDay(video.processed_through)) : words.notProcessed}`
+          : words.notSynced}
       </p>
       {message ? <p className="mt-2 text-xs text-warning">{message}</p> : null}
       </div>
@@ -177,30 +188,30 @@ function VideoRow({
 }
 
 function FirstWeek({ video }: { video: VideoPerformance }) {
+  const words = useMessages().analytics;
   if (!video.source) return null;
   const week = video.windows.find((w) => w.key === "day_7");
   const placed = video.positions.find((p) => p.metric === "engaged_views");
   return (
     <p className="mt-3 text-sm text-muted">
-      <span className="text-foreground">First 7 days:</span> {windowSummary(week)}
-      {placed ? <> · {positionText(placed)}</> : null}
+      <span className="text-foreground">{words.firstWeek}</span> {windowSummary(week, words.rules)}
+      {placed ? <> · {positionText(placed, words.rules)}</> : null}
     </p>
   );
 }
 
 function UsualShort({ overview }: { overview: PerformanceOverview }) {
+  const words = useMessages().analytics;
   const engaged = overview.baselines.find((b) => b.metric === "engaged_views");
   const retention = overview.baselines.find((b) => b.metric === "average_view_percentage");
   return (
     <section aria-labelledby="usual-heading" className="rounded-card border border-border bg-surface p-5 shadow-card">
-      <h3 id="usual-heading" className="text-title text-foreground">Your usual Short</h3>
-      <p className="mt-1 text-sm text-muted">{baselineText(engaged)}</p>
+      <h3 id="usual-heading" className="text-title text-foreground">{words.usualTitle}</h3>
+      <p className="mt-1 text-sm text-muted">{baselineText(engaged, words.rules)}</p>
       {engaged?.reliable && retention?.reliable ? (
-        <p className="mt-0.5 text-sm text-muted">{baselineText(retention)}</p>
+        <p className="mt-0.5 text-sm text-muted">{baselineText(retention, words.rules)}</p>
       ) : null}
-      <p className="mt-2 text-xs text-subtle">
-        Compared only with your own Shorts, over the same first week. Other creators&apos; data is never used.
-      </p>
+      <p className="mt-2 text-xs text-subtle">{words.usualNote}</p>
     </section>
   );
 }
@@ -225,7 +236,8 @@ function SummaryCard({
   total?: Total;
   count?: number;
 }) {
-  const note = total ? coverage(total) : null;
+  const rules = useMessages().analytics.rules;
+  const note = total ? coverage(total, rules) : null;
   return (
     <div className="rounded-card border border-border bg-surface p-4 shadow-card sm:p-5">
       <dt className="flex items-center gap-2.5 text-sm text-muted">
@@ -242,17 +254,18 @@ function SummaryCard({
 
 /** At a glance: only figures YouTube reported ("—" when none did), summed over the Shorts shown. */
 function Summary({ videos }: { videos: VideoPerformance[] }) {
+  const words = useMessages().analytics;
   const totals = summaryTotals(videos);
   return (
     <section aria-labelledby="glance-heading">
       <h2 id="glance-heading" className="sr-only">
-        At a glance
+        {words.atAGlance}
       </h2>
       <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <SummaryCard label="Shorts published" icon={Upload} tone="accent" count={videos.length} />
-        <SummaryCard label="Views" icon={Eye} tone="info" total={totals.views} />
-        <SummaryCard label="Engaged views" icon={Activity} tone="violet" total={totals.engaged} />
-        <SummaryCard label="Likes" icon={Heart} tone="success" total={totals.likes} />
+        <SummaryCard label={words.shortsPublished} icon={Upload} tone="accent" count={videos.length} />
+        <SummaryCard label={words.figures.views} icon={Eye} tone="info" total={totals.views} />
+        <SummaryCard label={words.figures.engaged} icon={Activity} tone="violet" total={totals.engaged} />
+        <SummaryCard label={words.figures.likes} icon={Heart} tone="success" total={totals.likes} />
       </dl>
     </section>
   );
@@ -260,6 +273,8 @@ function Summary({ videos }: { videos: VideoPerformance[] }) {
 
 /** The creator's published shorts and what YouTube reported for them. */
 export function AnalyticsView({ projectId }: { projectId?: string } = {}) {
+  const m = useMessages();
+  const words = m.analytics;
   const { data, error, loading, reload } = useApi(getPerformance);
   // Polled updates while a refresh runs; the first load comes from useApi.
   const [live, setLive] = useState<PerformanceOverview | null>(null);
@@ -268,32 +283,30 @@ export function AnalyticsView({ projectId }: { projectId?: string } = {}) {
   const overview = all && projectId ? { ...all, videos: all.videos.filter((v) => v.project_id === projectId) } : all;
   const poll = useCallback(async () => setLive(await getPerformance()), []);
   usePolling(Boolean(overview?.videos.some(isRefreshing)), poll);
-  const fresh = overview ? freshness(overview.videos) : null;
+  const fresh = overview ? freshness(overview.videos, words.rules) : null;
   const [showAll, setShowAll] = useState(false);
   const listed = overview ? (showAll ? overview.videos : overview.videos.slice(0, RECENT_SHORTS)) : [];
-  const lead = fresh
-    ? `${fresh} (Pacific Time). Observed figures, not predictions.`
-    : "Observed figures from YouTube, not predictions. YouTube processes analytics with a delay of about 2–3 days.";
+  const lead = fresh ? words.leadFresh(fresh) : words.leadDefault;
 
   return (
     <>
       {projectId ? (
         <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-section">How this project&apos;s Shorts are doing</h2>
+            <h2 className="text-section">{words.projectTitle}</h2>
             <p className="mt-1 text-sm text-muted">{lead}</p>
           </div>
           <Link href="/analytics" className="inline-flex min-h-11 items-center text-sm text-accent-soft hover:underline">
-            All your analytics and patterns
+            {words.allAnalytics}
           </Link>
         </div>
       ) : (
         <PageHeader
           size="hero"
-          title="Analytics"
+          title={words.title}
           description={
             <>
-              How are my Shorts doing?
+              {words.question}
               <span className="mt-2 flex items-start gap-2 text-small text-subtle">
                 <CalendarClock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                 {lead}
@@ -303,17 +316,17 @@ export function AnalyticsView({ projectId }: { projectId?: string } = {}) {
         />
       )}
       {loading && !overview ? (
-        <div role="status" aria-label="Loading analytics" className="space-y-3">
+        <div role="status" aria-label={words.loading} className="space-y-3">
           <Skeleton className="h-28 w-full rounded-card" />
           <Skeleton className="h-28 w-full rounded-card" />
         </div>
       ) : error || !overview ? (
-        <ErrorState title="Analytics couldn't be loaded" message={error ?? "Try again."} onRetry={reload} />
+        <ErrorState title={words.loadError} message={error ?? m.common.tryAgain} onRetry={reload} />
       ) : (
         <div className="space-y-8">
           {overview.access.simulated ? (
-            <InlineAlert tone="warning" title="Simulated metrics">
-              This server uses PeakSift&apos;s deterministic test provider. Every figure below is simulated, not real YouTube data.
+            <InlineAlert tone="warning" title={words.simulatedTitle}>
+              {words.simulatedPage}
             </InlineAlert>
           ) : null}
           {accessState(overview.access) !== "ready" ? <AnalyticsAccessGate access={overview.access} /> : null}
@@ -322,8 +335,8 @@ export function AnalyticsView({ projectId }: { projectId?: string } = {}) {
             <section aria-labelledby="working-heading">
               <SectionHeader
                 id="working-heading"
-                title="What seems to be working"
-                description="Your usual Short, and patterns among your own Shorts."
+                title={words.workingTitle}
+                description={words.workingText}
               />
               <div className="grid gap-3 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
                 <UsualShort overview={overview} />
@@ -334,19 +347,15 @@ export function AnalyticsView({ projectId }: { projectId?: string } = {}) {
           {overview.videos.length === 0 ? (
             <EmptyState
               icon={BarChart3}
-              title="No published Shorts yet"
-              description={
-                projectId
-                  ? "Shorts you publish to YouTube from this project appear here, with how they are doing."
-                  : "Shorts you publish to YouTube from PeakSift appear here. Other videos on your channel are never tracked."
-              }
+              title={words.emptyTitle}
+              description={projectId ? words.emptyProject : words.emptyAll}
             />
           ) : (
             <section aria-labelledby="published-heading">
               <SectionHeader
                 id="published-heading"
-                title={`Your Shorts (${overview.videos.length})`}
-                description="Published from PeakSift. Other videos on your channel are never tracked."
+                title={words.yourShorts(overview.videos.length)}
+                description={words.yourShortsText}
               />
               <ul className="space-y-3">
                 {listed.map((video) => (
@@ -362,7 +371,7 @@ export function AnalyticsView({ projectId }: { projectId?: string } = {}) {
               {listed.length < overview.videos.length ? (
                 <div className="mt-3 flex justify-center">
                   <Button variant="secondary" onClick={() => setShowAll(true)}>
-                    Show all {overview.videos.length}
+                    {words.showAll(overview.videos.length)}
                   </Button>
                 </div>
               ) : null}

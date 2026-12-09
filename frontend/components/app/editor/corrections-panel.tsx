@@ -3,6 +3,7 @@
 import { Check, Undo2 } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { ControlGroup } from "@/components/app/editor/controls";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { inputClasses } from "@/components/ui/input-styles";
 import { fold, type SpokenWord } from "@/lib/censor";
@@ -28,6 +29,8 @@ export function CorrectionsPanel({
   onSeek: (clipTime: number) => void;
 }) {
   const id = useId();
+  const messages = useMessages();
+  const t = messages.editor.corrections;
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
@@ -55,24 +58,22 @@ export function CorrectionsPanel({
   }
 
   return (
-    <ControlGroup legend="Fix words" hint={words ? `${count} fixed` : "Needs word timing"}>
-      <p className="text-caption text-pretty text-subtle">
-        Tap a word the captions got wrong and type how it should read. Your transcript is not changed.
-      </p>
+    <ControlGroup legend={t.legend} hint={words ? t.count(count) : messages.editor.words.needsTiming}>
+      <p className="text-caption text-pretty text-subtle">{t.intro}</p>
       {words && trackId ? (
         <div className="space-y-3">
           <input
             type="search"
             className={inputClasses}
-            placeholder="Find a word"
-            aria-label="Find a word to fix"
+            placeholder={messages.editor.words.find}
+            aria-label={t.findLabel}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
           <div
             className="flex max-h-56 flex-wrap gap-1.5 overflow-y-auto rounded-control border border-border bg-surface-2 p-2"
             role="group"
-            aria-label="The clip's words to fix"
+            aria-label={t.clipWords}
             dir="auto"
           >
             {shown?.length ? (
@@ -83,7 +84,7 @@ export function CorrectionsPanel({
                     key={w.i}
                     type="button"
                     aria-pressed={editing === w.i}
-                    aria-label={fixed !== undefined ? `${w.text}, fixed to ${fixed}` : w.text}
+                    aria-label={fixed !== undefined ? t.fixedTo(w.text, fixed) : w.text}
                     onClick={() => open(w)}
                     className={`min-h-11 rounded-control px-2 text-small transition-colors pointer-fine:min-h-8 ${
                       editing === w.i
@@ -98,7 +99,7 @@ export function CorrectionsPanel({
                 );
               })
             ) : (
-              <p className="px-1 py-2 text-small text-subtle">No word matches “{query.trim()}”.</p>
+              <p className="px-1 py-2 text-small text-subtle">{messages.editor.words.noMatch(query.trim())}</p>
             )}
           </div>
           {word ? (
@@ -110,7 +111,7 @@ export function CorrectionsPanel({
               }}
             >
               <label htmlFor={`${id}-text`} className="block text-small text-muted">
-                “{word.text}” should read
+                {t.shouldRead(word.text)}
               </label>
               <input
                 id={`${id}-text`}
@@ -125,13 +126,13 @@ export function CorrectionsPanel({
               />
               {problem ? (
                 <p id={`${id}-problem`} className="text-caption text-danger">
-                  {problem}
+                  {problem === "tooLong" ? t.problems.tooLong(MAX_TEXT_CHARS) : t.problems.empty}
                 </p>
               ) : null}
               <div className="flex flex-wrap gap-2">
                 <Button type="submit" size="sm" disabled={!!problem}>
                   <Check aria-hidden="true" />
-                  Fix word
+                  {t.fix}
                 </Button>
                 {mine[word.i] !== undefined ? (
                   <Button
@@ -144,17 +145,17 @@ export function CorrectionsPanel({
                     }}
                   >
                     <Undo2 aria-hidden="true" />
-                    Use the original
+                    {t.useOriginal}
                   </Button>
                 ) : null}
                 <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(null)}>
-                  Cancel
+                  {messages.common.cancel}
                 </Button>
               </div>
             </form>
           ) : null}
           {otherTrack ? (
-            <p className="text-caption text-subtle">This version fixed words of an earlier word timing; they stay fixed until you change them.</p>
+            <p className="text-caption text-subtle">{t.otherTrack}</p>
           ) : null}
         </div>
       ) : (

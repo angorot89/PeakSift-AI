@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { charCount, copilotScope, lengthNote, starters, threadKey, waitingText } from "./copilot-rules.ts";
+import { charCount, copilotScope, lengthNote, starterKeys, starters, threadKey, waitingText } from "./copilot-rules.ts";
+import { copilot as frenchCopilot } from "./i18n/fr/copilot.ts";
 
 const P = "3f1c0a1e-0000-4000-8000-000000000001";
 const C = "3f1c0a1e-0000-4000-8000-000000000002";
@@ -45,6 +46,12 @@ describe("copilot wording", () => {
     assert.deepEqual(starters("overview", false), ["What should I do next?", "What kind of video works best to start with?"]);
     assert.ok(starters("overview", true).includes("Give me 3 Short ideas from this video"));
     assert.ok(starters("editor", false).includes("How can I improve this edit?"));
+    assert.deepEqual(starterKeys("overview", false), ["doNext", "startVideo"]);
+    // in the interface language
+    assert.deepEqual(starters("overview", false, frenchCopilot.questions), [
+      "Que dois-je faire ensuite\u00a0?",
+      "Quel type de vidéo est le plus adapté pour commencer\u00a0?",
+    ]);
   });
 
   it("says what is happening while waiting, and warns about long questions", () => {
@@ -56,5 +63,8 @@ describe("copilot wording", () => {
     // counted like the server: an emoji or a Chinese character is one character
     assert.equal(charCount("🎬我"), 2);
     assert.equal(lengthNote("🎬".repeat(1000)), "0 characters left");
+    assert.equal(waitingText(3000, frenchCopilot.panel), "Réflexion…");
+    assert.equal(lengthNote("x".repeat(1003), frenchCopilot.panel), "3 caractères en trop");
+    assert.equal(lengthNote("x".repeat(999), frenchCopilot.panel), "1 caractère restant");
   });
 });

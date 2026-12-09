@@ -92,7 +92,9 @@ export const DEFAULT_DRAFT: EditorDraft = {
 /** The analysis and word track the editor would use today (to say when a stored one differs). */
 export type CurrentInputs = { analysisId: string | null; trackId: string | null };
 
-export type Hydration = { draft: EditorDraft; notes: string[] };
+/** What could not be reproduced exactly (the editor words each note). */
+export type HydrationNote = "framingStale" | "framingCurrent" | "classicStyle" | "wordsStale" | "wordsCurrent";
+export type Hydration = { draft: EditorDraft; notes: HydrationNote[] };
 
 /** V0.6 phrase-caption styles are shown with the closest dynamic preset (and said so). */
 const CLASSIC_STYLES: Record<string, DynamicPreset> = { clean: "minimal", bold: "punch", creator: "boxed" };
@@ -181,7 +183,7 @@ function visualsFrom(value: unknown): VisualElementDraft[] {
 /** The editor settings that reproduce `configuration`, and notes for anything that could not
  * be reproduced exactly (shown to the creator; nothing changes silently). */
 export function draftFromConfiguration(configuration: Snapshot | null | undefined, current: CurrentInputs): Hydration {
-  const notes: string[] = [];
+  const notes: HydrationNote[] = [];
   const config = obj(configuration) ?? {};
   const draft: EditorDraft = { ...DEFAULT_DRAFT, focus: { ...DEFAULT_DRAFT.focus } };
 
@@ -195,8 +197,8 @@ export function draftFromConfiguration(configuration: Snapshot | null | undefine
     draft.layout = layout as PickableLayout;
     if (layout === "smart_reframe") {
       const stored = str(obj(config.reframe)?.analysis_id);
-      if (!current.analysisId) notes.push("This version's framing analysis is not current; analyze the framing again to render it.");
-      else if (stored && stored !== current.analysisId) notes.push("Framing uses this clip's current analysis.");
+      if (!current.analysisId) notes.push("framingStale");
+      else if (stored && stored !== current.analysisId) notes.push("framingCurrent");
     }
   }
 
@@ -210,14 +212,14 @@ export function draftFromConfiguration(configuration: Snapshot | null | undefine
     } else {
       draft.preset = CLASSIC_STYLES[style] ?? "focus";
       draft.timing = "phrase_fallback";
-      notes.push("This version used a classic caption style; the closest current style is selected.");
+      notes.push("classicStyle");
     }
     const position = str(captions.position);
     if (position === "top" || position === "center" || position === "bottom") draft.position = position;
     if (draft.timing === "aligned_word") {
       const stored = str(captions.track_id);
-      if (!current.trackId) notes.push("Word timing for this version is not current; generate word sync or use phrase timing.");
-      else if (stored && stored !== current.trackId) notes.push("Captions use this clip's current word timing.");
+      if (!current.trackId) notes.push("wordsStale");
+      else if (stored && stored !== current.trackId) notes.push("wordsCurrent");
     }
   }
 

@@ -3,6 +3,7 @@
 import { BarChart3, Lightbulb, Link2 } from "lucide-react";
 import { useCallback } from "react";
 import { DailyChart } from "@/components/app/analytics/daily-chart";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { ButtonLink } from "@/components/ui/button-link";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { Panel } from "@/components/ui/panel";
@@ -32,27 +33,29 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
 }
 
 function Figures({ detail, insights }: { detail: VideoPerformanceDetail; insights: Insights | null }) {
+  const m = useMessages();
+  const w = m.shorts.performance;
   const totals = performanceTotals(detail);
   const firstWeek = detail.daily.filter((day) => totals.firstWeek.has(day.date));
   const related = insights ? relatedInsights(insights, detail.id) : [];
   return (
     <div className="space-y-5">
       {detail.simulated ? (
-        <InlineAlert tone="warning" title="Simulated figures">
-          These come from PeakSift&apos;s test provider, not from YouTube.
+        <InlineAlert tone="warning" title={w.simulatedTitle}>
+          {w.simulatedText}
         </InlineAlert>
       ) : null}
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <Tile label="Views" value={metric(detail.views)} note="Live counter" />
-        <Tile label="Watch time" value={totals.watchTime} note={totals.watchTime === "—" ? "Not reported yet" : "Processed days"} />
-        <Tile label="Average % viewed" value={percent(detail.average_view_percentage)} note="Above 100% means replays" />
-        <Tile label="Likes" value={metric(detail.likes)} />
-        <Tile label="Comments" value={metric(detail.comments)} />
-        <Tile label="Subscribers gained" value={totals.subscribers} note={totals.subscribers === "—" ? "Not reported yet" : "Processed days"} />
+        <Tile label={w.views} value={metric(detail.views)} note={w.liveCounter} />
+        <Tile label={w.watchTime} value={totals.watchTime} note={totals.watchTime === "—" ? w.notReported : w.processedDays} />
+        <Tile label={w.averageViewed} value={percent(detail.average_view_percentage)} note={w.replays} />
+        <Tile label={w.likes} value={metric(detail.likes)} />
+        <Tile label={w.comments} value={metric(detail.comments)} />
+        <Tile label={w.subscribers} value={totals.subscribers} note={totals.subscribers === "—" ? w.notReported : w.processedDays} />
       </dl>
       {firstWeek.length ? (
         <DailyChart
-          title="Engaged views per day, first week"
+          title={w.chartTitle}
           points={firstWeek.map((day) => ({ date: day.date, value: day.engaged_views }))}
           format={metric}
         />
@@ -61,15 +64,12 @@ function Figures({ detail, insights }: { detail: VideoPerformanceDetail; insight
         <ul className="space-y-1 text-sm text-muted">
           {detail.positions.map((p) => (
             <li key={p.metric}>
-              First-week {p.metric === "engaged_views" ? "engaged views" : "average % viewed"}: {positionText(p)}.
+              {(p.metric === "engaged_views" ? w.firstWeekEngaged : w.firstWeekAverage)(positionText(p, m.analytics.rules))}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted">
-          Too early to compare: a Short is compared with your others once its first week is complete and enough of your
-          Shorts have a complete first week.
-        </p>
+        <p className="text-sm text-muted">{w.tooEarly}</p>
       )}
       {related.length ? (
         <div className="space-y-2">
@@ -77,7 +77,7 @@ function Figures({ detail, insights }: { detail: VideoPerformanceDetail; insight
             <p key={insight.id} className="flex gap-2.5 rounded-block border border-border bg-surface-2/60 px-3.5 py-3 text-sm text-pretty text-muted">
               <Lightbulb aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent-soft" />
               <span>
-                <span className="font-medium text-foreground">Observed in your Shorts: </span>
+                <span className="font-medium text-foreground">{w.observed}</span>
                 {insight.statement}
               </span>
             </p>
@@ -93,43 +93,45 @@ function Figures({ detail, insights }: { detail: VideoPerformanceDetail; insight
  * and observed patterns that include this Short — never a prediction.
  */
 export function PerformancePanel({ short }: { short: ShortDetail }) {
+  const m = useMessages();
+  const w = m.shorts.performance;
   const contentId = short.performance?.content_id ?? null;
   const loadDetail = useCallback(() => (contentId ? getVideoPerformance(contentId) : Promise.resolve(null)), [contentId]);
   const { data: detail, error, loading } = useApi(loadDetail);
   const { data: insights } = useApi(getInsights);
   const onYouTube = short.status === "published" || short.status === "on_youtube";
   if (short.kind !== "short" || !onYouTube) return null;
-  const freshness = performanceFreshness(short.analytics, detail ?? null);
+  const freshness = performanceFreshness(short.analytics, detail ?? null, m.shorts);
   return (
     <Panel
       id="performance"
-      title="Performance"
+      title={w.title}
       description={freshness}
       actions={
         <>
           {short.analytics.enabled && !analyticsReady(short.analytics) ? (
             <ButtonLink href="/settings#youtube" variant="secondary" size="sm">
               <Link2 aria-hidden="true" />
-              Connect analytics
+              {w.connect}
             </ButtonLink>
           ) : null}
           {contentId ? (
             <ButtonLink href={analyticsHref(contentId)} variant="secondary" size="sm">
               <BarChart3 aria-hidden="true" />
-              Full analytics
+              {w.full}
             </ButtonLink>
           ) : null}
         </>
       }
     >
       {!contentId ? (
-        <p className="text-sm text-muted">Figures appear here once YouTube reports them for this Short.</p>
+        <p className="text-sm text-muted">{w.noFigures}</p>
       ) : loading && !detail ? (
         <p role="status" className="flex items-center gap-2 text-sm text-muted">
-          <Spinner /> Loading performance…
+          <Spinner /> {w.loading}
         </p>
       ) : error || !detail ? (
-        <InlineAlert title="Performance couldn't be loaded">{error ?? "Try again."}</InlineAlert>
+        <InlineAlert title={w.loadFailed}>{error ?? m.common.tryAgain}</InlineAlert>
       ) : (
         <Figures detail={detail} insights={insights} />
       )}

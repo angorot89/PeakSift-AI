@@ -51,8 +51,8 @@ describe("caption corrections", () => {
 
   it("checks the text and reads stored versions back", () => {
     assert.equal(textProblem("fronds"), null);
-    assert.match(textProblem("   ") ?? "", /Type/);
-    assert.match(textProblem("x".repeat(41)) ?? "", /40/);
+    assert.equal(textProblem("   "), "empty");
+    assert.equal(textProblem("x".repeat(41)), "tooLong");
     const stored = { corrections: { version: "corrections_v1", track_id: "t1", words: [{ i: 2, text: "fronds" }] } };
     const back = correctionsFromConfiguration(stored);
     assert.equal(correctionsKey(back), correctionsKey(setCorrection(NO_CORRECTIONS, 2, "fronds", "t1")));

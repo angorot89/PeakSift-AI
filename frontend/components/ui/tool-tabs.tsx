@@ -2,6 +2,7 @@
 
 import type { LucideIcon } from "lucide-react";
 import { useRef } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { tabKeyIndex } from "@/lib/menu-keys";
 
 export type TabItem<K extends string> = {
@@ -11,8 +12,6 @@ export type TabItem<K extends string> = {
   /** A small mark after the label: "on" (something is set) or "attention" (it blocks rendering). */
   mark?: "on" | "attention" | null;
 };
-
-const MARK_TEXT = { on: " (in use)", attention: " (needs attention)" } as const;
 
 /**
  * An ARIA tab list of tool groups (icon over label), in one row — or rows of four when there
@@ -32,6 +31,7 @@ export function ToolTabs<K extends string>({
   label: string;
   idBase: string;
 }) {
+  const marks = useMessages().ui.toolTabs;
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   return (
     // More than six tools wrap into rows of four, so every name shows in full.
@@ -75,9 +75,9 @@ export function ToolTabs<K extends string>({
               <>
                 <span
                   aria-hidden="true"
-                  className={`absolute top-1.5 right-1.5 size-1.5 rounded-full ${item.mark === "attention" ? "bg-warning" : "bg-accent"}`}
+                  className={`absolute top-1.5 end-1.5 size-1.5 rounded-full ${item.mark === "attention" ? "bg-warning" : "bg-accent"}`}
                 />
-                <span className="sr-only">{MARK_TEXT[item.mark]}</span>
+                <span className="sr-only">{item.mark === "attention" ? marks.attention : marks.on}</span>
               </>
             ) : null}
           </button>

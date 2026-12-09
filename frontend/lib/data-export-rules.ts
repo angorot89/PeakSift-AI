@@ -15,14 +15,15 @@ export const EXPORT_POLL_MS = 5000;
 
 export type ExportView =
   | { kind: "none" }
-  | { kind: "working"; text: string }
+  | { kind: "working"; stage: "queued" | "building" }
   | { kind: "ready"; id: string; size: number | null; until: string | null }
-  | { kind: "failed"; text: string };
+  /** The server's reason when it gave one (shown as it arrives), null otherwise. */
+  | { kind: "failed"; message: string | null };
 
 export function exportView(latest: DataExport | null): ExportView {
   if (!latest || latest.status === "expired") return { kind: "none" };
-  if (latest.status === "queued") return { kind: "working", text: "Waiting to start" };
-  if (latest.status === "building") return { kind: "working", text: "Putting your archive together" };
+  if (latest.status === "queued") return { kind: "working", stage: "queued" };
+  if (latest.status === "building") return { kind: "working", stage: "building" };
   if (latest.status === "ready") return { kind: "ready", id: latest.id, size: latest.file_size, until: latest.expires_at };
-  return { kind: "failed", text: latest.error_message || "The archive could not be made. Try again." };
+  return { kind: "failed", message: latest.error_message || null };
 }

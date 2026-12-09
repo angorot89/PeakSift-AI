@@ -3,6 +3,7 @@
 import { Clapperboard, ImageIcon, Palette, Plus, RotateCcw, Shapes, Star } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { PageHeader } from "@/components/app/page-header";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { BrandPreview, type PreviewEdit } from "@/components/app/brand/brand-preview";
 import { ColorField } from "@/components/app/brand/color-field";
 import { LogoPicker } from "@/components/app/brand/logo-picker";
@@ -31,7 +32,7 @@ import {
   type BrandLayout,
   type BrandLogo,
 } from "@/lib/brand";
-import { CORNER_LABELS, emphasisReadable, SIZE_LABELS, textOn, type LogoCorner, type LogoSize } from "@/lib/brand-rules";
+import { emphasisReadable, LOGO_CORNERS, LOGO_SIZES, textOn, type LogoCorner, type LogoSize } from "@/lib/brand-rules";
 import { getCaptionStyles, type CaptionStyles } from "@/lib/captions";
 
 type Draft = {
@@ -99,13 +100,14 @@ const same = (a: Draft, b: Draft) => JSON.stringify(toInput(a)) === JSON.stringi
 
 /** The three words creators need, explained once at the top. */
 function Glossary() {
+  const words = useMessages().brand.studio;
   const items: { icon: typeof Palette; title: string; text: string }[] = [
-    { icon: Palette, title: "Brand", text: "How your Shorts look: colours, logo, end card." },
-    { icon: Shapes, title: "Template", text: "How your Shorts are edited: captions, hook, B-roll, sound." },
-    { icon: Clapperboard, title: "Each Short", text: "Starts from them. You can still change anything." },
+    { icon: Palette, title: words.glossary.brandTitle, text: words.glossary.brandText },
+    { icon: Shapes, title: words.glossary.templateTitle, text: words.glossary.templateText },
+    { icon: Clapperboard, title: words.glossary.shortTitle, text: words.glossary.shortText },
   ];
   return (
-    <ul className="mb-8 grid gap-3 sm:grid-cols-3" aria-label="How Brand Studio works">
+    <ul className="mb-8 grid gap-3 sm:grid-cols-3" aria-label={words.howItWorks}>
       {items.map(({ icon: Icon, title, text }) => (
         <li key={title} className="flex gap-3 rounded-block border border-border bg-surface/60 p-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-control bg-surface-3 text-foreground">
@@ -134,13 +136,14 @@ function Row({ label, children, hint }: { label: string; children: ReactNode; hi
 /** One brand in the library: its colour and logo, its name, whether it is the default, and how
  * many templates use it. Pressing it opens it in the editor below. */
 function BrandCard({ brand, templates, selected, onPick }: { brand: Brand; templates: number | null; selected: boolean; onPick: () => void }) {
+  const words = useMessages().brand.studio;
   return (
     <li className="min-w-0">
       <button
         type="button"
         aria-pressed={selected}
         onClick={onPick}
-        className={`flex min-h-16 w-full items-center gap-3 rounded-block border p-3 text-left transition-[border-color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+        className={`flex min-h-16 w-full items-center gap-3 rounded-block border p-3 text-start transition-[border-color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
           selected ? "border-accent/55 bg-accent/[0.08]" : "border-border bg-surface-2/50 hover:border-border-strong hover:bg-surface-2"
         }`}
       >
@@ -161,11 +164,11 @@ function BrandCard({ brand, templates, selected, onPick }: { brand: Brand; templ
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="truncate text-sm font-semibold text-foreground">{brand.name}</span>
-            {brand.is_default ? <StatusPill tone="accent">Default</StatusPill> : null}
+            {brand.is_default ? <StatusPill tone="accent">{words.isDefault}</StatusPill> : null}
           </span>
           {templates !== null ? (
             <span className="mt-0.5 block text-caption text-subtle">
-              {templates} template{templates === 1 ? "" : "s"}
+              {words.templateCount(templates)}
             </span>
           ) : null}
         </span>
@@ -175,6 +178,8 @@ function BrandCard({ brand, templates, selected, onPick }: { brand: Brand; templ
 }
 
 export function BrandStudioView({ templates }: { templates?: ReactNode }) {
+  const m = useMessages();
+  const words = m.brand.studio;
   const toast = useToast();
   const [brands, setBrands] = useState<Brand[] | null>(null);
   const [spec, setSpec] = useState<CaptionStyles | null>(null);
@@ -234,7 +239,7 @@ export function BrandStudioView({ templates }: { templates?: ReactNode }) {
 
   const preview = useMemo(
     () => ({
-      name: draft.name.trim() || "Your brand",
+      name: draft.name.trim() || m.brand.preview.yourBrand,
       primary: draft.primary,
       accent: draft.accent,
       emphasis: draft.emphasis,
@@ -243,12 +248,12 @@ export function BrandStudioView({ templates }: { templates?: ReactNode }) {
       size: draft.size,
       endText: draft.endText.trim() || null,
     }),
-    [draft],
+    [draft, m],
   );
 
   async function save() {
     if (!draft.name.trim()) {
-      setError("Give your brand a name.");
+      setError(words.nameRequired);
       return;
     }
     setSaving(true);
@@ -262,7 +267,7 @@ export function BrandStudioView({ templates }: { templates?: ReactNode }) {
       const list = await listBrands();
       setBrands(list);
       pick(list.find((b) => b.id === result.id) ?? result);
-      toast("Brand saved");
+      toast(words.brandSaved);
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
@@ -281,7 +286,7 @@ export function BrandStudioView({ templates }: { templates?: ReactNode }) {
       else {
         setSelected(null);
       }
-      toast("Brand deleted");
+      toast(words.brandDeleted);
     } catch (failure) {
       setConfirmDelete(false);
       setError(errorMessage(failure));
@@ -290,30 +295,30 @@ export function BrandStudioView({ templates }: { templates?: ReactNode }) {
 
   const emphasisStatus = draft.emphasis
     ? emphasisReadable(draft.emphasis)
-      ? { tone: "ok" as const, text: "Readable on captions: the spoken word uses it." }
-      : { tone: "warn" as const, text: "Too dark to read as caption text, so captions keep their own colour. It still works as an accent." }
+      ? { tone: "ok" as const, text: words.emphasisReadable }
+      : { tone: "warn" as const, text: words.emphasisTooDark }
     : null;
 
   return (
     <div>
       <PageHeader
         size="hero"
-        title="Brand Studio"
-        description="How your Shorts look and how they're edited — set it up once, and every new Short can start from it."
+        title={words.title}
+        description={words.description}
       />
       <Glossary />
-      {loadError ? <InlineAlert title="Brand Studio couldn't load">{loadError}</InlineAlert> : null}
+      {loadError ? <InlineAlert title={words.loadError}>{loadError}</InlineAlert> : null}
 
       <section aria-labelledby="brand-heading" className="mb-12">
         {brands === null && !loadError ? <Skeleton className="h-96 rounded-card" /> : null}
         {brands !== null && brands.length === 0 && selected === null ? (
           <>
-            <SectionHeader id="brand-heading" title="Your brand" description="How your Shorts look. Used by your templates; changing it never alters Shorts you already made." />
+            <SectionHeader id="brand-heading" title={words.yourBrand} description={words.yourBrandText} />
             <EmptyState
               icon={Palette}
-              title="No brand yet"
-              description="Choose your colours and logo once. Your templates and Shorts can then use them."
-              action={<Button onClick={() => pick(null)}>Create your brand</Button>}
+              title={words.emptyTitle}
+              description={words.emptyText}
+              action={<Button onClick={() => pick(null)}>{words.createYourBrand}</Button>}
             />
           </>
         ) : null}
@@ -325,15 +330,15 @@ export function BrandStudioView({ templates }: { templates?: ReactNode }) {
                 <Card>
                   <SectionHeader
                     id="brand-heading"
-                    title="Your brand library"
-                    description="How your Shorts look. Changing a brand never alters Shorts you already made."
+                    title={words.libraryTitle}
+                    description={words.libraryText}
                     actions={
                       <Button variant="secondary" size="sm" onClick={() => pick(null)} disabled={selected === "new"}>
-                        <Plus aria-hidden="true" className="size-4" /> New brand
+                        <Plus aria-hidden="true" className="size-4" /> {words.newBrand}
                       </Button>
                     }
                   />
-                  <ul aria-label="Brands" className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+                  <ul aria-label={words.brands} className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
                     {brands.map((brand) => (
                       <BrandCard
                         key={brand.id}
@@ -347,21 +352,21 @@ export function BrandStudioView({ templates }: { templates?: ReactNode }) {
                 </Card>
               ) : (
                 <h2 id="brand-heading" className="sr-only">
-                  Your brand
+                  {words.yourBrand}
                 </h2>
               )}
               {selected !== null && spec && layout ? (
                 <Card>
             <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <h3 className="text-section">{selected === "new" ? "New brand" : "Edit brand"}</h3>
-                <p className="mt-1 text-sm text-muted">Colours, logo and the line on your end card.</p>
+                <h3 className="text-section">{selected === "new" ? words.newBrand : words.editBrand}</h3>
+                <p className="mt-1 text-sm text-muted">{words.editorText}</p>
               </div>
               <div className="flex items-center gap-2">
-                {dirty ? <StatusPill tone="warning">Unsaved changes</StatusPill> : null}
+                {dirty ? <StatusPill tone="warning">{words.unsaved}</StatusPill> : null}
                 {dirty && selected !== "new" ? (
                   <Button type="button" variant="secondary" size="sm" onClick={() => setDraft(saved)}>
-                    <RotateCcw aria-hidden="true" /> Reset
+                    <RotateCcw aria-hidden="true" /> {words.reset}
                   </Button>
                 ) : null}
               </div>
@@ -372,29 +377,29 @@ export function BrandStudioView({ templates }: { templates?: ReactNode }) {
                 event.preventDefault();
                 void save();
               }}
-              aria-label={selected === "new" ? "New brand" : `Brand ${saved.name}`}
+              aria-label={selected === "new" ? words.newBrand : words.brandForm(saved.name)}
             >
               <Field
                 id="brand-name"
-                label="Brand name"
+                label={words.brandName}
                 value={draft.name}
                 maxLength={60}
-                placeholder="e.g. Amine Clips"
+                placeholder={words.brandNamePlaceholder}
                 onChange={(event) => setDraft({ ...draft, name: event.target.value })}
               />
               <div className="grid gap-6 sm:grid-cols-2">
-                <ColorField label="Primary colour" hint="Your end card's background." value={draft.primary} onChange={(v) => v && setDraft({ ...draft, primary: v })} />
-                <ColorField label="Accent colour" hint="The Boxed hook's label. Defaults to the primary colour." optional value={draft.accent} fallback={draft.primary} onChange={(v) => setDraft({ ...draft, accent: v })} />
+                <ColorField label={words.primary} hint={words.primaryHint} value={draft.primary} onChange={(v) => v && setDraft({ ...draft, primary: v })} />
+                <ColorField label={words.accent} hint={words.accentHint} optional value={draft.accent} fallback={draft.primary} onChange={(v) => setDraft({ ...draft, accent: v })} />
               </div>
               <ColorField
-                label="Caption emphasis"
-                hint="The colour of the word being spoken in word-by-word captions."
+                label={words.emphasis}
+                hint={words.emphasisHint}
                 optional
                 value={draft.emphasis}
                 onChange={(v) => setDraft({ ...draft, emphasis: v })}
                 status={emphasisStatus}
               />
-              <Row label="Logo" hint="From your images. Transparent PNGs look best. Logos keep their shape and stay inside the safe area.">
+              <Row label={words.logo} hint={words.logoHint}>
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="checkerboard flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-block border border-border">
                     {draft.logo ? (
@@ -404,33 +409,33 @@ export function BrandStudioView({ templates }: { templates?: ReactNode }) {
                       <ImageIcon aria-hidden="true" className="size-5 text-subtle" />
                     )}
                   </span>
-                  <span className="min-w-0 truncate text-sm text-muted">{draft.logo ? draft.logo.name : "No logo"}</span>
+                  <span className="min-w-0 truncate text-sm text-muted">{draft.logo ? draft.logo.name : words.noLogo}</span>
                   <Button type="button" variant="secondary" size="sm" onClick={() => setPicker(true)}>
-                    {draft.logo ? "Change logo" : "Choose logo"}
+                    {draft.logo ? words.changeLogo : words.chooseLogo}
                   </Button>
                   {draft.logo ? (
                     <Button type="button" variant="ghost" size="sm" onClick={() => setDraft({ ...draft, logo: null })}>
-                      Remove
+                      {words.remove}
                     </Button>
                   ) : null}
                 </div>
               </Row>
               {draft.logo ? (
                 <div className="grid gap-6 sm:grid-cols-2">
-                  <Row label="Corner">
+                  <Row label={words.corner}>
                     <SegmentedControl
-                      label="Logo corner"
+                      label={words.logoCorner}
                       size="sm"
-                      options={(Object.keys(CORNER_LABELS) as LogoCorner[]).map((c) => ({ value: c, label: CORNER_LABELS[c] }))}
+                      options={LOGO_CORNERS.map((c) => ({ value: c, label: m.brand.corners[c] }))}
                       value={draft.corner}
                       onChange={(corner) => setDraft({ ...draft, corner })}
                     />
                   </Row>
-                  <Row label="Size">
+                  <Row label={words.size}>
                     <SegmentedControl
-                      label="Logo size"
+                      label={words.logoSize}
                       size="sm"
-                      options={(Object.keys(SIZE_LABELS) as LogoSize[]).map((s) => ({ value: s, label: SIZE_LABELS[s] }))}
+                      options={LOGO_SIZES.map((s) => ({ value: s, label: m.brand.sizes[s] }))}
                       value={draft.size}
                       onChange={(size) => setDraft({ ...draft, size })}
                     />
@@ -439,10 +444,10 @@ export function BrandStudioView({ templates }: { templates?: ReactNode }) {
               ) : null}
               <Field
                 id="brand-end-text"
-                label="End-card line (optional)"
+                label={words.endLine}
                 value={draft.endText}
                 maxLength={40}
-                placeholder="e.g. Follow for more"
+                placeholder={words.endLinePlaceholder}
                 onChange={(event) => setDraft({ ...draft, endText: event.target.value })}
               />
               <label className="flex min-h-11 items-center gap-3 text-sm text-foreground">
@@ -453,24 +458,24 @@ export function BrandStudioView({ templates }: { templates?: ReactNode }) {
                   className="size-5 accent-[var(--color-accent)]"
                 />
                 <span className="inline-flex items-center gap-1.5">
-                  <Star aria-hidden="true" className="size-4 text-accent-soft" /> Use as my default brand
+                  <Star aria-hidden="true" className="size-4 text-accent-soft" /> {words.useAsDefault}
                 </span>
               </label>
-              {error ? <InlineAlert title="That didn't work">{error}</InlineAlert> : null}
+              {error ? <InlineAlert title={m.common.thatDidNotWork}>{error}</InlineAlert> : null}
               <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
                 <Button type="submit" disabled={saving || (!dirty && selected !== "new")}>
-                  {saving ? "Saving…" : selected === "new" ? "Create brand" : "Save brand"}
+                  {saving ? m.common.saving : selected === "new" ? words.createBrand : words.saveBrand}
                 </Button>
                 <p className="text-caption text-subtle" role="status">
-                  {dirty ? "Unsaved changes" : selected === "new" ? "" : "Saved"}
+                  {dirty ? words.unsaved : selected === "new" ? "" : m.common.saved}
                 </p>
                 {selected !== "new" ? (
-                  <Button type="button" variant="ghost" size="sm" className="ml-auto text-rose-300" onClick={() => setConfirmDelete(true)}>
-                    Delete brand
+                  <Button type="button" variant="ghost" size="sm" className="ms-auto text-rose-300" onClick={() => setConfirmDelete(true)}>
+                    {words.deleteBrand}
                   </Button>
                 ) : brands && brands.length > 0 ? (
-                  <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={() => pick(brands[0])}>
-                    Cancel
+                  <Button type="button" variant="ghost" size="sm" className="ms-auto" onClick={() => pick(brands[0])}>
+                    {m.common.cancel}
                   </Button>
                 ) : null}
               </div>
@@ -482,9 +487,9 @@ export function BrandStudioView({ templates }: { templates?: ReactNode }) {
               <aside aria-labelledby="preview-heading" className="xl:sticky xl:top-6 xl:self-start">
                 <Card>
                   <h2 id="preview-heading" className="text-section">
-                    Live preview
+                    {words.livePreview}
                   </h2>
-                  <p className="mt-1 mb-4 text-sm text-muted">How your brand looks on a Short. The rendered Short is the final result.</p>
+                  <p className="mt-1 mb-4 text-sm text-muted">{words.livePreviewText}</p>
                   <BrandPreview spec={spec} layout={layout} brand={preview} edit={SAMPLE_EDIT} />
                 </Card>
               </aside>
@@ -504,20 +509,20 @@ export function BrandStudioView({ templates }: { templates?: ReactNode }) {
       <Dialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}
-        title={`Delete “${saved.name}”?`}
-        description="Shorts you already made keep their look. Templates using this brand will have no brand."
+        title={m.brand.library.deleteTitle(saved.name)}
+        description={words.deleteText}
         footer={
           <>
             <Button variant="secondary" onClick={() => setConfirmDelete(false)}>
-              Keep it
+              {m.brand.library.keepIt}
             </Button>
             <Button variant="danger" onClick={() => void remove()}>
-              Delete brand
+              {words.deleteBrand}
             </Button>
           </>
         }
       >
-        <p className="text-sm text-muted">This can&apos;t be undone.</p>
+        <p className="text-sm text-muted">{m.brand.library.cannotUndo}</p>
       </Dialog>
     </div>
   );

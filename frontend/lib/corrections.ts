@@ -15,11 +15,12 @@ const TRAILING = /[.,!?;:…،؟]+$/u;
 /** The server's cleaning: whitespace collapsed. */
 export const cleanText = (text: string) => text.split(/\s+/).filter(Boolean).join(" ");
 
-/** Why a correction cannot be used, or null. */
-export function textProblem(text: string): string | null {
+/** Why a correction cannot be used (empty, or longer than `MAX_TEXT_CHARS`), or null. */
+export type TextProblem = "empty" | "tooLong";
+export function textProblem(text: string): TextProblem | null {
   const clean = cleanText(text);
-  if (!clean) return "Type the word as it should read.";
-  if ([...clean].length > MAX_TEXT_CHARS) return `Keep it to ${MAX_TEXT_CHARS} characters.`;
+  if (!clean) return "empty";
+  if ([...clean].length > MAX_TEXT_CHARS) return "tooLong";
   return null;
 }
 

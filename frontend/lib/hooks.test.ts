@@ -1,7 +1,8 @@
 // Run with: npm test (node's built-in test runner; no extra dependencies).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { hookTargets, langOf, methodLabel, noteText } from "./hooks-rules.ts";
+import { hookTargets, kindLabel, langOf, methodLabel, noteText } from "./hooks-rules.ts";
+import { morocco as frenchMorocco } from "./i18n/fr/morocco.ts";
 
 describe("hook languages", () => {
   it("always starts from the clip's own words, never forcing Darija", () => {
@@ -25,5 +26,14 @@ describe("hook languages", () => {
     assert.equal(langOf({ language: "darija", script: "latin" }), undefined);
     assert.equal(noteText(null), null);
     assert.match(noteText("unavailable") ?? "", /isn't available/);
+  });
+  it("names targets, kinds and methods in the interface language, keeping the honesty labels", () => {
+    const words = frenchMorocco.hooks;
+    const base = { text: "x", kind: "question" as const, language: "darija", script: "latin" as const, source: "x", meaning: null };
+    assert.equal(hookTargets("ma", null, words)[0].label, "Depuis votre clip");
+    assert.match(methodLabel({ ...base, method: "transliteration" }, words), /vérifiez l’orthographe/);
+    assert.match(methodLabel({ ...base, method: "local_ai" }, words), /vérifiez qu’elle dit la même chose/);
+    assert.match(noteText("unsupported", words) ?? "", /Darija ne vient que des mots que vous avez dits/);
+    assert.equal(kindLabel("lesson", words), "Leçon");
   });
 });

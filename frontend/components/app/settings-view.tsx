@@ -46,10 +46,10 @@ export function SettingsView() {
   const words = m.settings.youtube;
   const outcome = useMemo(() => {
     const query = new URLSearchParams(params.toString());
-    const youtube = connectionOutcome(query);
+    const youtube = connectionOutcome(query, m.publishing);
     if (youtube) return { ...youtube, title: youtube.ok ? words.connected : words.notConnected };
-    return analyticsOutcome(query);
-  }, [params, words]);
+    return analyticsOutcome(query, m.analytics.rules);
+  }, [params, words, m.publishing, m.analytics.rules]);
   const { data, error, loading, reload } = useApi(getYouTubeStatus);
   // Connected from a Short or the editor: go back there. A failure stays here, with a way back.
   const stored = useSyncExternalStore(noSubscription, peekReturnPath, () => null);

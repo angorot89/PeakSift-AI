@@ -42,12 +42,14 @@ export function formatVisualDuration(seconds: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
-/** "Portrait", "Landscape" or "Square" (within 5 %), for cards. */
-export function orientationLabel(asset: Pick<VisualAsset, "width" | "height">): string {
+export type Orientation = "landscape" | "portrait" | "square";
+
+/** Portrait, landscape or square (within 5 %), for cards (the component words it). */
+export function orientationOf(asset: Pick<VisualAsset, "width" | "height">): Orientation {
   const ratio = asset.width / asset.height;
-  if (ratio > 1.05) return "Landscape";
-  if (ratio < 0.95) return "Portrait";
-  return "Square";
+  if (ratio > 1.05) return "landscape";
+  if (ratio < 0.95) return "portrait";
+  return "square";
 }
 
 /** The same rule as the API's search: every word must appear in the name, description or
@@ -76,6 +78,7 @@ export function chooserFilter(replacingMode: string | null): VisualFilter {
   return replacingMode === "overlay" ? "image" : "all";
 }
 
-export function chooserHint(replacingMode: string | null): string | null {
-  return replacingMode === "overlay" ? "Overlays use images. Choosing a video turns this visual into picture-in-picture." : null;
+/** Whether the chooser explains that overlays use images (replacing an overlay's asset). */
+export function chooserOverlayHint(replacingMode: string | null): boolean {
+  return replacingMode === "overlay";
 }

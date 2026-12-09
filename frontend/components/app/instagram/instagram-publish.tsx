@@ -3,6 +3,7 @@
 import { CalendarClock, RotateCcw, Send } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { ScheduledPost } from "@/components/app/schedule/scheduled-post";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
@@ -39,6 +40,8 @@ export function InstagramPublish({
   /** Called once with the new post when the creator publishes or schedules it. */
   onPosted?: (job: PublishJob) => void;
 }) {
+  const words = useMessages().publishing;
+  const w = words.instagram;
   const [panel, setPanel] = useState<PublishPanel | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [job, setJob] = useState<PublishJob | null>(null);
@@ -60,11 +63,11 @@ export function InstagramPublish({
     };
   }, [editId]);
 
-  if (loadError) return <InlineAlert title="Instagram is unavailable right now">{loadError}</InlineAlert>;
+  if (loadError) return <InlineAlert title={w.unavailable}>{loadError}</InlineAlert>;
   if (!panel) {
     return (
       <div role="status" className="flex items-center gap-2 text-sm text-muted">
-        <Spinner /> Loading…
+        <Spinner /> {words.loading}
       </div>
     );
   }
@@ -73,19 +76,17 @@ export function InstagramPublish({
     return (
       <InlineAlert
         tone="info"
-        title={reconnect ? "Reconnect your Instagram account" : "Connect an Instagram account"}
-        action={<ButtonLink href="/settings#instagram">{reconnect ? "Reconnect" : "Connect"} in Settings</ButtonLink>}
+        title={reconnect ? w.reconnectTitle : w.connectTitle}
+        action={<ButtonLink href="/settings#instagram">{reconnect ? words.reconnectInSettings : words.connectInSettings}</ButtonLink>}
       >
-        {reconnect
-          ? "Instagram no longer accepts PeakSift's access. Connect again, then come back to this Short."
-          : "Connect your Instagram professional account once in Settings, then come back to this Short."}
+        {reconnect ? w.reconnectText : w.connectText}
       </InlineAlert>
     );
   }
   if (!panel.edit_ready) {
     return (
-      <InlineAlert tone="info" title="This Short is not rendered yet">
-        Render it first; only a finished Short can be posted.
+      <InlineAlert tone="info" title={words.notRenderedTitle}>
+        {words.notRenderedText}
       </InlineAlert>
     );
   }
@@ -94,9 +95,9 @@ export function InstagramPublish({
       <div className="space-y-4">
         <ScheduledPost job={job} onChange={setJob} onCancelled={() => setJob(null)} />
         <p className="text-small text-muted">
-          It goes to Instagram as a public Reel with the caption you reviewed.{" "}
+          {w.scheduledNote}{" "}
           <Link href="/schedule" className="text-accent-soft underline underline-offset-2 hover:text-foreground">
-            Open the schedule
+            {words.openSchedule}
           </Link>
         </p>
       </div>
@@ -126,6 +127,9 @@ function ReelForm({
   initialWhen?: string;
   onPublished: (job: PublishJob) => void;
 }) {
+  const m = useMessages();
+  const words = m.publishing;
+  const w = words.instagram;
   const id = useId();
   const [caption, setCaption] = useState(panel.defaults.description);
   const [later, setLater] = useState(Boolean(initialWhen));
@@ -133,10 +137,10 @@ function ReelForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const problems = instagramProblems(caption, durationSeconds);
-  const whenProblem = later ? timeProblem(when, new Date()) : null;
+  const problems = instagramProblems(caption, durationSeconds, words);
+  const whenProblem = later ? timeProblem(when, new Date(), m.schedule) : null;
   const valid = Object.keys(problems).length === 0 && !whenProblem;
-  const counts = captionCounts(caption);
+  const counts = captionCounts(caption, words);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -156,14 +160,15 @@ function ReelForm({
     <form onSubmit={submit} className="space-y-5" noValidate>
       {panel.connection?.account_title ? (
         <p className="text-sm text-muted">
-          Posting as <span dir="auto" className="font-medium text-foreground">{panel.connection.account_title}</span>
+          {words.postingAs}
+          <span dir="auto" className="font-medium text-foreground">{panel.connection.account_title}</span>
         </p>
       ) : null}
 
       <div className="space-y-1.5">
         <div className="flex items-baseline justify-between gap-2">
           <label htmlFor={`${id}-caption`} className="text-sm font-medium">
-            Caption
+            {words.caption}
           </label>
           <span className={`tabular text-xs ${problems.caption ? "text-rose-300" : "text-subtle"}`}>
             {caption.trim().length} / {INSTAGRAM_CAPTION_MAX}
@@ -180,12 +185,12 @@ function ReelForm({
           className={textareaClasses}
         />
         <p id={`${id}-caption-hint`} className={`text-xs ${problems.caption ? "text-rose-300" : "text-muted"}`}>
-          {problems.caption ?? (counts || "Up to 30 hashtags and 20 mentions. You can leave it empty.")}
+          {problems.caption ?? (counts || w.captionHint)}
         </p>
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">When</legend>
+        <legend className="text-sm font-medium">{words.when}</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {[false, true].map((value) => (
             <label key={String(value)} className={choice}>
@@ -196,14 +201,14 @@ function ReelForm({
                 onChange={() => setLater(value)}
                 className="accent-[var(--color-accent)]"
               />
-              {value ? "Schedule for later" : "Post now"}
+              {value ? words.scheduleLater : words.postNow}
             </label>
           ))}
         </div>
         {later ? (
           <div className="space-y-1.5">
             <label htmlFor={`${id}-when-time`} className="block text-xs text-muted">
-              Date and time, in your local time
+              {words.dateTime}
             </label>
             <input
               id={`${id}-when-time`}
@@ -218,25 +223,26 @@ function ReelForm({
         ) : null}
       </fieldset>
 
-      {problems.duration ? <InlineAlert title="Not a length Instagram accepts">{problems.duration}</InlineAlert> : null}
+      {problems.duration ? <InlineAlert title={w.badLengthTitle}>{problems.duration}</InlineAlert> : null}
 
-      <InlineAlert tone="info" title="Before you post">
-        The Reel is <strong className="font-medium text-foreground">public</strong> on your professional account and may
-        appear in your feed — Instagram has no private option for posts made this way. Instagram processes the video
-        first; PeakSift posts it as soon as it is ready, usually within a few minutes. PeakSift cannot edit or delete the
-        Reel afterwards — use Instagram for that.
+      <InlineAlert tone="info" title={words.beforeYouPost}>
+        {w.beforeStart}
+        <strong className="font-medium text-foreground">{w.beforePublic}</strong>
+        {w.beforeEnd}
       </InlineAlert>
 
       <FormError>{error}</FormError>
       <Button type="submit" disabled={!valid || busy} className="w-full sm:w-auto">
         {later ? <CalendarClock aria-hidden="true" /> : <Send aria-hidden="true" />}
-        {busy ? (later ? "Scheduling…" : "Starting…") : later ? "Schedule public Reel" : "Post public Reel"}
+        {busy ? (later ? words.scheduling : words.starting) : later ? w.schedule : w.post}
       </Button>
     </form>
   );
 }
 
 function InstagramJob({ job, onChange, onNew }: { job: PublishJob; onChange: (job: PublishJob) => void; onNew: () => void }) {
+  const words = useMessages().publishing;
+  const w = words.instagram;
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const refresh = useCallback(async () => {
@@ -247,7 +253,7 @@ function InstagramJob({ job, onChange, onNew }: { job: PublishJob; onChange: (jo
     }
   }, [job.id, onChange]);
   usePolling(isActive(job) || isFollowing(job), refresh, job.id);
-  const stage = instagramStage(job);
+  const stage = instagramStage(job, words);
 
   async function retry() {
     setRetrying(true);
@@ -269,21 +275,21 @@ function InstagramJob({ job, onChange, onNew }: { job: PublishJob; onChange: (jo
           {stage.label}
         </span>
       </p>
-      {job.error_message && stage.tone === "attention" ? <InlineAlert title="What happened">{job.error_message}</InlineAlert> : null}
+      {job.error_message && stage.tone === "attention" ? <InlineAlert title={words.whatHappened}>{job.error_message}</InlineAlert> : null}
       {job.status === "published" && job.simulated ? (
-        <p className="text-small text-muted">This server uses a simulated Instagram: nothing was posted.</p>
+        <p className="text-small text-muted">{w.simulated}</p>
       ) : null}
       <FormError>{error}</FormError>
       <div className="flex flex-wrap gap-2">
         {job.retryable ? (
           <Button variant="secondary" onClick={retry} disabled={retrying}>
             <RotateCcw aria-hidden="true" />
-            {retrying ? "Retrying…" : "Try again"}
+            {retrying ? words.retrying : w.tryAgain}
           </Button>
         ) : null}
         {stage.tone !== "working" ? (
           <Button variant="ghost" onClick={onNew}>
-            Post again with another caption
+            {w.postAgain}
           </Button>
         ) : null}
       </div>

@@ -4,6 +4,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { CheckCircle2, Clapperboard, Download, MoreHorizontal, RotateCcw, Wand2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { Menu, type MenuItem } from "@/components/ui/menu";
@@ -13,7 +14,7 @@ import { ApiError, errorMessage } from "@/lib/api";
 import {
   CLIP_STAGES,
   clipDownloadUrl,
-  friendlyClipError,
+  clipErrorKind,
   generateClip,
   getClip,
   isClipActive,
@@ -45,6 +46,8 @@ type Props = {
  * on screen (e.g. a poll that started before Retry) are ignored.
  */
 export function ClipRenderControls({ projectId, videoId, runId, candidate, initialClip, onChange, secondary }: Props) {
+  const m = useMessages();
+  const words = m.project.clipRender;
   const { setUser } = useAuth();
   const router = useRouter();
   const [clip, setClip] = useState<GeneratedClip | null>(initialClip ?? null);
@@ -142,14 +145,14 @@ export function ClipRenderControls({ projectId, videoId, runId, candidate, initi
     primary = (
       <Button size="sm" disabled>
         <Wand2 aria-hidden="true" />
-        Create Short
+        {words.createShort}
       </Button>
     );
   } else if (clip === null) {
     primary = (
       <Button size="sm" onClick={createShort} disabled={busy || dismissed}>
         <Wand2 aria-hidden="true" />
-        {busy ? "Starting…" : "Create Short"}
+        {busy ? words.starting : words.createShort}
       </Button>
     );
     cutOnly = !dismissed && !busy;
@@ -157,15 +160,15 @@ export function ClipRenderControls({ projectId, videoId, runId, candidate, initi
     primary = (
       <Button size="sm" onClick={retry} disabled={busy}>
         <RotateCcw aria-hidden="true" />
-        {busy ? "Retrying…" : "Try again"}
+        {busy ? words.retrying : m.common.tryAgain}
       </Button>
     );
     status = (
       <InlineAlert
         tone={clip.status === "failed" ? "danger" : "warning"}
-        title={clip.status === "failed" ? "This clip couldn't be prepared" : "Preparing the clip stalled"}
+        title={clip.status === "failed" ? words.failed : words.stalled}
       >
-        {clip.status === "failed" ? friendlyClipError(clip) : "The work stopped responding. Try again to continue."}
+        {clip.status === "failed" ? m.project.clipErrors[clipErrorKind(clip)] : words.stalledText}
       </InlineAlert>
     );
   } else {
@@ -173,15 +176,15 @@ export function ClipRenderControls({ projectId, videoId, runId, candidate, initi
     primary = (
       <ButtonLink href={createHref(projectId, clip.id)} size="sm">
         <Wand2 aria-hidden="true" />
-        Create Short
+        {words.createShort}
       </ButtonLink>
     );
     if (isClipActive(clip.status)) {
       status = (
         <WorkingState
-          label={clip.status === "queued" ? "Waiting to start" : "Cutting the clip"}
+          label={clip.status === "queued" ? words.waiting : words.cutting}
           progress={clip.status === "queued" ? null : clip.progress_percent}
-          progressLabel="Clip progress"
+          progressLabel={words.progress}
         />
       );
     } else {
@@ -189,14 +192,14 @@ export function ClipRenderControls({ projectId, videoId, runId, candidate, initi
       status = (
         <p className="flex items-center gap-1.5 text-xs text-muted">
           <CheckCircle2 aria-hidden="true" className="size-3.5 text-success" />
-          Clip ready · {formatDuration(clip.duration_seconds)}
+          {words.ready(formatDuration(clip.duration_seconds))}
         </p>
       );
     }
   }
 
   return (
-    <div className="mt-4 space-y-3" role="group" aria-label={`Actions for ${candidate.title}`}>
+    <div className="mt-4 space-y-3" role="group" aria-label={words.actionsFor(candidate.title)}>
       <div className="flex flex-wrap items-center gap-2">
         {primary}
         {secondary}
@@ -205,16 +208,17 @@ export function ClipRenderControls({ projectId, videoId, runId, candidate, initi
         ) : null}
       </div>
       {status}
-      {error ? <InlineAlert title="That didn't work">{error}</InlineAlert> : null}
+      {error ? <InlineAlert title={m.common.thatDidNotWork}>{error}</InlineAlert> : null}
     </div>
   );
 }
 
 function MoreActions({ onCutOnly, downloadUrl }: { onCutOnly?: () => void; downloadUrl?: string }) {
+  const words = useMessages().project.clipRender;
   const items: MenuItem[] = [];
-  if (onCutOnly) items.push({ label: "Only cut the clip", icon: Clapperboard, onSelect: onCutOnly });
-  if (downloadUrl) items.push({ label: "Download the clip (MP4)", icon: Download, onSelect: () => download(downloadUrl) });
-  return <Menu label="More actions" trigger={<MoreHorizontal aria-hidden="true" />} items={items} />;
+  if (onCutOnly) items.push({ label: words.cutOnly, icon: Clapperboard, onSelect: onCutOnly });
+  if (downloadUrl) items.push({ label: words.download, icon: Download, onSelect: () => download(downloadUrl) });
+  return <Menu label={words.more} trigger={<MoreHorizontal aria-hidden="true" />} items={items} />;
 }
 
 /** Starts a download of an owner-only file (the session cookie goes with it). */

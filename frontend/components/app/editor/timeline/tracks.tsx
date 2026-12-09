@@ -4,6 +4,7 @@ import { Captions, ImageIcon, Music, Plus, Sparkles, Type, Zap, type LucideIcon 
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { Waveform } from "@/components/app/editor/audio-timeline";
 import { TimelineTrack, useTimelineScale } from "@/components/app/editor/timeline/timeline";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { cueAt, type PreviewCue } from "@/lib/caption-timing";
 import {
   captionRegions,
@@ -72,6 +73,7 @@ export function ItemBlock({
   children?: ReactNode;
 }) {
   const { duration, width } = useTimelineScale();
+  const words = useMessages().editor.timeline;
   const edit = actions.editFor?.(item) ?? null;
   const [ghost, setGhost] = useState<Ghost | null>(null);
   const ghostRef = useRef<Ghost | null>(null);
@@ -84,12 +86,12 @@ export function ItemBlock({
   const vertical = lanes === 2 ? (item.lane === 0 ? "top-1 h-[calc(50%-0.375rem)]" : "bottom-1 h-[calc(50%-0.375rem)]") : "inset-y-1.5";
   // (On touch screens the rows are taller, so each lane stays at least 44 px high.)
   const timing = item.kind === "sfx" ? timecode(shown.start) : timeRange(shown.start, shown.end);
-  const label = `${item.label === item.name ? item.label : `${item.label}: ${item.name}`}, ${timeRange(item.start, item.end)}`;
+  const label = `${item.label === item.name ? item.label : words.itemLabel(item.label, item.name)}, ${timeRange(item.start, item.end)}`;
   const hint = edit
     ? edit.edges.move
-      ? `. Drag to move${edit.edges.end ? " or drag its edges to change the timing" : ""}; arrow keys move it${edit.edges.end ? ", Alt + arrows change its end" : ""}${edit.remove ? ", Delete removes it" : ""}.`
+      ? `${words.dragMove}${edit.edges.end ? words.dragEdges : ""}${words.arrowsMove}${edit.edges.end ? words.altArrows : ""}${edit.remove ? words.deleteRemoves : ""}.`
       : edit.edges.end
-        ? ". Drag its end, or use the arrow keys, to change how long it lasts."
+        ? words.dragEnd
         : ""
     : "";
 
@@ -124,7 +126,7 @@ export function ItemBlock({
     ghostRef.current = null;
     setGhost(null);
     if (!d?.moved || !g || !edit) return;
-    if (g.problem) actions.onMessage?.(`${g.problem} It went back to where it was.`);
+    if (g.problem) actions.onMessage?.(words.wentBack(g.problem));
     else edit.commit(roundTime(g.start), roundTime(g.end));
   }
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
@@ -167,7 +169,7 @@ export function ItemBlock({
       className="pointer-events-none absolute -top-7 z-40 -translate-x-1/2 rounded-md border border-border-strong bg-surface-3 px-1.5 py-0.5 text-[0.6875rem] font-medium whitespace-nowrap text-foreground opacity-0 shadow-raised transition-opacity duration-150 peer-hover:opacity-100 peer-focus-visible:opacity-100"
       style={{ left: `${left + (item.kind === "sfx" ? 0 : span / 2)}%` }}
     >
-      {itemTooltip(item, duration)}
+      {itemTooltip(item, duration, words.fullShort)}
     </span>
   );
   const bubble = ghost ? (
@@ -178,7 +180,7 @@ export function ItemBlock({
       }`}
       style={{ left: `${left + span / 2}%` }}
     >
-      {ghost.problem ? "Overlaps" : timing}
+      {ghost.problem ? words.overlaps : timing}
     </span>
   ) : null;
   const guide =
@@ -227,7 +229,7 @@ export function ItemBlock({
       <button
         {...common}
         {...handlers}
-        className={`peer group absolute z-10 flex min-w-1.5 touch-none items-center data-[active=true]:shadow-[0_0_0_1px_rgb(255_255_255/0.35),0_0_16px_-4px_currentColor] data-[active=true]:brightness-125 gap-1.5 overflow-hidden rounded-control border px-2 text-left text-caption font-medium whitespace-nowrap transition-[box-shadow,filter] duration-150 outline-none hover:brightness-125 focus-visible:ring-2 focus-visible:ring-accent ${vertical} ${
+        className={`peer group absolute z-10 flex min-w-1.5 touch-none items-center data-[active=true]:shadow-[0_0_0_1px_rgb(255_255_255/0.35),0_0_16px_-4px_currentColor] data-[active=true]:brightness-125 gap-1.5 overflow-hidden rounded-control border px-2 text-start text-caption font-medium whitespace-nowrap transition-[box-shadow,filter] duration-150 outline-none hover:brightness-125 focus-visible:ring-2 focus-visible:ring-accent ${vertical} ${
           ghost?.problem ? "border-danger bg-danger/25 text-rose-50" : KIND_STYLE[item.kind]
         } ${selected || ghost ? "ring-2 ring-accent ring-offset-1 ring-offset-surface" : ""} ${ghost ? "shadow-raised" : ""} ${
           edit?.edges.move ? "cursor-grab active:cursor-grabbing" : ""
@@ -294,29 +296,57 @@ function ItemsTrack({
 }
 
 export function OpeningTrack({ items, actions, onAdd }: { items: TimelineItem[]; actions: TrackActions; onAdd: () => void }) {
-  return <ItemsTrack label="Opening" icon={Type} items={items} actions={actions} empty={{ text: "No hook", action: "Add a hook", onAction: onAdd }} />;
+  const words = useMessages().editor.timeline;
+  return (
+    <ItemsTrack
+      label={words.tracks.opening}
+      icon={Type}
+      items={items}
+      actions={actions}
+      empty={{ text: words.empty.noHook, action: words.empty.addHook, onAction: onAdd }}
+    />
+  );
 }
 
 export function VisualsTrack({ items, actions, onAdd }: { items: TimelineItem[]; actions: TrackActions; onAdd: () => void }) {
   const twoLanes = items.some((i) => i.lane === 1) && items.some((i) => i.lane === 0);
+  const words = useMessages().editor.timeline;
   return (
     <ItemsTrack
-      label="Visuals"
+      label={words.tracks.visuals}
       icon={ImageIcon}
       items={items}
       lanes={twoLanes ? 2 : 1}
       actions={actions}
-      empty={{ text: "No visuals added", action: "Add visual", onAction: onAdd }}
+      empty={{ text: words.empty.noVisuals, action: words.empty.addVisual, onAction: onAdd }}
     />
   );
 }
 
 export function EffectsTrack({ items, actions, onAdd }: { items: TimelineItem[]; actions: TrackActions; onAdd: () => void }) {
-  return <ItemsTrack label="Effects" icon={Zap} items={items} actions={actions} empty={{ text: "No effects", action: "Add effect", onAction: onAdd }} />;
+  const words = useMessages().editor.timeline;
+  return (
+    <ItemsTrack
+      label={words.tracks.effects}
+      icon={Zap}
+      items={items}
+      actions={actions}
+      empty={{ text: words.empty.noEffects, action: words.empty.addEffect, onAction: onAdd }}
+    />
+  );
 }
 
 export function SoundTrack({ items, actions, onAdd }: { items: TimelineItem[]; actions: TrackActions; onAdd: () => void }) {
-  return <ItemsTrack label="Sound" icon={Sparkles} items={items} actions={actions} empty={{ text: "No sound effects", action: "Add effect", onAction: onAdd }} />;
+  const words = useMessages().editor.timeline;
+  return (
+    <ItemsTrack
+      label={words.tracks.sound}
+      icon={Sparkles}
+      items={items}
+      actions={actions}
+      empty={{ text: words.empty.noSoundEffects, action: words.empty.addSoundEffect, onAction: onAdd }}
+    />
+  );
 }
 
 export function MusicTrack({
@@ -330,15 +360,16 @@ export function MusicTrack({
   actions: TrackActions;
   onAdd: () => void;
 }) {
+  const words = useMessages().editor.timeline;
   return (
-    <TimelineTrack label="Music" icon={Music}>
+    <TimelineTrack label={words.tracks.music} icon={Music}>
       {item ? (
         <ItemBlock item={item} selected={actions.selectedId === item.id} actions={actions}>
           {peaks?.length ? <Waveform peaks={peaks} className="absolute inset-x-1 inset-y-1.5 w-auto text-emerald-300/60" /> : null}
           <span className="relative truncate">{item.label}</span>
         </ItemBlock>
       ) : (
-        <EmptyLane text="No music" action="Add music" onAction={onAdd} />
+        <EmptyLane text={words.empty.noMusic} action={words.empty.addMusic} onAction={onAdd} />
       )}
     </TimelineTrack>
   );
@@ -386,10 +417,11 @@ export function CaptionsTrack({
   onAdd: () => void;
 }) {
   const { duration, seek } = useTimelineScale();
+  const words = useMessages().editor.timeline;
   if (!enabled) {
     return (
-      <TimelineTrack label="Captions" icon={Captions}>
-        <EmptyLane text="Captions off" action="Turn on captions" onAction={onAdd} />
+      <TimelineTrack label={words.tracks.captions} icon={Captions}>
+        <EmptyLane text={words.empty.captionsOff} action={words.empty.turnOnCaptions} onAction={onAdd} />
       </TimelineTrack>
     );
   }
@@ -406,12 +438,12 @@ export function CaptionsTrack({
     onSelect();
   };
   return (
-    <TimelineTrack label="Captions" icon={Captions}>
+    <TimelineTrack label={words.tracks.captions} icon={Captions}>
       <button
         type="button"
         data-timeline-item="captions"
         aria-pressed={selected}
-        aria-label={`Captions: ${(cues ?? []).length} lines${timed ? ", timed word by word" : ""}`}
+        aria-label={`${words.captionLines((cues ?? []).length)}${timed ? words.wordByWord : ""}`}
         onClick={showLine}
         className={`absolute inset-0 z-10 rounded-control outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset ${selected ? "bg-white/[0.04]" : ""}`}
       >
@@ -440,7 +472,7 @@ export function CaptionsTrack({
           />
         ))}
         {timed ? <WordTicks cues={lines} /> : null}
-        {cues === null ? <span className="absolute inset-y-0 left-2 flex items-center text-caption text-subtle">Loading captions…</span> : null}
+        {cues === null ? <span className="absolute inset-y-0 left-2 flex items-center text-caption text-subtle">{words.loadingCaptions}</span> : null}
       </button>
     </TimelineTrack>
   );

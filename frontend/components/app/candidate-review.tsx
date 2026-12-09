@@ -2,6 +2,7 @@
 
 import { Bookmark, BookmarkCheck, ChevronDown, EyeOff, Film, Play, Search, SearchX, Star, Undo2, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { MediaFrame } from "@/components/ui/media-frame";
 import { ClipRenderControls } from "@/components/app/clip-render-controls";
 import { EmptyState, ErrorState } from "@/components/app/states";
@@ -23,21 +24,15 @@ import type { GeneratedClip } from "@/lib/clips";
 import { formatDuration, formatTimestamp } from "@/lib/format";
 import { MOMENT_FILTERS, emptyMoments, momentCount, momentQuery, type MomentFilter } from "@/lib/moments";
 import { videoContentUrl } from "@/lib/videos";
-import { categoryLabel } from "@/lib/moments";
+import { momentCategory } from "@/lib/moments";
 import { momentLabel } from "@/lib/workspace";
 
-const DIMENSIONS: Array<{ key: keyof ClipCandidate["scores"]; label: string }> = [
-  { key: "hook", label: "Hook" },
-  { key: "entertainment", label: "Entertainment" },
-  { key: "clarity", label: "Clarity" },
-  { key: "payoff", label: "Payoff" },
-  { key: "completeness", label: "Completeness" },
-];
+const DIMENSIONS: Array<keyof ClipCandidate["scores"]> = ["hook", "entertainment", "clarity", "payoff", "completeness"];
 
 const LABEL_STYLES = {
-  "Top pick": "bg-accent/15 text-accent-soft",
-  "Strong moment": "bg-sky-400/10 text-sky-200",
-  "Worth reviewing": "bg-surface-3 text-muted",
+  topPick: "bg-accent/15 text-accent-soft",
+  strongMoment: "bg-sky-400/10 text-sky-200",
+  worthReviewing: "bg-surface-3 text-muted",
 } as const;
 
 /** Plays only [start, end] of the owner-only source stream; pauses at the end. */
@@ -52,6 +47,7 @@ function ClipPreview({
   end: number;
   title: string;
 }) {
+  const words = useMessages().project.moments;
   const ref = useRef<HTMLVideoElement>(null);
 
   function clampToRange() {
@@ -68,8 +64,8 @@ function ClipPreview({
   return (
     <MediaFrame
       icon={Film}
-      label="Source preview"
-      meta={`${formatTimestamp(start)} – ${formatTimestamp(end)} of the original`}
+      label={words.sourcePreview}
+      meta={words.ofOriginal(formatTimestamp(start), formatTimestamp(end))}
       className="animate-fade-in"
     >
       {/* The media fragment makes the browser start at `start`; timeupdate stops at `end`. */}
@@ -86,7 +82,7 @@ function ClipPreview({
         }}
         onTimeUpdate={clampToRange}
         className="aspect-video w-full bg-black"
-        aria-label={`Preview of “${title}” from ${formatTimestamp(start)} to ${formatTimestamp(end)}`}
+        aria-label={words.previewRange(title, formatTimestamp(start), formatTimestamp(end))}
       />
     </MediaFrame>
   );
@@ -106,6 +102,7 @@ function MomentThumbnail({
   previewing: boolean;
   onPreview: () => void;
 }) {
+  const words = useMessages().project.moments;
   const ref = useRef<HTMLButtonElement>(null);
   const [visible, setVisible] = useState(false);
   const [painted, setPainted] = useState(false);
@@ -127,7 +124,7 @@ function MomentThumbnail({
       type="button"
       onClick={onPreview}
       aria-pressed={previewing}
-      aria-label={`${previewing ? "Close the preview of" : "Preview"} “${title}”`}
+      aria-label={previewing ? words.closePreviewOf(title) : words.previewOf(title)}
       className="group relative block aspect-video w-28 shrink-0 self-start overflow-hidden rounded-block border border-border bg-[linear-gradient(160deg,var(--surface-3),var(--background))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-44"
     >
       <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-subtle">
@@ -168,7 +165,7 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
       >
         <span className="block h-full rounded-full bg-white/45" style={{ width: `${value}%` }} />
       </span>
-      <span className="tabular w-7 text-right text-muted">{value}</span>
+      <span className="tabular w-7 text-end text-muted">{value}</span>
     </li>
   );
 }
@@ -190,6 +187,8 @@ function MomentCard({
   onDecide: (action: "save" | "dismiss" | "reset") => void;
   clipControls: (secondary: ReactNode) => ReactNode;
 }) {
+  const m = useMessages().project;
+  const words = m.moments;
   const dismissed = candidate.decision === "dismissed";
   const saved = candidate.decision === "saved";
   const label = momentLabel(candidate.rank, candidate.overall_score);
@@ -206,14 +205,14 @@ function MomentCard({
   // A dismissed moment stays out of the way: one line and Restore.
   if (dismissed) {
     return (
-      <li className="flex items-center justify-between gap-3 rounded-block border border-border px-4 py-3" aria-label={`Dismissed moment: ${candidate.title}`}>
+      <li className="flex items-center justify-between gap-3 rounded-block border border-border px-4 py-3" aria-label={words.dismissedMoment(candidate.title)}>
         <div className="min-w-0">
           <p className="truncate text-sm text-muted">{candidate.title}</p>
           {times}
         </div>
         <Button variant="ghost" size="sm" onClick={() => onDecide("reset")} disabled={busy}>
           <Undo2 aria-hidden="true" />
-          Restore
+          {words.restore}
         </Button>
       </li>
     );
@@ -223,23 +222,23 @@ function MomentCard({
     <>
       <Button variant="secondary" size="sm" onClick={onPreview} aria-pressed={previewing}>
         {previewing ? <X aria-hidden="true" /> : <Play aria-hidden="true" />}
-        {previewing ? "Close preview" : "Preview"}
+        {previewing ? words.closePreview : words.preview}
       </Button>
-      <span className="ml-auto flex items-center gap-1">
+      <span className="ms-auto flex items-center gap-1">
         {saved ? (
           <Button variant="ghost" size="sm" onClick={() => onDecide("reset")} disabled={busy} aria-pressed="true">
             <BookmarkCheck aria-hidden="true" className="text-success" />
-            Saved
+            {words.saved}
           </Button>
         ) : (
           <Button variant="ghost" size="sm" onClick={() => onDecide("save")} disabled={busy} aria-pressed="false">
             <Bookmark aria-hidden="true" />
-            Save
+            {words.save}
           </Button>
         )}
         <Button variant="ghost" size="sm" onClick={() => onDecide("dismiss")} disabled={busy}>
           <EyeOff aria-hidden="true" />
-          Dismiss
+          {words.dismiss}
         </Button>
       </span>
     </>
@@ -248,7 +247,7 @@ function MomentCard({
   return (
     <li
       className={`rounded-card border bg-surface p-4 transition-colors sm:p-5 ${saved ? "border-success/40" : "border-border"}`}
-      aria-label={`${label}: ${candidate.title}`}
+      aria-label={`${m.momentLabels[label]}${words.labelSeparator}${candidate.title}`}
     >
       <div className="flex gap-3 sm:gap-4">
         <MomentThumbnail
@@ -264,48 +263,45 @@ function MomentCard({
               // Find Clips: the creator asked for this moment. It is a search match, not a ranking.
               <span className="inline-flex items-center gap-1 rounded-md bg-violet/15 px-1.5 py-0.5 text-caption font-medium text-violet-200">
                 <Search aria-hidden="true" className="size-3" />
-                You asked for this
+                {words.youAsked}
               </span>
             ) : (
               <>
                 <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-caption font-medium ${LABEL_STYLES[label]}`}>
-                  {label === "Top pick" ? <Star aria-hidden="true" className="size-3" /> : null}
-                  {label}
+                  {label === "topPick" ? <Star aria-hidden="true" className="size-3" /> : null}
+                  {m.momentLabels[label]}
                 </span>
                 <span className="rounded-md bg-surface-3 px-1.5 py-0.5 text-caption font-medium text-muted">
-                  {categoryLabel(candidate.category)}
+                  {m.categories[momentCategory(candidate.category)]}
                 </span>
               </>
             )}
           </div>
           <h3 dir="auto" className="mt-1.5 text-section text-balance break-words text-foreground">{candidate.title}</h3>
           <div className="mt-0.5">{times}</div>
-          <blockquote className="mt-3 border-l-2 border-accent/60 pl-3 text-sm leading-relaxed text-pretty text-foreground">
+          <blockquote className="mt-3 border-s-2 border-accent/60 ps-3 text-sm leading-relaxed text-pretty text-foreground">
             {candidate.hook}
           </blockquote>
           <p className="mt-2 line-clamp-2 text-small text-pretty text-muted">
-            <span className="text-subtle">Why: </span>
+            <span className="text-subtle">{words.why}</span>
             {candidate.rationale}
           </p>
           <details className="group mt-2">
             <summary className="inline-flex min-h-8 cursor-pointer pointer-coarse:min-h-11 list-none items-center gap-1 rounded text-xs text-accent-soft select-none hover:underline [&::-webkit-details-marker]:hidden">
               <ChevronDown aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-180" />
-              <span className="group-open:hidden">Details</span>
-              <span className="hidden group-open:inline">Less</span>
+              <span className="group-open:hidden">{words.details}</span>
+              <span className="hidden group-open:inline">{words.less}</span>
             </summary>
             <div className="mt-2 animate-fade-in space-y-3">
               <p className="text-small text-pretty text-muted">{candidate.rationale}</p>
               {searched ? (
-                <p className="text-xs text-subtle">Found by your search. PeakSift did not score this moment.</p>
+                <p className="text-xs text-subtle">{words.foundBySearch}</p>
               ) : (
                 <>
-                  <p className="text-xs text-subtle">
-                    Editorial score <span className="tabular text-muted">{candidate.overall_score}</span> of 100 — the model&apos;s
-                    judgement, not a prediction of views.
-                  </p>
-                  <ul className="grid gap-1.5 sm:grid-cols-2 sm:gap-x-6" aria-label="Score breakdown">
-                    {DIMENSIONS.map(({ key, label: name }) => (
-                      <ScoreBar key={key} label={name} value={candidate.scores[key]} />
+                  <p className="text-xs text-subtle">{words.editorialScore(candidate.overall_score)}</p>
+                  <ul className="grid gap-1.5 sm:grid-cols-2 sm:gap-x-6" aria-label={words.scoreBreakdown}>
+                    {DIMENSIONS.map((key) => (
+                      <ScoreBar key={key} label={words.dimensions[key]} value={candidate.scores[key]} />
                     ))}
                   </ul>
                 </>
@@ -344,6 +340,8 @@ type Props = {
 
 /** The moments of a completed search, best first: filter, page, preview, save/dismiss, create. */
 export function CandidateReview({ projectId, videoId, run, clips, clipsKnown, onClipChange }: Props) {
+  const m = useMessages();
+  const words = m.project.moments;
   const [filter, setFilter] = useState<MomentFilter>("all");
   const [candidates, setCandidates] = useState<ClipCandidate[]>([]);
   const [total, setTotal] = useState(0);
@@ -410,8 +408,8 @@ export function CandidateReview({ projectId, videoId, run, clips, clipsKnown, on
       setCandidates((previous) => previous.map((item) => (item.id === updated.id ? updated : item)).filter(belongs));
       if (!belongs(updated)) setTotal((t) => Math.max(0, t - 1));
       setCounts((current) => (current ? recount(current, before, updated) : current));
-      if (action === "dismiss") toast("Moment dismissed. It's kept under Dismissed.");
-      else if (action === "save") toast("Moment saved");
+      if (action === "dismiss") toast(words.dismissedToast);
+      else if (action === "save") toast(words.savedToast);
     } catch (err) {
       setActionError(errorMessage(err));
     } finally {
@@ -432,38 +430,39 @@ export function CandidateReview({ projectId, videoId, run, clips, clipsKnown, on
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl
-          label="Show moments"
+          label={words.showMoments}
           value={filter}
           onChange={changeFilter}
-          options={MOMENT_FILTERS.map((option) => ({
-            ...option,
-            count: counts ? momentCount(counts, option.value) : undefined,
+          options={MOMENT_FILTERS.map((value) => ({
+            value,
+            label: words.filters[value],
+            count: counts ? momentCount(counts, value) : undefined,
           }))}
         />
         {!firstLoad && total > 0 ? (
           <p className="tabular text-xs text-subtle">
-            {candidates.length < total ? `${candidates.length} of ${total}` : `${total} ${total === 1 ? "moment" : "moments"}`}
+            {candidates.length < total ? words.ofTotal(candidates.length, total) : m.project.momentCount(total)}
           </p>
         ) : null}
       </div>
 
       {firstLoad ? (
-        <div role="status" aria-label="Loading moments" className="space-y-3">
+        <div role="status" aria-label={words.loading} className="space-y-3">
           <Skeleton className="h-40 rounded-card" />
           <Skeleton className="h-40 rounded-card" />
         </div>
       ) : error && candidates.length === 0 ? (
-        <ErrorState title="Moments couldn't be loaded" message={error} onRetry={() => void load(0)} />
+        <ErrorState title={words.loadFailed} message={error} onRetry={() => void load(0)} />
       ) : candidates.length === 0 && empty ? (
         <EmptyState
           compact
           icon={SearchX}
-          title={empty.title}
-          description={empty.description}
+          title={words.empty[empty.kind].title}
+          description={words.empty[empty.kind].text}
           action={
             empty.offer ? (
               <Button variant="secondary" size="sm" onClick={() => changeFilter(empty.offer!)}>
-                Show {MOMENT_FILTERS.find((f) => f.value === empty.offer)?.label.toLowerCase()}
+                {words.showFilter[empty.offer]}
               </Button>
             ) : undefined
           }
@@ -500,7 +499,7 @@ export function CandidateReview({ projectId, videoId, run, clips, clipsKnown, on
       {candidates.length < total ? (
         <div className="flex justify-center">
           <Button variant="secondary" onClick={() => void load(candidates.length)} disabled={loading}>
-            {loading ? "Loading…" : `Show ${Math.min(CANDIDATE_PAGE_SIZE, total - candidates.length)} more`}
+            {loading ? words.loadingMore : words.showMore(Math.min(CANDIDATE_PAGE_SIZE, total - candidates.length))}
           </Button>
         </div>
       ) : null}
@@ -508,8 +507,7 @@ export function CandidateReview({ projectId, videoId, run, clips, clipsKnown, on
       <FormError>{actionError}</FormError>
 
       <p className="text-xs text-subtle">
-        Moments are ranked by editorial judgement (Top pick, Strong moment, Worth reviewing). They are not predictions of
-        views or engagement.
+        {words.footnote}
       </p>
     </div>
   );
@@ -518,7 +516,7 @@ export function CandidateReview({ projectId, videoId, run, clips, clipsKnown, on
 /** The filter counts after one decision changed (the next page load brings the server's). */
 function recount(counts: CandidateCounts, before: ClipCandidate["decision"], after: ClipCandidate): CandidateCounts {
   const next = { ...counts };
-  const strong = after.rank === 1 || momentLabel(after.rank, after.overall_score) !== "Worth reviewing";
+  const strong = after.rank === 1 || momentLabel(after.rank, after.overall_score) !== "worthReviewing";
   const move = (decision: ClipCandidate["decision"], by: number) => {
     if (decision === "dismissed") next.dismissed += by;
     else {

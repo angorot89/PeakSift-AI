@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/app/page-header";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { Field } from "@/components/ui/field";
@@ -13,6 +14,8 @@ import { ApiError, errorMessage } from "@/lib/api";
 import { PROJECT_NAME_MAX_LENGTH, createProject } from "@/lib/projects";
 
 export function NewProjectForm() {
+  const m = useMessages();
+  const words = m.home.newProject;
   const router = useRouter();
   const { user, setUser } = useAuth();
   const params = useSearchParams();
@@ -27,11 +30,11 @@ export function NewProjectForm() {
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {
-      setFieldError("Enter a project name.");
+      setFieldError(words.nameRequired);
       return;
     }
     if (trimmed.length > PROJECT_NAME_MAX_LENGTH) {
-      setFieldError(`Use at most ${PROJECT_NAME_MAX_LENGTH} characters.`);
+      setFieldError(words.nameTooLong(PROJECT_NAME_MAX_LENGTH));
       return;
     }
 
@@ -51,15 +54,15 @@ export function NewProjectForm() {
   return (
     <div className="mx-auto max-w-xl">
       <PageHeader
-        back={{ href: "/projects", label: "Projects" }}
-        title="New project"
-        description="Name the recording you want to clip, then upload its source video on the next page."
+        back={{ href: "/projects", label: m.shell.nav.projects }}
+        title={words.title}
+        description={words.description}
       />
       <form onSubmit={handleSubmit} noValidate className="space-y-5 rounded-card border border-border bg-surface p-5 sm:p-6">
         <Field
           id="name"
-          label="Project name"
-          placeholder="Friday stream — September 28"
+          label={words.nameLabel}
+          placeholder={words.namePlaceholder}
           autoComplete="off"
           autoFocus
           required
@@ -69,11 +72,11 @@ export function NewProjectForm() {
           error={fieldError}
         />
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">Made for</legend>
+          <legend className="text-sm font-medium">{words.madeFor}</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {[
-              { value: "global", label: "Global", hint: "Every Global tool and library" },
-              { value: "ma", label: "Morocco Mode", hint: "Global plus Moroccan context" },
+              { value: "global", label: words.global, hint: words.globalHint },
+              { value: "ma", label: words.morocco, hint: words.moroccoHint },
             ].map((option) => (
               <label
                 key={option.value}
@@ -94,7 +97,7 @@ export function NewProjectForm() {
               </label>
             ))}
           </div>
-          <p className="text-xs text-muted">You can change it later. The language of your videos is a separate choice.</p>
+          <p className="text-xs text-muted">{words.marketNote}</p>
         </fieldset>
         <FormError>{error}</FormError>
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -102,10 +105,10 @@ export function NewProjectForm() {
             href="/projects"
             className={buttonClasses("ghost")}
           >
-            Cancel
+            {m.common.cancel}
           </Link>
           <Button type="submit" disabled={submitting}>
-            {submitting ? "Creating…" : "Create project"}
+            {submitting ? words.creating : words.create}
           </Button>
         </div>
       </form>

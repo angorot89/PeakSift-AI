@@ -61,4 +61,28 @@ export const settings = {
     deleting: "Deleting…",
     confirmPassword: "Your password, to confirm",
   },
+  storage: {
+    title: "Storage",
+    description: "Your source videos, clips, Shorts, music, sounds and visuals. Deleting them or a project frees the space.",
+    meter: "Storage used",
+    used: (used: string) => `${used} used`,
+    usedOf: (used: string, limit: string) => `${used} of ${limit} used`,
+    full: "Your storage is full, so new uploads are refused until you make room. Shorts you render still finish. Delete Shorts, files or projects you no longer need.",
+    nearly: (left: string) => `${left} left. Delete Shorts, files or projects you no longer need to make room.`,
+    kinds: { videos: "Source videos", shorts: "Shorts", clips: "Clips", audio: "Music and sounds", visuals: "Visuals" },
+  },
+  dataExport: {
+    title: "Download your data",
+    description: "One ZIP with your account, projects, transcripts, moments, Shorts and their settings, brands, templates, publishing history and analytics, and every video, sound and image you uploaded or made. Passwords and platform tokens are never included.",
+    queued: "Waiting to start",
+    building: "Putting your archive together",
+    working: (stage: string) => `${stage}… Long videos take a while; you can leave this page.`,
+    ready: (size: string, until: string) =>
+      `Your archive is ready${size ? ` (${size})` : ""}${until ? `. It can be downloaded until ${until}.` : "."}`,
+    download: "Download",
+    makeNew: "Make a new one",
+    failed: "The archive could not be made. Try again.",
+    starting: "Starting…",
+    prepare: "Prepare my download",
+  },
 };

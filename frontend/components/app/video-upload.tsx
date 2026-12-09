@@ -2,18 +2,14 @@
 
 import { UploadCloud } from "lucide-react";
 import { useId, useState, type ChangeEvent, type DragEvent } from "react";
+import { fileProblem } from "@/components/app/quick-start";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { WorkingState } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { errorMessage } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
-import {
-  ACCEPT_ATTRIBUTE,
-  ACCEPTED_LABEL,
-  hasAcceptedExtension,
-  uploadProjectVideo,
-  type Video,
-} from "@/lib/videos";
+import { ACCEPT_ATTRIBUTE, uploadProjectVideo, type Video } from "@/lib/videos";
 
 type Phase = "idle" | "uploading" | "processing";
 
@@ -23,13 +19,8 @@ type VideoUploadProps = {
   onCancel?: () => void;
 };
 
-function validate(file: File): string | null {
-  if (!hasAcceptedExtension(file.name)) return `Choose an ${ACCEPTED_LABEL} file.`;
-  if (file.size === 0) return "That file is empty.";
-  return null;
-}
-
 export function VideoUpload({ projectId, onUploaded, onCancel }: VideoUploadProps) {
+  const words = useMessages().project.upload;
   const inputId = useId();
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +33,8 @@ export function VideoUpload({ projectId, onUploaded, onCancel }: VideoUploadProp
   function choose(files: FileList | null) {
     const chosen = files?.[0] ?? null;
     if (!chosen) return;
-    const problem = validate(chosen);
+    const kind = fileProblem(chosen);
+    const problem = kind === "type" ? words.chooseType : kind === "empty" ? words.empty : null;
     setError(problem);
     setFile(problem ? null : chosen);
   }
@@ -104,10 +96,10 @@ export function VideoUpload({ projectId, onUploaded, onCancel }: VideoUploadProp
           <UploadCloud aria-hidden="true" className="size-5" />
         </span>
         <span className="font-medium text-foreground">
-          Drop a video here, or <span className="text-foreground underline decoration-accent decoration-2 underline-offset-4">browse</span>
+          {words.drop} <span className="text-foreground underline decoration-accent decoration-2 underline-offset-4">{words.browse}</span>
         </span>
         <span id={`${inputId}-hint`} className="text-sm text-muted">
-          {ACCEPTED_LABEL}. One long-form source video per project for now.
+          {words.hint}
         </span>
       </label>
 
@@ -120,20 +112,20 @@ export function VideoUpload({ projectId, onUploaded, onCancel }: VideoUploadProp
           {!busy ? (
             <div className="flex shrink-0 gap-2">
               <Button variant="secondary" onClick={() => setFile(null)}>
-                Clear
+                {words.clear}
               </Button>
-              <Button onClick={upload}>Upload</Button>
+              <Button onClick={upload}>{words.upload}</Button>
             </div>
           ) : null}
         </div>
       ) : null}
 
       {phase === "uploading" ? (
-        <WorkingState label="Uploading video" progress={progress} progressLabel="Upload progress" />
+        <WorkingState label={words.uploading} progress={progress} progressLabel={words.progress} />
       ) : null}
 
       {phase === "processing" ? (
-        <WorkingState label="Reading video metadata" detail="Upload complete. Checking that the file is readable video." />
+        <WorkingState label={words.reading} detail={words.checking} />
       ) : null}
 
       <FormError>{error}</FormError>
@@ -144,7 +136,7 @@ export function VideoUpload({ projectId, onUploaded, onCancel }: VideoUploadProp
           onClick={onCancel}
           className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline"
         >
-          Keep the current video
+          {words.keepCurrent}
         </button>
       ) : null}
     </div>

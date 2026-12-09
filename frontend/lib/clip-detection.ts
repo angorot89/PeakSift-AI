@@ -104,28 +104,6 @@ export const ACTIVE_DETECTION_STATUSES: DetectionStatus[] = [
 export const isDetectionActive = (status: DetectionStatus) =>
   ACTIVE_DETECTION_STATUSES.includes(status);
 
-/** Human copy for each stage; progress is shown only when the backend reports a real value. */
-export function detectionStageLabel(run: DetectionRun): string {
-  switch (run.status) {
-    case "queued":
-      return "Waiting to start";
-    case "preparing_transcript":
-      return "Preparing the transcript";
-    case "analyzing":
-      return run.windows_total
-        ? `Reading the transcript — part ${Math.min(run.windows_done + 1, run.windows_total)} of ${run.windows_total}`
-        : "Reading the transcript";
-    case "validating":
-      return "Checking moments";
-    case "ranking":
-      return "Ranking moments";
-    case "completed":
-      return "Moments ready";
-    case "failed":
-      return "Finding moments failed";
-  }
-}
-
 export const CANDIDATE_PAGE_SIZE = 20;
 
 const base = (projectId: string, videoId: string) =>

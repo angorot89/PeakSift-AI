@@ -34,7 +34,7 @@ export function InlineAlert({
           {children ? <div className="mt-0.5 break-words text-muted">{children}</div> : null}
         </div>
       </div>
-      {action ? <div className="shrink-0 sm:pl-4">{action}</div> : null}
+      {action ? <div className="shrink-0 sm:ps-4">{action}</div> : null}
     </div>
   );
 }

@@ -39,22 +39,6 @@ export const isClipActive = (status: ClipStatus) => ACTIVE_CLIP_STATUSES.include
 /** Status order within one render attempt (see lib/status-sync.ts). */
 export const CLIP_STAGES = stageRanks(ACTIVE_CLIP_STATUSES, ["ready", "failed"]);
 
-/** Honest stage copy; the percentage is the backend's stage progress, never animated. */
-export function clipStageLabel(clip: GeneratedClip): string {
-  switch (clip.status) {
-    case "queued":
-      return "Waiting to start";
-    case "rendering":
-      return "Rendering…";
-    case "validating":
-      return "Validating…";
-    case "ready":
-      return "Ready";
-    case "failed":
-      return "Render failed";
-  }
-}
-
 const candidateBase = (projectId: string, videoId: string, runId: string, candidateId: string) =>
   `/projects/${projectId}/videos/${videoId}/clip-detection/${runId}/candidates/${candidateId}/clip`;
 
@@ -80,26 +64,29 @@ export const clipContentUrl = (clipId: string) => `${API_URL}/clips/${clipId}/co
 /** Same bytes as an attachment with a safe server-chosen filename. */
 export const clipDownloadUrl = (clipId: string) => `${API_URL}/clips/${clipId}/download`;
 
-/** Creator-facing explanation of a failed clip render; infrastructure details stay server-side. */
-export function friendlyClipError(clip: Pick<GeneratedClip, "error_code">): string {
+export type ClipErrorKind = "rendererMissing" | "sourceUnreadable" | "outOfRange" | "tooLong" | "notSaved" | "queueBusy" | "unknown";
+
+/** Why a clip render failed, for the creator (worded by the screen); infrastructure details stay
+ * server-side. */
+export function clipErrorKind(clip: Pick<GeneratedClip, "error_code">): ClipErrorKind {
   switch (clip.error_code) {
     case "ffmpeg_missing":
-      return "The video renderer isn't available right now. Try again in a little while.";
+      return "rendererMissing";
     case "source_missing":
     case "source_unreadable":
     case "video_not_ready":
-      return "The original video couldn't be read.";
+      return "sourceUnreadable";
     case "invalid_range":
-      return "This moment falls outside the video. Run clip detection again.";
+      return "outOfRange";
     case "render_timeout":
     case "time_limit":
-      return "Rendering took too long. Try again.";
+      return "tooLong";
     case "storage_failure":
     case "artifact_missing":
-      return "The finished clip couldn't be saved. Try again.";
+      return "notSaved";
     case "queue_unavailable":
-      return "The rendering queue is busy or offline. Try again in a moment.";
+      return "queueBusy";
     default:
-      return "Something went wrong while rendering. Try again.";
+      return "unknown";
   }
 }

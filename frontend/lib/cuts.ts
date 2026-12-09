@@ -175,10 +175,12 @@ export function segmentsOf(cuts: readonly Range[], splits: readonly number[], du
   return segments;
 }
 
-/** Why a set of cuts cannot be rendered, in the creator's words; null when it can. */
-export function cutsProblem(cuts: readonly Range[], duration: number): string | null {
-  if (cuts.length > MAX_CUTS) return `A Short can leave out at most ${MAX_CUTS} parts. Use a longer pause length.`;
-  if (cuts.length && outputDuration(cuts, duration) < MIN_KEPT_SECONDS) return "Leave at least one second of the clip.";
+/** Why a set of cuts cannot be rendered: too many parts left out (more than `MAX_CUTS`), or
+ * too little of the clip kept; null when it can. The editor words it. */
+export type CutsProblem = "tooMany" | "tooShort";
+export function cutsProblem(cuts: readonly Range[], duration: number): CutsProblem | null {
+  if (cuts.length > MAX_CUTS) return "tooMany";
+  if (cuts.length && outputDuration(cuts, duration) < MIN_KEPT_SECONDS) return "tooShort";
   return null;
 }
 

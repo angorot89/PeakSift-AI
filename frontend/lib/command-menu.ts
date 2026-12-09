@@ -2,8 +2,9 @@
 // typing becomes a question for Ask PeakSift. Pure functions (unit-tested); the dialog lives in
 // components/app/command-menu.tsx.
 
-import { type CopilotPage, QUESTION_MAX, starters } from "./copilot-rules.ts";
-import { GLOBAL_NAV, PROJECT_SECTIONS, type ProjectSection, projectHref, SETTINGS_NAV } from "./navigation.ts";
+import { type CopilotPage, QUESTION_MAX, type QuestionWords, starters } from "./copilot-rules.ts";
+import { copilot as englishCopilot } from "./i18n/en/copilot.ts";
+import { type GlobalKey, GLOBAL_NAV, PROJECT_SECTIONS, projectHref, SETTINGS_NAV } from "./navigation.ts";
 
 export type CommandGroup = "Next step" | "This project" | "Go to" | "Projects" | "Ask PeakSift";
 
@@ -28,28 +29,44 @@ export type CommandSource = {
   next: { title: string; cta: string | null; href: string; projectName?: string } | null;
   /** Inside a project: whether it has a source video yet (null when unknown). */
   hasSource?: boolean | null;
+  /** The interface's words (English when left out). */
+  words?: CommandWords;
+};
+
+/** The words commands are labelled and found by (the interface catalog). */
+export type CommandWords = {
+  /** Destination names (the shell's navigation). */
+  nav: Record<GlobalKey, string>;
+  menu: Pick<
+    typeof englishCopilot.menu,
+    "sections" | "sectionKeywords" | "newProject" | "newProjectKeywords" | "nextKeywords" | "projectKeywords" | "groups"
+  >;
+  questions: QuestionWords;
+};
+
+const ENGLISH: CommandWords = {
+  nav: Object.fromEntries([...GLOBAL_NAV, SETTINGS_NAV].map((item) => [item.key, item.label])) as Record<GlobalKey, string>,
+  menu: englishCopilot.menu,
+  questions: englishCopilot.questions,
 };
 
 /** Projects listed before anything is typed (all of them are searchable). */
 export const RECENT_PROJECTS = 5;
 
-const SECTION_WORDS: Partial<Record<ProjectSection, string>> = {
-  clips: "moments shorts",
-  assets: "visuals b-roll images library",
-  source: "video transcript upload",
-};
-
 /** Every command for where the creator is, in display order. */
 export function buildCommands(source: CommandSource): Command[] {
   const commands: Command[] = [];
   const { next, project } = source;
+  const words = source.words ?? ENGLISH;
+  // The group's name in the interface language is searchable too.
+  const group = (key: CommandGroup) => (words === ENGLISH ? "" : ` ${words.menu.groups[key]}`);
   if (next?.cta) {
     commands.push({
       id: "next",
       group: "Next step",
       label: next.cta,
       hint: next.projectName ? `${next.projectName} · ${next.title}` : next.title,
-      keywords: "next continue",
+      keywords: `${words.menu.nextKeywords}${group("Next step")}`,
       run: { kind: "navigate", href: next.href },
     });
   }
@@ -58,21 +75,27 @@ export function buildCommands(source: CommandSource): Command[] {
       commands.push({
         id: `section:${section.key}`,
         group: "This project",
-        label: section.label,
+        label: words.menu.sections[section.key],
         hint: project.name,
-        keywords: SECTION_WORDS[section.key],
+        keywords: `${words.menu.sectionKeywords[section.key] ?? ""}${group("This project")}`,
         run: { kind: "navigate", href: projectHref(project.id, section.key) },
       });
     }
   }
   for (const item of [...GLOBAL_NAV, SETTINGS_NAV]) {
-    commands.push({ id: `go:${item.key}`, group: "Go to", label: item.label, run: { kind: "navigate", href: item.href } });
+    commands.push({
+      id: `go:${item.key}`,
+      group: "Go to",
+      label: words.nav[item.key],
+      ...(words === ENGLISH ? {} : { keywords: group("Go to").trim() }),
+      run: { kind: "navigate", href: item.href },
+    });
   }
   commands.push({
     id: "go:new",
     group: "Go to",
-    label: "New project",
-    keywords: "create upload add",
+    label: words.menu.newProject,
+    keywords: `${words.menu.newProjectKeywords}${group("Go to")}`,
     run: { kind: "navigate", href: "/projects/new" },
   });
   for (const item of source.projects) {
@@ -81,11 +104,11 @@ export function buildCommands(source: CommandSource): Command[] {
       id: `project:${item.id}`,
       group: "Projects",
       label: item.name,
-      keywords: "project open",
+      keywords: `${words.menu.projectKeywords}${group("Projects")}`,
       run: { kind: "navigate", href: projectHref(item.id) },
     });
   }
-  for (const question of starters(source.page, source.hasSource ?? null)) {
+  for (const question of starters(source.page, source.hasSource ?? null, words.questions)) {
     commands.push({ id: `ask:${question}`, group: "Ask PeakSift", label: question, run: { kind: "ask", question } });
   }
   return commands;

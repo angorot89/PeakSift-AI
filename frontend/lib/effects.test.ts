@@ -39,10 +39,10 @@ describe("effects", () => {
     const a = item({ key: "a" });
     assert.equal(effectProblem(a, [a], 10), null);
     const b = item({ key: "b", start: 1, end: 2 });
-    assert.equal(effectProblem(b, [a, b], 10), "Zooms can't overlap.");
-    assert.match(effectProblem(item({ end: 0.6 }), [], 10) ?? "", /at least/);
-    assert.match(effectProblem(item({ kind: "shake", start: 0, end: 6 }), [], 10) ?? "", /shake lasts/);
-    assert.match(effectProblem(item({ start: 9, end: 11 }), [], 10) ?? "", /past the end/);
+    assert.equal(effectProblem(b, [a, b], 10), "zoomOverlap");
+    assert.equal(effectProblem(item({ end: 0.6 }), [], 10), "zoomTooShort");
+    assert.equal(effectProblem(item({ kind: "shake", start: 0, end: 6 }), [], 10), "shakeLength");
+    assert.equal(effectProblem(item({ start: 9, end: 11 }), [], 10), "pastEnd");
     assert.equal(effectProblem(item({ kind: "flash", start: 9.9, end: 10.25 }), [], 10), null); // cut at the end
     assert.equal(effectsInvalid([a, b], 10), true);
   });

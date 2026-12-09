@@ -1,6 +1,7 @@
 "use client";
 
 import { AssetLabelsForm } from "@/components/app/asset-labels-form";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { CheckCircle2, CircleAlert, Film, Image as ImageIcon, Images, Loader, RotateCcw, Search, Trash2, Upload as UploadIcon, UploadCloud, X } from "lucide-react";
 import { type DragEvent, type FormEvent, type ReactNode, useCallback, useId, useMemo, useRef, useState } from "react";
 import { EmptyState, ErrorState } from "@/components/app/states";
@@ -18,27 +19,25 @@ import { formatBytes } from "@/lib/format";
 import { batchSummary } from "@/lib/upload-batch";
 import { useApi } from "@/lib/use-api";
 import { usePolling } from "@/lib/use-polling";
-import { useVisualSearch } from "@/components/app/use-visual-search";
+import { bestSceneText, searchNoteText, searchStateText, useVisualSearch, visualFilters } from "@/components/app/use-visual-search";
+import type { Messages } from "@/lib/i18n/messages";
 import {
-  bestSceneLabel,
   canSearchByContent,
   deleteVisual,
   isPreparing,
   filterVisuals,
   formatVisualDuration,
   listVisuals,
-  matchReason,
-  orientationLabel,
+  orientationOf,
   parseTagText,
   retryVisualSearch,
   SEARCH_MAX_CHARS,
   searchNote,
   asSentence,
-  searchStateLabel,
+  sceneClock,
   searchText,
   splitByStrength,
   splitLocal,
-  STRENGTH_LABEL,
   updateVisual,
   uploadVisual,
   VISUAL_ACCEPT,
@@ -50,11 +49,7 @@ import {
 } from "@/lib/visuals";
 
 type Filter = VisualFilter;
-const FILTERS: { value: Filter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "image", label: "Images" },
-  { value: "video", label: "Videos" },
-];
+type Words = Messages["assets"];
 
 type Shown = { asset: VisualAsset; match?: VisualMatch; local?: boolean };
 type Preview = { asset: VisualAsset; startAt: number | null };
@@ -70,6 +65,8 @@ type Upload = {
 
 /** The project's private images and B-roll videos: upload, browse, search, preview. */
 export function VisualLibrary({ projectId }: { projectId: string }) {
+  const m = useMessages();
+  const words = m.assets;
   const load = useCallback(() => listVisuals(projectId), [projectId]);
   const { data, error, loading, reload } = useApi(load);
   // Uploads and deletions apply locally on top of the loaded list (no reload needed).
@@ -109,7 +106,7 @@ export function VisualLibrary({ projectId }: { projectId: string }) {
       .filter((hit) => latest.has(hit.asset.id))
       .map((hit) => ({ asset: latest.get(hit.asset.id) ?? hit.asset, match: hit.match, local: hit.local }));
   }, [assets, filter, text, search.results, search.error]);
-  const note = text && !search.error ? searchNote(search.results) : null;
+  const note = text && !search.error ? searchNoteText(words, searchNote(search.results)) : null;
 
   const busy = uploads.some((u) => u.state === "uploading" || u.state === "processing");
 
@@ -158,8 +155,8 @@ export function VisualLibrary({ projectId }: { projectId: string }) {
   return (
     <Panel
       id="visuals"
-      title="Visuals"
-      description="Images and B-roll videos for cutaways and overlays. Upload only media you own or have permission to use."
+      title={words.library.title}
+      description={words.library.description}
       className="mt-8"
       actions={assets.length ? <UploadButton disabled={busy} onFiles={addFiles} /> : undefined}
     >
@@ -169,8 +166,8 @@ export function VisualLibrary({ projectId }: { projectId: string }) {
             aria-hidden="true"
             className="pointer-events-none absolute -inset-2 z-10 flex items-center justify-center rounded-card border-2 border-dashed border-accent bg-background/85 text-sm font-medium text-foreground"
           >
-            <UploadCloud className="mr-2 size-5 text-accent-soft" />
-            Drop to add to this project
+            <UploadCloud className="me-2 size-5 text-accent-soft" />
+            {words.library.dropToAdd}
           </div>
         ) : null}
         {uploads.length ? (
@@ -181,20 +178,20 @@ export function VisualLibrary({ projectId }: { projectId: string }) {
         ) : null}
 
         {loading && !data ? (
-          <div role="status" aria-label="Loading your visuals" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div role="status" aria-label={words.library.loading} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
               <Skeleton key={i} className="aspect-[4/3] rounded-block" />
             ))}
           </div>
         ) : error ? (
-          <ErrorState title="Your visuals couldn't be loaded" message={error} onRetry={reload} />
+          <ErrorState title={words.library.loadError} message={error} onRetry={reload} />
         ) : assets.length === 0 ? (
           <div className="space-y-4">
             <EmptyState
               compact
               icon={Images}
-              title="No visuals yet"
-              description="Add images or short videos to use as B-roll in your Shorts. PeakSift can then suggest them for the right moments."
+              title={words.library.emptyTitle}
+              description={words.library.emptyText}
             />
             <DropZone disabled={busy} onFiles={addFiles} />
           </div>
@@ -211,31 +208,29 @@ export function VisualLibrary({ projectId }: { projectId: string }) {
             />
             {note ? <p className="text-xs text-muted">{note}</p> : null}
             {search.error ? (
-              <InlineAlert title="Visual search is unavailable right now">
-                Showing visuals whose name, description or tags match instead.
-              </InlineAlert>
+              <InlineAlert title={words.library.searchUnavailableTitle}>{words.library.searchUnavailableText}</InlineAlert>
             ) : null}
             <p className="sr-only" role="status" aria-live="polite">
               {search.searching
-                ? "Searching…"
+                ? words.search.searching
                 : text
-                  ? `${shown.length} visual${shown.length === 1 ? "" : "s"} found`
-                  : `${shown.length} of ${assets.length} visuals shown`}
+                  ? words.search.found(shown.length)
+                  : words.library.shownOf(shown.length, assets.length)}
             </p>
             {shown.length ? (
               <div className="space-y-5" aria-busy={search.searching}>
                 {local ? (
                   <>
-                    {local.local.length ? <AssetGrid title="Local matches" projectId={projectId} items={local.local} onOpen={open} /> : null}
-                    {local.global.length ? <AssetGrid title="Global alternatives" projectId={projectId} items={local.global} onOpen={open} /> : null}
+                    {local.local.length ? <AssetGrid title={words.library.localMatches} projectId={projectId} items={local.local} onOpen={open} /> : null}
+                    {local.global.length ? <AssetGrid title={words.library.globalAlternatives} projectId={projectId} items={local.global} onOpen={open} /> : null}
                   </>
                 ) : tiers.best.length ? (
-                  <AssetGrid title="Best matches" projectId={projectId} items={tiers.best} onOpen={open} />
+                  <AssetGrid title={words.search.bestMatches} projectId={projectId} items={tiers.best} onOpen={open} />
                 ) : null}
                 {tiers.more.length ? (
                   <AssetGrid
-                    title={tiers.best.length ? "More results" : undefined}
-                    label={text ? "Search results" : "Visuals"}
+                    title={tiers.best.length ? words.search.moreResults : undefined}
+                    label={text ? words.search.results : words.library.title}
                     projectId={projectId}
                     items={tiers.more}
                     onOpen={open}
@@ -243,11 +238,9 @@ export function VisualLibrary({ projectId }: { projectId: string }) {
                 ) : null}
               </div>
             ) : search.searching ? (
-              <p className="text-sm text-muted">Searching…</p>
+              <p className="text-sm text-muted">{words.search.searching}</p>
             ) : (
-              <p className="text-sm text-muted">
-                {text ? `No visuals match “${text}”. Try other words, or clear the search.` : "No visuals match this filter."}
-              </p>
+              <p className="text-sm text-muted">{text ? words.library.noMatch(text) : words.library.noMatchFilter}</p>
             )}
           </>
         )}
@@ -277,6 +270,7 @@ export function VisualLibrary({ projectId }: { projectId: string }) {
 }
 
 function DropZone({ disabled, onFiles }: { disabled: boolean; onFiles: (files: FileList | null) => void }) {
+  const words = useMessages().assets.library;
   const inputId = useId();
   const [dragging, setDragging] = useState(false);
   function drop(event: DragEvent<HTMLLabelElement>) {
@@ -312,10 +306,10 @@ function DropZone({ disabled, onFiles }: { disabled: boolean; onFiles: (files: F
       />
       <UploadCloud aria-hidden="true" className="size-5 text-accent-soft" />
       <span className="text-sm font-medium text-foreground">
-        Drop images or videos here, or <span className="text-accent-soft underline underline-offset-2">browse</span>
+        {words.dropHere} <span className="text-accent-soft underline underline-offset-2">{words.browse}</span>
       </span>
       <span id={`${inputId}-hint`} className="text-xs text-muted">
-        JPEG, PNG or WebP images; MP4, MOV or WebM videos. Video sound is not used.
+        {words.fileTypes}
       </span>
     </label>
   );
@@ -354,6 +348,7 @@ function useFileDrop(disabled: boolean, onFiles: (files: FileList | null) => voi
 }
 
 function UploadButton({ disabled, onFiles }: { disabled: boolean; onFiles: (files: FileList | null) => void }) {
+  const words = useMessages().assets.library;
   return (
     <label
       className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-control border border-border-strong bg-surface-2 px-3 text-small font-medium text-foreground transition-colors hover:bg-surface-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent pointer-coarse:h-11 ${
@@ -361,7 +356,7 @@ function UploadButton({ disabled, onFiles }: { disabled: boolean; onFiles: (file
       }`}
     >
       <UploadIcon aria-hidden="true" className="size-4" />
-      Upload files
+      {words.uploadFiles}
       <input
         type="file"
         multiple
@@ -379,11 +374,22 @@ function UploadButton({ disabled, onFiles }: { disabled: boolean; onFiles: (file
 
 /** One summary for everything being added: a single progress bar, then what failed and why. */
 function UploadBatch({ uploads, onDismiss }: { uploads: Upload[]; onDismiss: () => void }) {
+  const m = useMessages();
+  const words = m.assets.uploads;
   const summary = batchSummary(uploads);
+  const label = summary.working
+    ? words.adding(summary.total, summary.finished)
+    : summary.failed
+      ? summary.added
+        ? words.addedAndFailed(summary.added, summary.failed)
+        : words.failed(summary.failed)
+      : summary.existing
+        ? words.addedExisting(summary.total, summary.existing)
+        : words.added(summary.total);
   const failures = uploads.filter((u) => u.state === "failed");
   const checking = uploads.some((u) => u.state === "processing");
   return (
-    <section aria-label="Uploads" className="rounded-block border border-border bg-surface-2 px-4 py-3">
+    <section aria-label={words.label} className="rounded-block border border-border bg-surface-2 px-4 py-3">
       <div className="flex items-center justify-between gap-3">
         <p className="flex min-w-0 items-center gap-2 text-sm text-foreground" role="status">
           {summary.working ? (
@@ -394,29 +400,29 @@ function UploadBatch({ uploads, onDismiss }: { uploads: Upload[]; onDismiss: () 
             <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-emerald-300" />
           )}
           <span className="min-w-0">
-            {summary.label}
-            {summary.working && checking ? <span className="text-muted"> · checking files and making previews</span> : null}
+            {label}
+            {summary.working && checking ? <span className="text-muted">{words.checking}</span> : null}
           </span>
         </p>
         {!summary.working ? (
-          <Button variant="ghost" size="sm" className="px-2" aria-label="Dismiss upload summary" onClick={onDismiss}>
+          <Button variant="ghost" size="sm" className="px-2" aria-label={words.dismiss} onClick={onDismiss}>
             <X aria-hidden="true" />
           </Button>
         ) : null}
       </div>
       {summary.working ? (
         <div className="mt-2.5">
-          <ProgressBar value={summary.percent} label="Upload progress" />
+          <ProgressBar value={summary.percent} label={m.assets.uploadProgress} />
         </div>
       ) : null}
       {failures.length ? (
-        <ul className="mt-2.5 space-y-1 text-xs" aria-label="Files that couldn't be added">
+        <ul className="mt-2.5 space-y-1 text-xs" aria-label={words.failedList}>
           {failures.map((u) => (
             <li key={u.key} className="flex flex-wrap gap-x-2">
               <span className="max-w-full truncate font-medium text-foreground" title={u.name}>
                 {u.name}
               </span>
-              <span className="text-amber-200">{u.message ?? "The upload failed"}</span>
+              <span className="text-amber-200">{u.message ?? words.uploadFailed}</span>
             </li>
           ))}
         </ul>
@@ -475,36 +481,33 @@ function Toolbar({
   byContent: boolean;
   preparing: boolean;
 }) {
+  const words = useMessages().assets;
   const searchId = useId();
   return (
     <div className="space-y-3">
       <div>
         <label htmlFor={searchId} className="sr-only">
-          Search your visuals
+          {words.search.label}
         </label>
         <div className="relative">
-          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-subtle" />
+          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 start-3.5 size-4 -translate-y-1/2 text-subtle" />
           <input
             id={searchId}
             type="search"
             value={query}
             maxLength={SEARCH_MAX_CHARS}
             onChange={(event) => onQuery(event.target.value)}
-            placeholder="Search your visuals"
+            placeholder={words.search.label}
             aria-describedby={`${searchId}-hint`}
-            className={`${inputBase} h-11 pr-10 pl-10 text-lead`}
+            className={`${inputBase} h-11 pe-10 ps-10 text-lead`}
           />
-          {searching ? <Spinner className="absolute top-1/2 right-3.5 size-4 -translate-y-1/2" /> : null}
+          {searching ? <Spinner className="absolute top-1/2 end-3.5 size-4 -translate-y-1/2" /> : null}
         </div>
         <p id={`${searchId}-hint`} className="mt-1.5 text-caption text-subtle">
-          {byContent
-            ? "Describe what you need, like “people talking” or “a bridge at night”. Names, descriptions and tags work too."
-            : preparing
-              ? "Searching names, descriptions and tags. Search by what's in a shot starts once your visuals are prepared."
-              : "Search names, descriptions and tags."}
+          {byContent ? words.library.hintByContent : preparing ? words.library.hintPreparing : words.library.hintMetadata}
         </p>
       </div>
-      <SegmentedControl label="Show" value={filter} onChange={onFilter} options={FILTERS} size="sm" />
+      <SegmentedControl label={words.filters.show} value={filter} onChange={onFilter} options={visualFilters(words)} size="sm" />
     </div>
   );
 }
@@ -520,15 +523,20 @@ function AssetCard({
   match?: VisualMatch;
   onOpen: () => void;
 }) {
+  const words = useMessages().assets;
   const Icon = asset.kind === "video" ? Film : ImageIcon;
-  const scene = asset.kind === "video" ? bestSceneLabel(match?.best_frame_time) : null;
-  const found = match ? ` — ${STRENGTH_LABEL[match.strength]}, ${matchReason(match).toLowerCase()}${scene ? `, ${scene.toLowerCase()}` : ""}` : "";
+  const scene = asset.kind === "video" ? bestSceneText(words, match?.best_frame_time) : null;
+  const reason = match ? words.search.reason[match.method] : "";
+  const found = match
+    ? ` — ${words.search.strength[match.strength]}, ${reason.toLocaleLowerCase()}${scene ? `, ${scene.toLocaleLowerCase()}` : ""}`
+    : "";
+  const details = asset.kind === "video" ? words.videoWith(formatVisualDuration(asset.duration_seconds ?? 0)) : words.imageLower;
   return (
     <button
       type="button"
       onClick={onOpen}
-      className="group block w-full overflow-hidden rounded-block border border-border bg-surface-2 text-left transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-      aria-label={`Preview ${asset.display_name} (${asset.kind === "video" ? `video, ${formatVisualDuration(asset.duration_seconds ?? 0)}` : "image"})${found}${stateNote(asset)}`}
+      className="group block w-full overflow-hidden rounded-block border border-border bg-surface-2 text-start transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      aria-label={`${words.library.previewCard(asset.display_name, details)}${found}${stateNote(words, asset)}`}
     >
       <span className={`relative flex aspect-video items-center justify-center overflow-hidden ${asset.has_alpha ? "checkerboard" : "bg-black"}`}>
         {asset.has_thumbnail ? (
@@ -542,9 +550,9 @@ function AssetCard({
         ) : (
           <Icon aria-hidden="true" className="size-6 text-subtle" />
         )}
-        <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-caption font-medium text-white">
+        <span className="absolute top-1.5 start-1.5 inline-flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-caption font-medium text-white">
           <Icon aria-hidden="true" className="size-3" />
-          {asset.kind === "video" ? formatVisualDuration(asset.duration_seconds ?? 0) : "Image"}
+          {asset.kind === "video" ? formatVisualDuration(asset.duration_seconds ?? 0) : words.image}
         </span>
         <SearchStateMark asset={asset} />
       </span>
@@ -553,17 +561,17 @@ function AssetCard({
           {asset.display_name}
         </span>
         <span className="block text-caption text-subtle">
-          {orientationLabel(asset)}
-          {asset.has_alpha ? " · Transparent" : ""}
+          {words.orientation[orientationOf(asset)]}
+          {asset.has_alpha ? ` · ${words.transparent}` : ""}
         </span>
         {match ? (
-          <span className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1" title={matchReason(match)}>
+          <span className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1" title={reason}>
             <span
               className={`rounded-md px-1.5 py-0.5 text-caption font-medium ${
                 match.strength === "strong" ? "bg-emerald-400/15 text-emerald-200" : "bg-white/[0.07] text-muted"
               }`}
             >
-              {STRENGTH_LABEL[match.strength]}
+              {words.search.strength[match.strength]}
             </span>
             {scene ? <span className="text-caption text-subtle">{scene}</span> : null}
           </span>
@@ -574,23 +582,24 @@ function AssetCard({
 }
 
 /** Only "preparing" and "unavailable" are marked on a card; ready is the normal state. */
-function stateNote(asset: VisualAsset): string {
+function stateNote(words: Words, asset: VisualAsset): string {
   const state = asset.visual_search?.state;
-  if (state === "failed") return ". Visual search unavailable";
-  if (isPreparing(state)) return ". Preparing visual search";
+  if (state === "failed") return `. ${words.search.state.failed}`;
+  if (isPreparing(state)) return `. ${words.search.state.preparing}`;
   return "";
 }
 
 function SearchStateMark({ asset }: { asset: VisualAsset }) {
+  const words = useMessages().assets;
   const state = asset.visual_search?.state;
-  const label = searchStateLabel(asset.visual_search);
+  const label = searchStateText(words, asset.visual_search);
   if (!label || state === "ready") return null;
   const failed = state === "failed";
   const Mark = failed ? CircleAlert : Loader;
   return (
     <span
       title={label}
-      className={`absolute top-1.5 right-1.5 inline-flex size-5 items-center justify-center rounded-md bg-black/70 ${failed ? "text-amber-300" : "text-white/80"}`}
+      className={`absolute top-1.5 end-1.5 inline-flex size-5 items-center justify-center rounded-md bg-black/70 ${failed ? "text-amber-300" : "text-white/80"}`}
     >
       <Mark aria-hidden="true" className={`size-3 ${failed ? "" : "motion-safe:animate-spin"}`} />
     </span>
@@ -598,10 +607,11 @@ function SearchStateMark({ asset }: { asset: VisualAsset }) {
 }
 
 function VisualSearchDetails({ projectId, asset, onRetried }: { projectId: string; asset: VisualAsset; onRetried: (asset: VisualAsset) => void }) {
+  const words = useMessages().assets;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const status = asset.visual_search;
-  const label = searchStateLabel(status);
+  const label = searchStateText(words, status);
   if (!status || !label) return null;
   async function retry() {
     setBusy(true);
@@ -622,17 +632,17 @@ function VisualSearchDetails({ projectId, asset, onRetried }: { projectId: strin
         </p>
         <p className="text-xs text-muted">
           {status.state === "ready"
-            ? "This visual can be found by what it shows."
+            ? words.preview.searchReady
             : status.state === "failed"
-              ? `${asSentence(status.message ?? "It could not be analysed")} You can still use it by hand.`
-              : "It can already be used by hand; search by what it shows follows shortly."}
+              ? words.preview.searchFailed(asSentence(status.message ?? words.preview.notAnalysed))
+              : words.preview.searchPreparing}
         </p>
         {error ? <p className="mt-1 text-xs text-amber-300">{error}</p> : null}
       </div>
       {status.state === "failed" && status.can_retry ? (
         <Button size="sm" variant="secondary" onClick={retry} disabled={busy}>
           <RotateCcw aria-hidden="true" />
-          {busy ? "Starting…" : "Retry visual analysis"}
+          {busy ? words.preview.starting : words.preview.retry}
         </Button>
       ) : null}
     </div>
@@ -657,11 +667,11 @@ function PreviewDialog({
   onRetried: (asset: VisualAsset) => void;
   onDeleted: (id: string) => void;
 }) {
+  const words = useMessages().assets;
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
-
 
   async function remove() {
     if (!asset) return;
@@ -670,7 +680,7 @@ function PreviewDialog({
     try {
       await deleteVisual(projectId, asset.id);
       onDeleted(asset.id);
-      toast("Visual deleted");
+      toast(words.preview.deleted);
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
@@ -684,13 +694,13 @@ function PreviewDialog({
       open={!!asset}
       onClose={onClose}
       width="44rem"
-      title={asset?.display_name ?? "Visual"}
+      title={asset?.display_name ?? words.preview.visual}
       description={
         asset ? (
           <>
-            {asset.kind === "video" ? `Video · ${formatVisualDuration(asset.duration_seconds ?? 0)}` : "Image"} ·{" "}
+            {asset.kind === "video" ? words.videoDot(formatVisualDuration(asset.duration_seconds ?? 0)) : words.image} ·{" "}
             {asset.width} × {asset.height} · {formatBytes(asset.file_size)}
-            {asset.kind === "video" && asset.has_audio ? " · Sound is not used" : ""}
+            {asset.kind === "video" && asset.has_audio ? ` · ${words.preview.soundNotUsed}` : ""}
           </>
         ) : undefined
       }
@@ -707,7 +717,7 @@ function PreviewDialog({
                   playsInline
                   preload="metadata"
                   className="max-h-[60dvh] w-full object-contain"
-                  aria-label={`Preview of ${asset.display_name}`}
+                  aria-label={words.previewOf(asset.display_name)}
                   onLoadedMetadata={(event) => {
                     const video = event.currentTarget;
                     if (startAt != null && Number.isFinite(video.duration)) {
@@ -719,13 +729,13 @@ function PreviewDialog({
                 // eslint-disable-next-line @next/next/no-img-element -- private, authenticated API image
                 <img
                   src={visualContentUrl(projectId, asset.id)}
-                  alt={`Preview of ${asset.display_name}`}
+                  alt={words.previewOf(asset.display_name)}
                   className="max-h-[60dvh] w-auto object-contain"
                 />
               )}
             </div>
             {asset.kind === "video" && startAt != null ? (
-              <p className="text-xs text-muted">Opened at the scene that matched your search ({bestSceneLabel(startAt)?.replace("Best at ", "")}).</p>
+              <p className="text-xs text-muted">{words.preview.openedAtScene(sceneClock(startAt) ?? "")}</p>
             ) : null}
             <VisualSearchDetails projectId={projectId} asset={asset} onRetried={onRetried} />
             <DetailsForm projectId={projectId} asset={asset} onUpdated={onUpdated} />
@@ -734,22 +744,22 @@ function PreviewDialog({
               asset={asset}
               onSave={async (changes) => onUpdated(await updateVisual(projectId, asset.id, changes))}
             />
-            {error ? <InlineAlert title="This visual could not be deleted">{error}</InlineAlert> : null}
+            {error ? <InlineAlert title={words.preview.deleteError}>{error}</InlineAlert> : null}
             <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
               {confirming ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm text-muted">Delete this visual permanently?</span>
+                  <span className="text-sm text-muted">{words.preview.confirmDelete}</span>
                   <Button variant="danger" size="sm" onClick={remove} disabled={busy}>
-                    {busy ? "Deleting…" : "Delete"}
+                    {busy ? words.preview.deleting : words.preview.delete}
                   </Button>
                   <Button variant="secondary" size="sm" onClick={() => setConfirming(false)} disabled={busy}>
-                    Keep it
+                    {words.preview.keep}
                   </Button>
                 </div>
               ) : (
                 <Button variant="secondary" size="sm" onClick={() => setConfirming(true)}>
                   <Trash2 aria-hidden="true" />
-                  Delete
+                  {words.preview.delete}
                 </Button>
               )}
             </div>
@@ -768,6 +778,8 @@ function DetailsForm({
   asset: VisualAsset;
   onUpdated: (asset: VisualAsset) => void;
 }) {
+  const m = useMessages();
+  const words = m.assets.details;
   const id = useId();
   const [name, setName] = useState(asset.display_name);
   const [description, setDescription] = useState(asset.description);
@@ -797,26 +809,26 @@ function DetailsForm({
 
   return (
     <form onSubmit={save} className="space-y-3 rounded-block border border-border p-3">
-      <p className="text-small font-medium text-foreground">Details</p>
-      <p className="text-xs text-muted">A description and tags help match B-roll suggestions to this asset.</p>
+      <p className="text-small font-medium text-foreground">{words.title}</p>
+      <p className="text-xs text-muted">{words.hint}</p>
       <div className="space-y-1">
-        <label htmlFor={`${id}-name`} className="text-xs font-medium text-muted">Name</label>
+        <label htmlFor={`${id}-name`} className="text-xs font-medium text-muted">{words.name}</label>
         <input id={`${id}-name`} value={name} maxLength={255} onChange={(e) => { setName(e.target.value); setState("idle"); }} className={inputClasses} />
       </div>
       <div className="space-y-1">
-        <label htmlFor={`${id}-description`} className="text-xs font-medium text-muted">Description</label>
+        <label htmlFor={`${id}-description`} className="text-xs font-medium text-muted">{words.description}</label>
         <textarea id={`${id}-description`} value={description} maxLength={500} rows={2} onChange={(e) => { setDescription(e.target.value); setState("idle"); }} className={textareaClasses} />
       </div>
       <div className="space-y-1">
-        <label htmlFor={`${id}-tags`} className="text-xs font-medium text-muted">Tags <span className="font-normal">(comma-separated)</span></label>
-        <input id={`${id}-tags`} value={tags} onChange={(e) => { setTags(e.target.value); setState("idle"); }} placeholder="rocket, space, launch" className={inputClasses} />
+        <label htmlFor={`${id}-tags`} className="text-xs font-medium text-muted">{words.tags} <span className="font-normal">{words.commaSeparated}</span></label>
+        <input id={`${id}-tags`} value={tags} onChange={(e) => { setTags(e.target.value); setState("idle"); }} placeholder={words.tagsPlaceholder} className={inputClasses} />
       </div>
-      {error ? <InlineAlert title="The details could not be saved">{error}</InlineAlert> : null}
+      {error ? <InlineAlert title={words.saveError}>{error}</InlineAlert> : null}
       <div className="flex items-center gap-2">
         <Button type="submit" size="sm" variant="secondary" disabled={!changed || state === "saving"}>
-          {state === "saving" ? "Saving…" : "Save details"}
+          {state === "saving" ? m.common.saving : words.save}
         </Button>
-        {state === "saved" && !changed ? <span role="status" className="text-xs text-emerald-300">Saved</span> : null}
+        {state === "saved" && !changed ? <span role="status" className="text-xs text-emerald-300">{m.common.saved}</span> : null}
       </div>
     </form>
   );

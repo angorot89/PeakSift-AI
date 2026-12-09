@@ -1,7 +1,21 @@
 // Run with: npm test (node's built-in test runner; no extra dependencies).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { defaultMode, defaultModeLabel, KIT_TABS, kitFilters, kitMatches, kitTab, localFirst, MODES, MOROCCO_SECTIONS } from "./morocco.ts";
+import { morocco as frenchMorocco } from "./i18n/fr/morocco.ts";
+import {
+  defaultMode,
+  defaultModeLabel,
+  detectedLabel,
+  KIT_TABS,
+  kitFilters,
+  kitMatches,
+  kitTab,
+  languageName,
+  localFirst,
+  marketName,
+  MODES,
+  MOROCCO_SECTIONS,
+} from "./morocco.ts";
 
 describe("Morocco Mode", () => {
   it("shows only what really exists — never trends, figures or invented media", () => {
@@ -19,6 +33,22 @@ describe("Morocco Mode", () => {
     assert.equal(defaultMode("global"), "global");
     assert.equal(defaultMode(undefined), "global");
     assert.equal(defaultModeLabel(defaultMode("ma")), "Morocco Mode");
+  });
+
+  it("names markets and languages in the interface language, with Darija kept as Darija", () => {
+    assert.equal(defaultModeLabel("morocco", frenchMorocco.modes), "Mode Maroc");
+    assert.equal(marketName("ma", "Morocco", frenchMorocco), "Maroc");
+    assert.equal(marketName("xx", "Elsewhere", frenchMorocco), "Elsewhere");
+    assert.equal(languageName("arabic", "Arabic", frenchMorocco), "Arabe");
+    const guess = { language: "darija", confidence: "likely" as const, languages: ["darija"], label: "Likely Darija" };
+    assert.equal(detectedLabel(guess), "Likely Darija");
+    assert.equal(detectedLabel(guess, frenchMorocco), "Probablement\u00a0: Darija");
+    const mixed = { language: "mixed", confidence: "possible" as const, languages: ["darija", "french"], label: "" };
+    assert.equal(detectedLabel(mixed), "Possibly mixed (Darija, French)");
+    assert.equal(detectedLabel(mixed, frenchMorocco), "Peut-être plusieurs langues (Darija, Français)");
+    for (const s of MOROCCO_SECTIONS) {
+      assert.doesNotMatch(`${frenchMorocco.sections[s.key].title} ${frenchMorocco.sections[s.key].promise}`, /\d|%|tendance/i, s.key);
+    }
   });
 
   it("has a kit with four tabs, opening on visuals by default", () => {

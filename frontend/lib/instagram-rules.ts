@@ -1,6 +1,8 @@
 // Instagram Reels (pure rules, no React): checking a caption before it is sent, the words for
 // coming back from Meta's consent screen and for a post's state. Unit-tested with node --test.
-// The server checks everything again.
+// The server checks everything again. Words come from the `publishing` catalog of the interface language.
+
+import type { PublishingWords } from "./publishing-rules.ts";
 
 export const INSTAGRAM_CAPTION_MAX = 2200;
 export const INSTAGRAM_MAX_HASHTAGS = 30;
@@ -13,29 +15,26 @@ const count = (text: string, mark: string) => text.split(/\s+/).filter((word) =>
 export type InstagramProblems = Partial<Record<"caption" | "duration", string>>;
 
 /** What stops this Reel from being sent, by field. Empty when it can go. */
-export function instagramProblems(caption: string, durationSeconds: number | null): InstagramProblems {
+export function instagramProblems(caption: string, durationSeconds: number | null, words: PublishingWords): InstagramProblems {
+  const w = words.instagram.problems;
   const problems: InstagramProblems = {};
   const text = caption.trim();
-  if (text.length > INSTAGRAM_CAPTION_MAX) {
-    problems.caption = `The caption is ${text.length} characters; Instagram allows ${INSTAGRAM_CAPTION_MAX}.`;
-  } else if (count(text, "#") > INSTAGRAM_MAX_HASHTAGS) {
-    problems.caption = `Instagram allows at most ${INSTAGRAM_MAX_HASHTAGS} hashtags.`;
-  } else if (count(text, "@") > INSTAGRAM_MAX_MENTIONS) {
-    problems.caption = `Instagram allows at most ${INSTAGRAM_MAX_MENTIONS} mentions.`;
-  }
+  if (text.length > INSTAGRAM_CAPTION_MAX) problems.caption = w.caption(text.length, INSTAGRAM_CAPTION_MAX);
+  else if (count(text, "#") > INSTAGRAM_MAX_HASHTAGS) problems.caption = w.hashtags(INSTAGRAM_MAX_HASHTAGS);
+  else if (count(text, "@") > INSTAGRAM_MAX_MENTIONS) problems.caption = w.mentions(INSTAGRAM_MAX_MENTIONS);
   if (durationSeconds != null && (durationSeconds < INSTAGRAM_MIN_SECONDS || durationSeconds > INSTAGRAM_MAX_SECONDS)) {
-    problems.duration = "Instagram Reels last between 3 seconds and 15 minutes.";
+    problems.duration = w.duration;
   }
   return problems;
 }
 
 /** "12 hashtags · 2 mentions" under the caption, when there are any. */
-export function captionCounts(caption: string): string {
+export function captionCounts(caption: string, words: PublishingWords): string {
   const parts: string[] = [];
   const tags = count(caption, "#");
   const mentions = count(caption, "@");
-  if (tags) parts.push(`${tags} hashtag${tags === 1 ? "" : "s"}`);
-  if (mentions) parts.push(`${mentions} mention${mentions === 1 ? "" : "s"}`);
+  if (tags) parts.push(words.instagram.hashtags(tags));
+  if (mentions) parts.push(words.instagram.mentions(mentions));
   return parts.join(" · ");
 }
 
@@ -50,47 +49,46 @@ export function isMetaConsentUrl(url: string): boolean {
 }
 
 /** What coming back from Meta's consent screen means (null when the address says nothing). */
-export function instagramOutcome(params: URLSearchParams): { ok: boolean; message: string } | null {
+export function instagramOutcome(params: URLSearchParams, words: PublishingWords): { ok: boolean; message: string } | null {
+  const w = words.instagram.outcome;
   const outcome = params.get("instagram");
-  if (outcome === "connected") return { ok: true, message: "Your Instagram account is connected." };
+  if (outcome === "connected") return { ok: true, message: w.connected };
   if (outcome !== "error") return null;
   const reasons: Record<string, string> = {
-    denied: "You declined access on Facebook's screen, so nothing was connected.",
-    invalid_state: "That connection link was not valid for this account. Start again from here.",
-    expired: "The connection took too long. Start again from here.",
-    signin_required: "Sign in to PeakSift, then connect again.",
-    missing_refresh_token: "Facebook did not grant lasting access. Connect again.",
-    insufficient_scope: "Permission to publish to Instagram was not granted. Connect again and allow it.",
-    no_instagram_account:
-      "None of your Facebook Pages has an Instagram professional account linked. Switch Instagram to a professional account, link it to a Page, then connect again.",
-    exchange_failed: "Facebook could not complete the connection. Try again.",
-    disabled: "Instagram publishing is not enabled on this server.",
+    denied: w.denied,
+    invalid_state: words.outcome.invalidState,
+    expired: words.outcome.expired,
+    signin_required: words.outcome.signinRequired,
+    missing_refresh_token: w.missingRefreshToken,
+    insufficient_scope: w.insufficientScope,
+    no_instagram_account: w.noInstagramAccount,
+    exchange_failed: w.exchangeFailed,
+    disabled: w.disabled,
   };
-  return { ok: false, message: reasons[params.get("reason") ?? ""] ?? "The connection did not complete. Try again." };
+  return { ok: false, message: reasons[params.get("reason") ?? ""] ?? words.outcome.incomplete };
 }
 
 /** Where a Reel stands, in words. Never "posted" before PeakSift has published it on Instagram. */
-export function instagramStage(job: {
-  status: string;
-  progress_percent: number;
-  is_stale: boolean;
-  simulated: boolean;
-}): { label: string; tone: "working" | "done" | "attention" } {
-  if (job.is_stale) return { label: "Stalled", tone: "attention" };
+export function instagramStage(
+  job: { status: string; progress_percent: number; is_stale: boolean; simulated: boolean },
+  words: PublishingWords,
+): { label: string; tone: "working" | "done" | "attention" } {
+  const w = words.instagram.stage;
+  if (job.is_stale) return { label: words.stalled, tone: "attention" };
   switch (job.status) {
     case "queued":
     case "preparing":
-      return { label: "Getting ready", tone: "working" };
+      return { label: words.gettingReady, tone: "working" };
     case "uploading":
-      return { label: "Uploading to Instagram", tone: "working" };
+      return { label: w.uploading, tone: "working" };
     case "uploaded":
     case "processing":
-      return { label: "Uploaded. Instagram is processing it, then PeakSift posts it", tone: "working" };
+      return { label: w.processing, tone: "working" };
     case "published":
-      return { label: job.simulated ? "Posted (simulated)" : "Posted on Instagram", tone: "done" };
+      return { label: job.simulated ? words.postedSimulated : w.posted, tone: "done" };
     case "provider_failed":
-      return { label: "Instagram could not post it", tone: "attention" };
+      return { label: w.failed, tone: "attention" };
     default:
-      return { label: "Not posted", tone: "attention" };
+      return { label: words.notPosted, tone: "attention" };
   }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Switch } from "@/components/ui/switch";
 import { AudioLines, CheckCircle2, Sparkles, Type } from "lucide-react";
 import { useId } from "react";
@@ -10,8 +11,7 @@ import { InlineAlert } from "@/components/ui/inline-alert";
 import { WorkingState } from "@/components/ui/progress";
 import {
   isTrackActive,
-  timingErrorCopy,
-  timingStageLabel,
+  timingErrorKind,
   type CaptionStyles,
   type CaptionTiming,
   type CaptionTrack,
@@ -19,23 +19,6 @@ import {
   type HookPosition,
   type HookStyle,
 } from "@/lib/captions";
-
-const PRESET_HINTS: Record<DynamicPreset, string> = {
-  focus: "Large and clean, spoken word in yellow",
-  punch: "Bold uppercase, spoken word in green",
-  minimal: "Small and restrained, subtle emphasis",
-  boxed: "White on a dark box, spoken word in yellow",
-  pop: "Condensed uppercase, spoken word pops",
-  comic: "Comic lettering, spoken word in pink",
-  bubble: "Round letters, thick violet outline",
-  one_word: "Big words, one at a time",
-  neon: "Soft pink glow",
-  underline: "Clean bold, spoken word underlined",
-  reveal: "Words appear as they are spoken",
-  headline: "Tall headline letters, soft shadow",
-  marker: "Spoken word on a violet marker",
-  bold_arabic: "Bold display letters for Arabic and Latin",
-};
 
 /** Dynamic caption presets as visual cards (real radios): each shows its emphasised word. */
 export function PresetCards({
@@ -51,15 +34,17 @@ export function PresetCards({
   name: string;
   disabled: boolean;
 }) {
+  const words = useMessages().editor;
+  const hints = words.captions.presets;
   return (
-    <ControlGroup legend="Caption style" disabled={disabled}>
+    <ControlGroup legend={words.captions.style} disabled={disabled}>
       <div className="grid grid-cols-2 gap-2">
         {spec.presets.map((preset) => (
           <OptionCard
             key={preset.name}
             name={name}
             value={preset.name}
-            label={`${preset.label}: ${PRESET_HINTS[preset.name]}${preset.needs_word_timing ? " (needs word sync)" : ""}${preset.available ? "" : " (not available on this server)"}`}
+            label={`${words.controls.optionLabel(preset.label, hints[preset.name])}${preset.needs_word_timing ? words.captions.needsWordSync : ""}${preset.available ? "" : words.captions.notAvailable}`}
             checked={value === preset.name}
             onChange={() => onChange(preset.name)}
             disabled={!preset.available}
@@ -78,12 +63,12 @@ export function PresetCards({
                 <InlineCheck on={value === preset.name} />
               </span>
               <span className="block text-caption leading-snug text-subtle">
-                {preset.available ? PRESET_HINTS[preset.name] : "Not available on this server"}
+                {preset.available ? hints[preset.name] : words.captions.notAvailableHint}
               </span>
               {preset.needs_word_timing ? (
                 <span className="mt-1 inline-flex items-center gap-1 text-caption text-accent-soft">
                   <AudioLines aria-hidden="true" className="size-3" />
-                  Word sync
+                  {words.captions.wordSync}
                 </span>
               ) : null}
             </span>
@@ -120,6 +105,7 @@ export function CaptionTimingPanel({
   onRetry: () => void;
 }) {
   const name = useId();
+  const words = useMessages().editor.timing;
   const running = !!track && isTrackActive(track.status) && !track.is_stale;
   const failed = !!track && (track.status === "failed" || (isTrackActive(track.status) && track.is_stale));
   const ready = track?.status === "completed";
@@ -130,20 +116,20 @@ export function CaptionTimingPanel({
       <p className="flex items-start gap-2 text-xs text-muted">
         <Type aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
         <span>
-          <span className="font-medium text-foreground">Phrase timed.</span> Captions follow transcript phrases; words are not
-          emphasised one by one.
+          <span className="font-medium text-foreground">{words.phraseTimedTitle}</span>
+          {words.phraseTimedText}
         </span>
       </p>
     );
   } else if (track === undefined) {
-    status = <WorkingState label="Checking word timing" />;
+    status = <WorkingState label={words.checking} />;
   } else if (ready && track.word_count === 0) {
     status = (
       <p className="flex items-start gap-2 text-xs text-muted" role="status">
         <Type aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
         <span>
-          <span className="font-medium text-foreground">No spoken words found</span> in this clip&apos;s audio, so
-          there is nothing to caption.
+          <span className="font-medium text-foreground">{words.noWordsTitle}</span>
+          {words.noWordsText}
         </span>
       </p>
     );
@@ -152,42 +138,38 @@ export function CaptionTimingPanel({
       <p className="flex items-center gap-2 text-xs text-muted" role="status">
         <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0 text-success" />
         <span>
-          <span className="font-medium text-foreground">Word synced</span>
-          {track.word_count != null
-            ? ` · ${track.word_count} ${track.word_count === 1 ? "word" : "words"} timed from the clip's audio`
-            : null}
+          <span className="font-medium text-foreground">{words.wordSynced}</span>
+          {track.word_count != null ? words.wordsTimed(track.word_count) : null}
         </span>
       </p>
     );
   } else if (running) {
     status = (
       <WorkingState
-        label={`Generating word sync · ${timingStageLabel(track)}`}
+        label={words.generating(words.stages[track.status])}
         progress={track.status === "queued" ? null : track.progress_percent}
-        progressLabel="Word timing progress"
-        detail="Runs in the background on the clip's own audio."
+        progressLabel={words.progress}
+        detail={words.background}
       />
     );
   } else if (failed) {
     status = (
       <div className="space-y-2">
-        <InlineAlert tone={track.status === "failed" ? "danger" : "warning"} title={track.status === "failed" ? "Word timing failed" : "Word timing stalled"}>
-          {track.status === "failed" ? timingErrorCopy(track) : "Word timing stopped responding."}
+        <InlineAlert tone={track.status === "failed" ? "danger" : "warning"} title={track.status === "failed" ? words.failed : words.stalled}>
+          {track.status === "failed" ? words.errors[timingErrorKind(track)] : words.stopped}
         </InlineAlert>
         <Button variant="secondary" className="w-full" onClick={onRetry} disabled={busy}>
-          {busy ? "Retrying…" : "Retry word sync"}
+          {busy ? words.retrying : words.retry}
         </Button>
       </div>
     );
   } else {
     status = (
       <div className="space-y-2.5">
-        <p className="text-xs text-muted">
-          Time every word from the clip&apos;s audio so the spoken word lights up. Takes a moment in the background.
-        </p>
+        <p className="text-xs text-muted">{words.intro}</p>
         <Button className="w-full" onClick={onGenerate} disabled={busy}>
           <AudioLines aria-hidden="true" />
-          {busy ? "Starting…" : "Generate word sync"}
+          {busy ? words.starting : words.generate}
         </Button>
       </div>
     );
@@ -196,11 +178,11 @@ export function CaptionTimingPanel({
   return (
     <div className="space-y-2.5 rounded-block border border-border bg-surface-2 p-3">
       <fieldset className="grid grid-cols-2 gap-1 rounded-control border border-border bg-surface p-0.5">
-        <legend className="sr-only">Caption timing</legend>
+        <legend className="sr-only">{words.legend}</legend>
         {(
           [
-            { value: "aligned_word", label: "Word synced" },
-            { value: "phrase_fallback", label: "Phrase timed" },
+            { value: "aligned_word", label: words.wordSynced },
+            { value: "phrase_fallback", label: words.phraseTimed },
           ] as const
         ).map((option) => {
           const off = option.value === "phrase_fallback" && !phraseAvailable;
@@ -226,7 +208,7 @@ export function CaptionTimingPanel({
         })}
       </fieldset>
       {status}
-      {error ? <InlineAlert title="Word timing could not start">{error}</InlineAlert> : null}
+      {error ? <InlineAlert title={words.couldNotStart}>{error}</InlineAlert> : null}
     </div>
   );
 }
@@ -263,6 +245,8 @@ export function HookPanel({
   emojiOmitted: boolean;
 }) {
   const id = useId();
+  const messages = useMessages().editor;
+  const words = messages.hook;
   const length = [...text.trim()].length;
   const tooLong = length > spec.hook.max_chars;
   return (
@@ -271,10 +255,10 @@ export function HookPanel({
         <div className="min-w-0">
           <p id={`${id}-label`} className="flex items-center gap-1.5 text-sm font-medium text-foreground">
             <Sparkles aria-hidden="true" className="size-3.5 text-accent-soft" />
-            Opening hook
+            {words.title}
           </p>
           <p id={`${id}-hint`} className="text-xs text-subtle">
-            One short line over the first seconds
+            {words.hint}
           </p>
         </div>
         <Switch checked={enabled} onChange={onEnabled} labelledBy={`${id}-label`} describedBy={`${id}-hint`} />
@@ -283,7 +267,7 @@ export function HookPanel({
         <div className="animate-fade-in space-y-3">
           <label className="block space-y-1.5">
             <span className="flex items-baseline justify-between text-sm font-medium text-foreground">
-              Hook text
+              {words.text}
               <span className={`tabular text-xs ${tooLong ? "text-danger" : "text-subtle"}`}>
                 {length}/{spec.hook.max_chars}
               </span>
@@ -293,22 +277,16 @@ export function HookPanel({
               value={text}
               dir="auto"
               onChange={(e) => onText(e.target.value)}
-              placeholder="What this clip is about"
+              placeholder={words.placeholder}
               aria-invalid={tooLong || length === 0}
               aria-describedby={`${id}-text-hint`}
               className="h-10 w-full rounded-control border border-border bg-surface-2 px-3 text-sm text-foreground placeholder:text-subtle focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent/40"
             />
             <span id={`${id}-text-hint`} className="block text-caption text-subtle">
-              {tooLong
-                ? `Keep it to ${spec.hook.max_chars} characters.`
-                : length === 0
-                  ? "Add a line, or turn the hook off."
-                  : emojiOmitted
-                    ? "Emoji are left out on this server."
-                    : "Shown exactly as typed."}
+              {tooLong ? words.tooLong(spec.hook.max_chars) : length === 0 ? words.empty : emojiOmitted ? words.emojiOmitted : words.exact}
             </span>
           </label>
-          <ControlGroup legend="Hook style">
+          <ControlGroup legend={words.style}>
             <div className="grid grid-cols-3 gap-2">
               {spec.hook.styles.map((look) => (
                 <OptionCard
@@ -342,21 +320,21 @@ export function HookPanel({
             </div>
           </ControlGroup>
           <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
-            <ControlGroup legend="Position" hint={captionPosition === "top" || captionPosition === "center" ? "Not where captions are" : undefined}>
+            <ControlGroup legend={words.position} hint={captionPosition === "top" || captionPosition === "center" ? words.notWhereCaptions : undefined}>
               <div className="grid grid-cols-2 gap-2">
                 {(["top", "center"] as const).map((value) => (
                   <OptionCard
                     key={value}
                     name={`${id}-position`}
                     value={value}
-                    label={value === "top" ? "Top" : "Center"}
+                    label={messages.positions[value]}
                     checked={position === value}
                     onChange={() => onPosition(value)}
                     disabled={captionPosition === value}
                     className="flex-row items-center justify-center gap-1.5 px-2 py-2"
                     badge={false}
                   >
-                    <span className="text-small font-medium text-foreground">{value === "top" ? "Top" : "Center"}</span>
+                    <span className="text-small font-medium text-foreground">{messages.positions[value]}</span>
                     <InlineCheck on={position === value} />
                   </OptionCard>
                 ))}
@@ -364,7 +342,7 @@ export function HookPanel({
             </ControlGroup>
             <label className="block space-y-2">
               <span className="flex items-baseline justify-between text-sm font-medium text-foreground">
-                Duration
+                {words.duration}
                 <span className="tabular text-xs text-subtle">{duration.toFixed(1)} s</span>
               </span>
               <input
@@ -374,7 +352,7 @@ export function HookPanel({
                 step={0.5}
                 value={duration}
                 onChange={(e) => onDuration(Number(e.target.value))}
-                aria-valuetext={`${duration.toFixed(1)} seconds`}
+                aria-valuetext={words.seconds(duration.toFixed(1))}
                 className="h-1.5 w-full cursor-pointer accent-[var(--accent)]"
               />
             </label>
@@ -387,10 +365,11 @@ export function HookPanel({
 
 /** "Show safe area" — a real checkbox; the guide itself is labelled, never colour-only. */
 export function SafeAreaToggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  const words = useMessages().editor.captions;
   return (
     <label className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-control border border-border bg-surface-2 px-2.5 text-small pointer-coarse:h-11 font-medium text-muted transition-colors hover:text-foreground has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-3.5 accent-[var(--accent)]" />
-      Safe area
+      {words.safeArea}
     </label>
   );
 }

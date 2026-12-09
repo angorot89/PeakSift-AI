@@ -9,8 +9,8 @@ describe("hook clip (teaser)", () => {
     assert.deepEqual(teaserAt(9, 3, 10), { start: 7, end: 10 });
     assert.deepEqual(teaserAt(-1, 3, 10), { start: 0, end: 3 });
     assert.equal(teaserProblem(teaserAt(4, 3, 10), 10), null);
-    assert.match(teaserProblem({ start: 0, end: 0.5 }, 10) ?? "", /1 to 5/);
-    assert.match(teaserProblem({ start: 8, end: 11 }, 10) ?? "", /after the end/);
+    assert.equal(teaserProblem({ start: 0, end: 0.5 }, 10), "length");
+    assert.equal(teaserProblem({ start: 8, end: 11 }, 10), "pastClip");
     assert.equal(teaserSeconds(null), 0);
   });
 

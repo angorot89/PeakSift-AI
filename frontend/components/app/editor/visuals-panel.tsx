@@ -20,6 +20,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useShortTime } from "@/components/app/editor/caption-layer";
 import { LibraryBrowser } from "@/components/app/editor/library-browser";
 import { AssetChooser } from "@/components/app/editor/asset-chooser";
+import { bestSceneText } from "@/components/app/use-visual-search";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -34,33 +36,36 @@ import {
   setSuggestionStatus,
   startBroll,
   type BrollMatch,
+  type BrollStage,
   type BrollState,
   type BrollSuggestion,
 } from "@/lib/broll";
 import { usePolling } from "@/lib/use-polling";
+import type { Messages } from "@/lib/i18n/messages";
 import {
-  elementProblems,
+  elementProblemKinds,
   FADE_RANGE,
   formatSeconds,
   fulfills,
   MAX_ELEMENTS,
-  MODE_LABELS,
+  MIN_ELEMENT_SECONDS,
   newElement,
   OPACITY_RANGE,
-  overlapProblems,
-  POSITION_LABELS,
+  overlapProblemKinds,
+  VISUAL_MODES,
+  type OverlapProblem,
   type VisualElementDraft,
   type VisualMode,
   type VisualPosition,
+  type VisualProblem,
 } from "@/lib/visual-elements";
 import {
-  bestSceneLabel,
   chooserFilter,
-  chooserHint,
+  chooserOverlayHint,
   formatVisualDuration,
-  matchedTo,
+  matchedBy,
+  sceneClock,
   sceneOffset,
-  STRENGTH_LABEL,
   visualContentUrl,
   visualThumbnailUrl,
   type VisualAsset,
@@ -70,6 +75,18 @@ const field =
   "h-9 w-full rounded-control border border-border bg-white/[0.03] px-2.5 text-sm text-foreground outline-none focus:border-accent/60 focus-visible:ring-2 focus-visible:ring-accent/40";
 
 type Chooser = { suggestion: BrollSuggestion | null; replace: string | null } | null;
+type Words = Messages["assets"];
+
+/** A visual element's problem in the interface language (the editor's other views can word the
+ * kinds from `elementProblemKinds` / `overlapProblemKinds` with this too). */
+export function visualProblemText(words: Words, problem: VisualProblem | OverlapProblem): string {
+  const text = words.visuals.problems[problem];
+  return typeof text === "function" ? text(MIN_ELEMENT_SECONDS) : text;
+}
+
+function stageText(words: Words, stage: BrollStage): string {
+  return stage.kind === "found" ? words.visuals.stage.found(stage.count) : words.visuals.stage[stage.kind];
+}
 
 /** The editor's Visuals section: AI suggestions, the creator's elements, a light timeline. */
 export function VisualsPanel({
@@ -100,6 +117,8 @@ export function VisualsPanel({
 }) {
   // Tighten: the playhead and suggestions on the Short's timeline (suggestions are clip time).
   const toShort = useShortTime();
+  const m = useMessages();
+  const words = m.assets;
   const [state, setState] = useState<BrollState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -193,20 +212,21 @@ export function VisualsPanel({
     if (suggestion) void decide(suggestion, "accepted");
   }
 
-  const overlaps = useMemo(() => overlapProblems(elements), [elements]);
+  const overlaps = useMemo(() => overlapProblemKinds(elements), [elements]);
   const suggestions = state?.suggestions ?? [];
   const open = suggestions.filter((s) => s.status !== "dismissed");
   const dismissed = suggestions.filter((s) => s.status === "dismissed");
-  const note = analysis?.status === "completed" ? methodNote(analysis.method) : null;
+  const noteKind = analysis?.status === "completed" ? methodNote(analysis.method) : null;
+  const note = noteKind ? words.visuals.method[noteKind] : null;
 
   return (
     <section aria-labelledby="visuals-heading" className="space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 id="visuals-heading" className="text-sm font-semibold text-foreground">
-            Visuals
+            {words.visuals.title}
           </h3>
-          <p className="mt-0.5 text-xs text-muted">B-roll cutaways, picture-in-picture and overlays from your visual assets.</p>
+          <p className="mt-0.5 text-xs text-muted">{words.visuals.description}</p>
         </div>
         <Button
           variant="secondary"
@@ -215,7 +235,7 @@ export function VisualsPanel({
           disabled={elements.length >= MAX_ELEMENTS}
         >
           <Plus aria-hidden="true" />
-          Add visual
+          {words.visuals.add}
         </Button>
       </div>
 
@@ -224,39 +244,39 @@ export function VisualsPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="flex items-center gap-1.5 text-small font-medium text-foreground">
             <Sparkles aria-hidden="true" className="size-3.5 text-accent-soft" />
-            B-roll suggestions
+            {words.visuals.suggestions}
           </p>
           {!analysis ? (
             <Button size="sm" onClick={() => void suggest("start")} disabled={busy}>
               <Wand2 aria-hidden="true" />
-              {busy ? "Starting…" : "Suggest B-roll"}
+              {busy ? words.visuals.starting : words.visuals.suggest}
             </Button>
           ) : analysis.status === "failed" || analysis.is_stale ? (
             <Button size="sm" variant="secondary" onClick={() => void suggest("retry")} disabled={busy}>
               <RotateCcw aria-hidden="true" />
-              Try again
+              {m.common.tryAgain}
             </Button>
           ) : analysis.status === "completed" ? (
             <Button size="sm" variant="ghost" onClick={() => void suggest("regenerate")} disabled={busy}>
               <RotateCcw aria-hidden="true" />
-              Suggest again
+              {words.visuals.suggestAgain}
             </Button>
           ) : null}
         </div>
         {analysis ? (
           <p role="status" className="flex items-center gap-2 text-xs text-muted">
             {active ? <Spinner /> : null}
-            {brollStage(analysis)}
+            {stageText(words, brollStage(analysis))}
             {analysis.status === "failed" && analysis.error_message ? ` — ${analysis.error_message}` : ""}
           </p>
         ) : (
           <p className="text-xs text-muted">
-            PeakSift reads the transcript and points out a few moments where a visual would help. You choose what to show.
+            {words.visuals.intro}
           </p>
         )}
         {note ? <p className="text-xs text-subtle">{note}</p> : null}
         {open.length ? (
-          <ul className="space-y-2" aria-label="Suggested visuals">
+          <ul className="space-y-2" aria-label={words.visuals.suggestedList}>
             {open.map((s) => (
               <SuggestionCard
                 key={s.id}
@@ -278,7 +298,7 @@ export function VisualsPanel({
         {dismissed.length ? (
           <details className="text-xs text-muted">
             <summary className="inline-flex min-h-6 cursor-pointer items-center select-none text-subtle hover:text-foreground pointer-coarse:min-h-11">
-              Dismissed ({dismissed.length})
+              {words.visuals.dismissed(dismissed.length)}
             </summary>
             <ul className="mt-2 space-y-1.5">
               {dismissed.map((s) => (
@@ -288,20 +308,20 @@ export function VisualsPanel({
                   </span>
                   <Button variant="ghost" size="sm" onClick={() => void decide(s, "suggested")}>
                     <Undo2 aria-hidden="true" />
-                    Restore
+                    {words.visuals.restore}
                   </Button>
                 </li>
               ))}
             </ul>
           </details>
         ) : null}
-        {error ? <InlineAlert title="Suggestions are unavailable">{error}</InlineAlert> : null}
+        {error ? <InlineAlert title={words.visuals.unavailable}>{error}</InlineAlert> : null}
       </div>
 
       {/* --- the creator's elements ------------------------------------------------------- */}
       {elements.length ? (
         <>
-          <ul className="space-y-3" aria-label="Visuals in this short">
+          <ul className="space-y-3" aria-label={words.visuals.inShort}>
             {elements.map((element) => (
               <ElementEditor
                 key={element.key}
@@ -322,7 +342,7 @@ export function VisualsPanel({
         </>
       ) : (
         <p className="text-xs text-subtle">
-          No visuals yet. Use a suggestion, or add one at the playhead. Upload only media you own or have permission to use.
+          {words.visuals.empty}
         </p>
       )}
 
@@ -349,8 +369,8 @@ export function VisualsPanel({
         projectId={projectId}
         open={chooser !== null}
         initialFilter={chooserFilter(replacingMode)}
-        hint={chooserHint(replacingMode)}
-        title={chooser?.suggestion ? `Choose a visual for “${chooser.suggestion.query}”` : "Choose a visual"}
+        hint={chooserOverlayHint(replacingMode) ? words.visuals.overlayHint : null}
+        title={chooser?.suggestion ? words.visuals.chooseFor(chooser.suggestion.query) : words.visuals.choose}
         assets={assets}
         query={chooser?.suggestion?.query ?? null}
         matches={chooser?.suggestion ? suggestionMatches(chooser.suggestion, byId) : []}
@@ -398,6 +418,8 @@ function SuggestionCard({
   onSeek: () => void;
   disabled: boolean;
 }) {
+  const m = useMessages();
+  const words = m.assets.visuals;
   return (
     <li className="rounded-control border border-border bg-surface px-3 py-2.5">
       <div className="flex items-start justify-between gap-3">
@@ -407,7 +429,7 @@ function SuggestionCard({
             onClick={onSeek}
             className="tabular -my-1 py-1 text-caption text-subtle underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-accent"
           >
-            Suggested at {formatSeconds(suggestion.start)}–{formatSeconds(suggestion.end)}
+            {words.suggestedAt(formatSeconds(suggestion.start), formatSeconds(suggestion.end))}
           </button>
           <p className="mt-0.5 text-sm font-medium text-pretty text-foreground">{suggestion.query}</p>
           <p className="mt-0.5 text-xs text-pretty text-muted">{suggestion.reason}</p>
@@ -415,14 +437,14 @@ function SuggestionCard({
         {used ? (
           <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-1 text-caption font-medium text-emerald-200">
             <CheckCircle2 aria-hidden="true" className="size-3" />
-            Used
+            {words.used}
           </span>
         ) : null}
       </div>
       {matches.length && !used ? (
         <div className="mt-2">
-          <p className="text-caption font-medium text-muted">Best matches</p>
-          <ul className="mt-1 space-y-1.5" aria-label={`Best matches for ${suggestion.query}`}>
+          <p className="text-caption font-medium text-muted">{m.assets.search.bestMatches}</p>
+          <ul className="mt-1 space-y-1.5" aria-label={words.bestMatchesFor(suggestion.query)}>
             {matches.map(({ asset, match }) => (
               <MatchRow
                 key={asset.id}
@@ -440,11 +462,11 @@ function SuggestionCard({
       <div className="mt-2 flex flex-wrap gap-2">
         <Button size="sm" variant={used ? "ghost" : "secondary"} onClick={onUse} disabled={disabled}>
           <Plus aria-hidden="true" />
-          {used ? "Use another asset" : "Use asset"}
+          {used ? words.useAnother : words.useAsset}
         </Button>
-        <Button size="sm" variant="ghost" onClick={onDismiss} aria-label={`Dismiss suggestion: ${suggestion.query}`}>
+        <Button size="sm" variant="ghost" onClick={onDismiss} aria-label={words.dismissLabel(suggestion.query)}>
           <X aria-hidden="true" />
-          Dismiss
+          {words.dismiss}
         </Button>
       </div>
     </li>
@@ -467,14 +489,17 @@ function MatchRow({
   disabled: boolean;
   onUse: () => void;
 }) {
+  const m = useMessages();
+  const words = m.assets.visuals;
   const [previewing, setPreviewing] = useState(false);
-  const scene = asset.kind === "video" ? bestSceneLabel(match.best_frame_time) : null;
+  const clock = asset.kind === "video" ? sceneClock(match.best_frame_time) : null;
+  const scene = asset.kind === "video" ? bestSceneText(m.assets, match.best_frame_time) : null;
   return (
     <li className="flex items-center gap-2 rounded-md border border-border bg-surface-2 p-1.5">
       <button
         type="button"
         onClick={() => setPreviewing(true)}
-        aria-label={`Preview ${asset.display_name}${scene ? ` at the matched scene (${scene.replace("Best at ", "")})` : ""}`}
+        aria-label={clock ? words.previewAtScene(asset.display_name, clock) : words.preview(asset.display_name)}
         className={`size-10 shrink-0 overflow-hidden rounded focus-visible:outline-2 focus-visible:outline-accent ${asset.has_alpha ? "checkerboard" : "bg-black"}`}
       >
         {asset.has_thumbnail ? (
@@ -492,14 +517,14 @@ function MatchRow({
               match.strength === "strong" ? "bg-emerald-400/15 text-emerald-200" : "bg-white/[0.07] text-muted"
             }`}
           >
-            {STRENGTH_LABEL[match.strength]}
+            {m.assets.search.strength[match.strength]}
           </span>
-          <span className="min-w-0 text-pretty">{matchedTo(match.method, query)}</span>
+          <span className="min-w-0 text-pretty">{matchedBy(match.method) === "metadata" ? words.matchedByName : words.matchedVisually(query)}</span>
           {scene ? <span>· {scene}</span> : null}
         </p>
       </div>
-      <Button size="sm" variant="secondary" onClick={onUse} disabled={disabled} aria-label={`Use ${asset.display_name} here`}>
-        Use
+      <Button size="sm" variant="secondary" onClick={onUse} disabled={disabled} aria-label={words.useHereLabel(asset.display_name)}>
+        {words.use}
       </Button>
       {previewing ? (
         <MatchPreview
@@ -534,21 +559,22 @@ function MatchPreview({
   onUse: () => void;
   disabled: boolean;
 }) {
-
-  const label = asset.kind === "video" ? bestSceneLabel(scene) : null;
+  const m = useMessages();
+  const words = m.assets.visuals;
+  const clock = asset.kind === "video" ? sceneClock(scene) : null;
   return (
     <Dialog
       open
       onClose={onClose}
       title={asset.display_name}
-      description={label ? `Opened at the scene that matched (${label.replace("Best at ", "")}).` : undefined}
+      description={clock ? words.openedAtScene(clock) : undefined}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
-            Close
+            {m.common.close}
           </Button>
           <Button onClick={onUse} disabled={disabled}>
-            Use here
+            {words.useHere}
           </Button>
         </>
       }
@@ -563,7 +589,7 @@ function MatchPreview({
               playsInline
               preload="metadata"
               className="max-h-[55dvh] w-full object-contain"
-              aria-label={`Preview of ${asset.display_name}`}
+              aria-label={m.assets.previewOf(asset.display_name)}
               onLoadedMetadata={(event) => {
                 const player = event.currentTarget;
                 if (scene != null && Number.isFinite(player.duration)) {
@@ -573,7 +599,7 @@ function MatchPreview({
             />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element -- private, authenticated API image
-            <img src={visualContentUrl(projectId, asset.id)} alt={`Preview of ${asset.display_name}`} className="max-h-[55dvh] w-auto object-contain" />
+            <img src={visualContentUrl(projectId, asset.id)} alt={m.assets.previewOf(asset.display_name)} className="max-h-[55dvh] w-auto object-contain" />
           )}
         </div>
       </div>
@@ -582,11 +608,6 @@ function MatchPreview({
 }
 
 const MODE_ICONS: Record<VisualMode, typeof Clapperboard> = { cutaway: Clapperboard, pip: PictureInPicture2, overlay: Layers };
-const MODE_HINTS: Record<VisualMode, string> = {
-  cutaway: "Replaces the picture; the sound keeps playing",
-  pip: "A framed box over the video",
-  overlay: "An image on top (transparency kept)",
-};
 
 function Segmented<T extends string>({
   label,
@@ -664,9 +685,9 @@ function NumberField({
             const next = Number(event.target.value);
             if (event.target.value !== "" && Number.isFinite(next)) onChange(next);
           }}
-          className={`${field} tabular pr-7`}
+          className={`${field} tabular pe-7`}
         />
-        <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-caption text-subtle">
+        <span aria-hidden="true" className="pointer-events-none absolute top-1/2 end-2.5 -translate-y-1/2 text-caption text-subtle">
           {suffix}
         </span>
       </div>
@@ -691,7 +712,7 @@ function ElementEditor({
   element: VisualElementDraft;
   asset: VisualAsset | undefined;
   duration: number;
-  overlap: string | null;
+  overlap: OverlapProblem | null;
   selected: boolean;
   onFocus: () => void;
   onChange: (element: VisualElementDraft) => void;
@@ -699,13 +720,18 @@ function ElementEditor({
   onReplace: () => void;
   onPlayhead: () => number;
 }) {
+  const m = useMessages();
+  const words = m.assets.visuals;
   const id = useId();
   const ref = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (selected) revealInPanel(ref.current);
   }, [selected]);
   const set = (patch: Partial<VisualElementDraft>) => onChange({ ...element, ...patch });
-  const problems = [...elementProblems(element, asset, duration), ...(overlap ? [overlap] : [])];
+  const problems = [...elementProblemKinds(element, asset, duration), ...(overlap ? [overlap] : [])].map((problem) =>
+    visualProblemText(m.assets, problem),
+  );
+  const name = asset?.display_name ?? words.visual;
   if (!selected && problems.length === 0) {
     // Not being edited: one compact row (the timeline shows its timing); Edit opens it.
     return (
@@ -719,15 +745,15 @@ function ElementEditor({
           )}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium text-foreground">{asset?.display_name ?? "Missing visual"}</span>
+          <span className="block truncate text-sm font-medium text-foreground">{asset?.display_name ?? words.missing}</span>
           <span className="tabular block text-caption text-subtle">
-            {MODE_LABELS[element.mode]} · {formatSeconds(element.start_seconds)}–{formatSeconds(element.end_seconds)}
+            {words.modes[element.mode]} · {formatSeconds(element.start_seconds)}–{formatSeconds(element.end_seconds)}
           </span>
         </span>
-        <Button variant="secondary" size="sm" onClick={onFocus} aria-label={`Edit ${asset?.display_name ?? "visual"}`}>
-          Edit
+        <Button variant="secondary" size="sm" onClick={onFocus} aria-label={words.editLabel(name)}>
+          {words.edit}
         </Button>
-        <Button variant="ghost" size="sm" className="px-2" onClick={onRemove} aria-label={`Remove ${asset?.display_name ?? "visual"}`}>
+        <Button variant="ghost" size="sm" className="px-2" onClick={onRemove} aria-label={words.removeLabel(name)}>
           <Trash2 aria-hidden="true" />
         </Button>
       </li>
@@ -756,25 +782,25 @@ function ElementEditor({
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-foreground" title={asset?.display_name}>
-            {asset?.display_name ?? "Missing visual"}
+            {asset?.display_name ?? words.missing}
           </p>
           <p className="tabular text-caption text-subtle">
-            {MODE_LABELS[element.mode]} · {formatSeconds(element.start_seconds)}–{formatSeconds(element.end_seconds)}
-            {isVideo && asset?.duration_seconds ? ` · video ${formatVisualDuration(asset.duration_seconds)}` : ""}
+            {words.modes[element.mode]} · {formatSeconds(element.start_seconds)}–{formatSeconds(element.end_seconds)}
+            {isVideo && asset?.duration_seconds ? ` · ${words.videoLength(formatVisualDuration(asset.duration_seconds))}` : ""}
           </p>
         </div>
-        <Button variant="ghost" size="sm" className="px-2" onClick={onReplace} aria-label="Choose another asset">
+        <Button variant="ghost" size="sm" className="px-2" onClick={onReplace} aria-label={words.chooseAnother}>
           <RotateCcw aria-hidden="true" />
         </Button>
-        <Button variant="ghost" size="sm" className="px-2" onClick={onRemove} aria-label={`Remove ${asset?.display_name ?? "visual"}`}>
+        <Button variant="ghost" size="sm" className="px-2" onClick={onRemove} aria-label={words.removeLabel(name)}>
           <Trash2 aria-hidden="true" />
         </Button>
       </div>
 
       <fieldset className="space-y-1.5">
-        <legend className="text-caption font-medium text-muted">How it appears</legend>
+        <legend className="text-caption font-medium text-muted">{words.howItAppears}</legend>
         <div className="grid grid-cols-3 gap-1.5">
-          {(Object.keys(MODE_LABELS) as VisualMode[]).map((mode) => {
+          {VISUAL_MODES.map((mode) => {
             const Icon = MODE_ICONS[mode];
             const unavailable = mode === "overlay" && isVideo && !asset?.has_alpha;
             return (
@@ -783,7 +809,7 @@ function ElementEditor({
                 className={`flex min-h-16 cursor-pointer flex-col items-center justify-center gap-1 rounded-control border px-1.5 py-2 text-center text-caption leading-tight has-[:checked]:border-accent/60 has-[:checked]:bg-accent/10 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
                   unavailable ? "cursor-not-allowed border-border opacity-50" : "border-border hover:border-border-strong"
                 }`}
-                title={unavailable ? "Overlays use images" : MODE_HINTS[mode]}
+                title={unavailable ? words.overlaysUseImages : words.modeHints[mode]}
               >
                 <input
                   type="radio"
@@ -796,9 +822,9 @@ function ElementEditor({
                   aria-describedby={`${id}-mode-${mode}`}
                 />
                 <Icon aria-hidden="true" className="size-4" />
-                <span className="font-medium text-foreground">{MODE_LABELS[mode]}</span>
+                <span className="font-medium text-foreground">{words.modes[mode]}</span>
                 <span id={`${id}-mode-${mode}`} className="sr-only">
-                  {unavailable ? "Overlays use images" : MODE_HINTS[mode]}
+                  {unavailable ? words.overlaysUseImages : words.modeHints[mode]}
                 </span>
               </label>
             );
@@ -807,11 +833,11 @@ function ElementEditor({
       </fieldset>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        <NumberField id={`${id}-start`} label="Start" value={element.start_seconds} min={0} max={duration} onChange={(v) => set({ start_seconds: v })} />
-        <NumberField id={`${id}-end`} label="End" value={element.end_seconds} min={0} max={duration} onChange={(v) => set({ end_seconds: v })} />
+        <NumberField id={`${id}-start`} label={words.start} value={element.start_seconds} min={0} max={duration} onChange={(v) => set({ start_seconds: v })} />
+        <NumberField id={`${id}-end`} label={words.end} value={element.end_seconds} min={0} max={duration} onChange={(v) => set({ end_seconds: v })} />
         <div className="col-span-2 flex items-end gap-2 sm:col-span-1">
           <p className="tabular pb-2 text-caption text-subtle">
-            Lasts {Math.max(0, element.end_seconds - element.start_seconds).toFixed(1)} s
+            {words.lasts(Math.max(0, element.end_seconds - element.start_seconds).toFixed(1))}
           </p>
         </div>
       </div>
@@ -825,17 +851,17 @@ function ElementEditor({
             set({ start_seconds: start, end_seconds: Math.min(duration, start + length) });
           }}
         >
-          Start at playhead
+          {words.startAtPlayhead}
         </Button>
       </div>
 
       {element.mode === "cutaway" ? (
         <Segmented
-          label="Fit"
+          label={words.fit}
           value={element.fit}
           options={[
-            { value: "fill", label: "Fill the frame" },
-            { value: "fit", label: "Fit (blurred edges)" },
+            { value: "fill", label: words.fill },
+            { value: "fit", label: words.fitBlurred },
           ]}
           onChange={(fit) => set({ fit })}
         />
@@ -843,7 +869,7 @@ function ElementEditor({
         <div className="grid gap-2 sm:grid-cols-2">
           <div className="space-y-1">
             <label htmlFor={`${id}-position`} className="block text-caption font-medium text-muted">
-              Position
+              {words.position}
             </label>
             <select
               id={`${id}-position`}
@@ -853,21 +879,21 @@ function ElementEditor({
             >
               {positions.map((p) => (
                 <option key={p} value={p}>
-                  {POSITION_LABELS[p]}
+                  {words.positions[p]}
                 </option>
               ))}
             </select>
           </div>
           <div className="space-y-1">
-            <span className="block text-caption font-medium text-muted">Size</span>
+            <span className="block text-caption font-medium text-muted">{words.size}</span>
             <Segmented
-              label="Size"
+              label={words.size}
               value={element.size}
               options={[
-                { value: "small", label: "S" },
-                { value: "medium", label: "M" },
-                { value: "large", label: "L" },
-                ...(element.mode === "overlay" ? [{ value: "full" as const, label: "Full" }] : []),
+                { value: "small", label: words.sizes.small },
+                { value: "medium", label: words.sizes.medium },
+                { value: "large", label: words.sizes.large },
+                ...(element.mode === "overlay" ? [{ value: "full" as const, label: words.sizes.full }] : []),
               ]}
               onChange={(size) => set(size === "full" ? { size, position: "center" } : { size })}
             />
@@ -878,7 +904,7 @@ function ElementEditor({
       {element.mode === "overlay" ? (
         <div className="space-y-1">
           <label htmlFor={`${id}-opacity`} className="flex justify-between text-caption font-medium text-muted">
-            <span>Opacity</span>
+            <span>{words.opacity}</span>
             <span className="tabular">{Math.round(element.opacity * 100)} %</span>
           </label>
           <input
@@ -898,7 +924,7 @@ function ElementEditor({
         <div className="grid grid-cols-2 items-end gap-2">
           <NumberField
             id={`${id}-offset`}
-            label="Video starts at"
+            label={words.videoStartsAt}
             value={element.asset_offset_seconds}
             min={0}
             max={asset?.duration_seconds ?? undefined}
@@ -906,20 +932,20 @@ function ElementEditor({
           />
           <label className="flex h-9 cursor-pointer items-center gap-2 text-caption text-foreground pointer-coarse:h-11">
             <input type="checkbox" checked={element.loop} onChange={(event) => set({ loop: event.target.checked })} className="size-4 accent-[var(--accent)]" />
-            Loop the video
+            {words.loop}
           </label>
         </div>
       ) : null}
 
       <div className="flex flex-wrap items-end gap-2">
         <div className="space-y-1">
-          <span className="block text-caption font-medium text-muted">Transition</span>
+          <span className="block text-caption font-medium text-muted">{words.transition}</span>
           <Segmented
-            label="Transition"
+            label={words.transition}
             value={element.transition}
             options={[
-              { value: "none", label: "Cut" },
-              { value: "fade", label: "Fade" },
+              { value: "none", label: words.cut },
+              { value: "fade", label: words.fade },
             ]}
             onChange={(transition) => set({ transition })}
           />
@@ -928,7 +954,7 @@ function ElementEditor({
           <div className="w-28">
             <NumberField
               id={`${id}-fade`}
-              label="Fade length"
+              label={words.fadeLength}
               value={element.transition_seconds}
               min={FADE_RANGE.min}
               max={FADE_RANGE.max}

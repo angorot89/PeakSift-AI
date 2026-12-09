@@ -4,6 +4,7 @@ import { ArrowRight, Compass, Folder, FolderOpen, Search, Sparkles, type LucideI
 import { usePathname, useRouter } from "next/navigation";
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useCopilot } from "@/components/app/copilot/copilot-provider";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Dialog } from "@/components/ui/dialog";
 import { inputClasses } from "@/components/ui/input-styles";
 import {
@@ -43,9 +44,10 @@ export function CommandMenu({
   /** What had focus before the menu opened (Ask PeakSift returns focus there when it closes). */
   returnTo: HTMLElement | null;
 }) {
+  const words = useMessages().copilot.menu;
   // The body mounts each time the menu opens, so it always starts empty.
   return (
-    <Dialog open={open} onClose={onClose} title="Search or ask" placement="palette" width="38rem" hideTitle>
+    <Dialog open={open} onClose={onClose} title={words.title} placement="palette" width="38rem" hideTitle>
       <MenuBody onClose={onClose} projects={projects} returnTo={returnTo} />
     </Dialog>
   );
@@ -60,6 +62,8 @@ function MenuBody({
   projects: Project[] | null;
   returnTo: HTMLElement | null;
 }) {
+  const m = useMessages();
+  const words = m.copilot.menu;
   const pathname = usePathname();
   const router = useRouter();
   const { openCopilot } = useCopilot();
@@ -95,8 +99,9 @@ function MenuBody({
         project: project ? { id: project.id, name: project.name } : null,
         projects: projects ?? [],
         ...server,
+        words: { nav: m.shell.nav, menu: words, questions: m.copilot.questions },
       }),
-    [scope.page, project, projects, server],
+    [scope.page, project, projects, server, m, words],
   );
   const shown = useMemo(() => filterCommands(commands, query), [commands, query]);
   const groups = useMemo(() => groupCommands(shown), [shown]);
@@ -130,12 +135,12 @@ function MenuBody({
   return (
     <div className="-mt-3 flex flex-col gap-3">
         <div className="relative">
-          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-subtle" />
+          <Search aria-hidden="true" className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-subtle" />
           <input
             data-autofocus
             type="text"
             role="combobox"
-            aria-label="Search pages and projects, or ask PeakSift"
+            aria-label={words.inputLabel}
             aria-expanded="true"
             aria-controls={listId}
             aria-autocomplete="list"
@@ -143,24 +148,24 @@ function MenuBody({
             autoComplete="off"
             spellCheck={false}
             enterKeyHint="go"
-            placeholder="Go to a page or project, or ask PeakSift…"
+            placeholder={words.placeholder}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
               setActive(0);
             }}
             onKeyDown={onKeyDown}
-            className={`${inputClasses} pl-10`}
+            className={`${inputClasses} ps-10`}
           />
         </div>
-        <div ref={list} id={listId} role="listbox" aria-label="Commands" className="-mx-2 flex flex-col gap-3">
+        <div ref={list} id={listId} role="listbox" aria-label={words.commands} className="-mx-2 flex flex-col gap-3">
           {groups.map(({ group, commands: items }) => {
             const Icon = GROUP_ICONS[group];
             const headingId = `${listId}-${group.replace(/\s+/g, "-")}`;
             return (
               <div key={group} role="group" aria-labelledby={headingId} className="flex flex-col">
                 <p id={headingId} className="px-2 pb-1 text-xs font-medium text-subtle">
-                  {group}
+                  {words.groups[group]}
                 </p>
                 {items.map((command) => {
                   const position = positions.get(command.id) ?? 0;
@@ -180,13 +185,13 @@ function MenuBody({
                       <Icon aria-hidden="true" className={`size-4 shrink-0 ${group === "Ask PeakSift" ? "text-accent-soft" : ""}`} />
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate text-foreground">
-                          {command.id === "ask:typed" ? <>Ask PeakSift: “{command.label}”</> : command.label}
+                          {command.id === "ask:typed" ? words.askTyped(command.label) : command.label}
                         </span>
                         {command.hint ? <span className="truncate text-small text-subtle">{command.hint}</span> : null}
                       </span>
                       {selected ? (
                         <kbd aria-hidden="true" className="hidden shrink-0 font-sans text-xs text-subtle sm:inline">
-                          Enter
+                          {words.enter}
                         </kbd>
                       ) : null}
                     </div>
@@ -197,8 +202,8 @@ function MenuBody({
           })}
         </div>
         <p className="border-t border-border pt-3 text-xs text-subtle">
-          <span className="hidden sm:inline">↑ ↓ to move · Enter to open · Esc to close · </span>
-          Questions go to Ask PeakSift, which answers from your own projects.
+          <span className="hidden sm:inline">{words.keys}</span>
+          {words.questionsGo}
         </p>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { Check, Play, Plus, Search, X } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { inputClasses } from "@/components/ui/input-styles";
@@ -11,7 +12,7 @@ import { useToast } from "@/components/ui/toast";
 import { VideoFrame } from "@/components/ui/video-frame";
 import { errorMessage } from "@/lib/api";
 import { findClips, keepFoundClip, type FindClipsResponse, type FoundClip } from "@/lib/find-clips";
-import { FIND_CLIPS_EXAMPLES, FIND_CLIPS_QUERY_MAX, canSearch, emptySearch, matchSummary } from "@/lib/find-clips-rules";
+import { FIND_CLIPS_QUERY_MAX, canSearch, emptySearch, matchSummary } from "@/lib/find-clips-rules";
 import { formatDuration, formatTimestamp } from "@/lib/format";
 import { videoContentUrl } from "@/lib/videos";
 
@@ -41,7 +42,17 @@ function Result({
   keeping: boolean;
   onKeep: () => void;
 }) {
-  const summary = matchSummary(found);
+  const m = useMessages().project;
+  const words = m.findClips;
+  const match = matchSummary(found);
+  const summary =
+    match === null
+      ? ""
+      : match.kind === "related"
+        ? words.relatedHeard(match.related.join(", "))
+        : match.related.length
+          ? words.heardAndRelated(match.matched.join(", "), match.related.join(", "))
+          : words.heard(match.matched.join(", "));
   return (
     <li className="rounded-block border border-border bg-surface-2/60 p-3 sm:p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
@@ -76,7 +87,7 @@ function Result({
           </p>
           <blockquote
             dir="auto"
-            className="mt-2 line-clamp-4 border-l-2 border-accent/60 pl-3 text-sm leading-relaxed text-pretty break-words text-foreground"
+            className="mt-2 line-clamp-4 border-s-2 border-accent/60 ps-3 text-sm leading-relaxed text-pretty break-words text-foreground"
           >
             {found.excerpt}
           </blockquote>
@@ -84,17 +95,17 @@ function Result({
           <div className="mt-3 flex flex-wrap gap-2">
             <Button variant="secondary" size="sm" onClick={onPreview} aria-pressed={previewing}>
               {previewing ? <X aria-hidden="true" /> : <Play aria-hidden="true" />}
-              {previewing ? "Close preview" : "Preview"}
+              {previewing ? m.moments.closePreview : m.moments.preview}
             </Button>
             {kept ? (
               <span className="inline-flex min-h-8 items-center gap-1.5 rounded-control bg-success/15 px-2.5 text-small font-medium text-emerald-200">
                 <Check aria-hidden="true" className="size-4" />
-                In your moments (Saved)
+                {words.inMoments}
               </span>
             ) : (
               <Button size="sm" onClick={onKeep} disabled={keeping}>
                 {keeping ? <Spinner /> : <Plus aria-hidden="true" />}
-                Keep this moment
+                {words.keep}
               </Button>
             )}
           </div>
@@ -110,6 +121,7 @@ function Result({
  * moment, so it flows into clips, Auto Edit and the editor like any other.
  */
 export function FindClips({ projectId, videoId, onKept }: Props) {
+  const words = useMessages().project.findClips;
   const inputId = useId();
   const toast = useToast();
   const [query, setQuery] = useState("");
@@ -149,7 +161,7 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
     try {
       await keepFoundClip(projectId, videoId, response.query, found);
       setKeptNow((previous) => new Set(previous).add(key));
-      toast("Kept. It's under Saved in your moments.");
+      toast(words.keptToast);
       onKept();
     } catch (err) {
       setError(errorMessage(err));
@@ -162,15 +174,15 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
 
   return (
     <Panel
-      title="Find clips"
-      description="Describe a moment in your own words. PeakSift shows where you said it — real lines from your transcript."
+      title={words.title}
+      description={words.description}
     >
       <form onSubmit={submit} role="search" className="flex flex-col gap-2 sm:flex-row">
         <label htmlFor={inputId} className="sr-only">
-          Describe the moment you are looking for
+          {words.label}
         </label>
         <div className="relative flex-1">
-          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-subtle" />
+          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-subtle" />
           <input
             id={inputId}
             type="search"
@@ -178,22 +190,22 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
             autoComplete="off"
             enterKeyHint="search"
             maxLength={FIND_CLIPS_QUERY_MAX}
-            placeholder="the part where I explain pricing"
+            placeholder={words.examples[0]}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className={`${inputClasses} pl-9`}
+            className={`${inputClasses} ps-9`}
           />
         </div>
         <Button type="submit" disabled={!canSearch(query) || searching}>
           {searching ? <Spinner /> : <Search aria-hidden="true" />}
-          {searching ? "Searching…" : "Find clips"}
+          {searching ? words.searching : words.title}
         </Button>
       </form>
 
       {!response && !searching ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="text-small text-subtle">Try:</span>
-          {FIND_CLIPS_EXAMPLES.map((example) => (
+          <span className="text-small text-subtle">{words.try}</span>
+          {words.examples.map((example) => (
             <button
               key={example}
               type="button"
@@ -218,22 +230,24 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
       <div aria-live="polite">
         {empty ? (
           <div className="mt-4 rounded-block border border-dashed border-border-strong px-4 py-5 text-center">
-            <p className="text-title">{empty.title}</p>
-            <p className="mx-auto mt-1 max-w-md text-sm text-pretty text-muted">{empty.description}</p>
+            <p className="text-title">{empty.kind === "noTerms" ? words.noTermsTitle : words.noMatchTitle}</p>
+            <p className="mx-auto mt-1 max-w-md text-sm text-pretty text-muted">
+              {empty.kind === "noTerms" ? words.noTermsText : words.noMatchText(empty.words.map(words.quoted).join(", "))}
+            </p>
           </div>
         ) : null}
 
         {response && response.results.length ? (
           <>
             <p className="mt-4 text-small text-muted">
-              {response.results.length} place{response.results.length === 1 ? "" : "s"} found for{" "}
+              {words.placesFound(response.results.length)}{" "}
               <span dir="auto" className="text-foreground">
                 {response.terms.join(", ")}
               </span>
               {response.related.length ? (
                 <>
                   {" "}
-                  <span className="text-subtle">· also looked for {response.related.join(", ")}</span>
+                  <span className="text-subtle">{words.alsoLooked(response.related.join(", "))}</span>
                 </>
               ) : null}
             </p>

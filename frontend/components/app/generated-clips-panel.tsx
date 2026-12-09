@@ -4,6 +4,7 @@ import { Clapperboard, Download, Smartphone, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { EmptyState } from "@/components/app/states";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,13 +16,15 @@ import { formatDuration, formatTimestamp } from "@/lib/format";
 type ShortCounts = { ready: number; active: number };
 
 function ClipStatus({ clip }: { clip: GeneratedClip }) {
-  if (clip.status === "ready") return <StatusPill tone="success">Ready</StatusPill>;
-  if (clip.status === "failed") return <StatusPill tone="danger">Failed</StatusPill>;
-  if (clip.is_stale) return <StatusPill tone="warning">Stalled</StatusPill>;
-  return <StatusPill tone="processing">Rendering</StatusPill>;
+  const words = useMessages().project.clips;
+  if (clip.status === "ready") return <StatusPill tone="success">{words.ready}</StatusPill>;
+  if (clip.status === "failed") return <StatusPill tone="danger">{words.failed}</StatusPill>;
+  if (clip.is_stale) return <StatusPill tone="warning">{words.stalled}</StatusPill>;
+  return <StatusPill tone="processing">{words.rendering}</StatusPill>;
 }
 
 function ClipRow({ clip, shorts, projectId }: { clip: GeneratedClip; shorts: ShortCounts | undefined; projectId: string }) {
+  const words = useMessages().project.clips;
   const ready = clip.status === "ready";
   return (
     <li className="flex flex-col gap-3 rounded-block border border-border bg-surface-2/40 p-3 sm:flex-row sm:items-center">
@@ -53,8 +56,8 @@ function ClipRow({ clip, shorts, projectId }: { clip: GeneratedClip; shorts: Sho
             {shorts && (shorts.ready > 0 || shorts.active > 0) ? (
               <span className="inline-flex items-center gap-1 text-xs text-muted">
                 <Smartphone aria-hidden="true" className="size-3.5" />
-                {shorts.ready} short{shorts.ready === 1 ? "" : "s"}
-                {shorts.active > 0 ? ` · ${shorts.active} rendering` : ""}
+                {words.shortCount(shorts.ready)}
+                {shorts.active > 0 ? words.renderingCount(shorts.active) : ""}
               </span>
             ) : null}
           </div>
@@ -66,34 +69,34 @@ function ClipRow({ clip, shorts, projectId }: { clip: GeneratedClip; shorts: Sho
             href={clipDownloadUrl(clip.id)}
             download
             className={buttonClasses("secondary", "sm")}
-            aria-label={`Download clip — ${clip.title}`}
+            aria-label={words.downloadLabel(clip.title)}
           >
             <Download aria-hidden="true" />
-            Download
+            {words.download}
           </a>
           {shorts && shorts.ready > 0 ? (
             <>
               <Link
                 href={createHref(projectId, clip.id)}
                 className={buttonClasses("secondary", "sm")}
-                aria-label={`Create another Short — ${clip.title}`}
+                aria-label={words.newShortLabel(clip.title)}
               >
                 <Wand2 aria-hidden="true" />
-                New Short
+                {words.newShort}
               </Link>
               <Link href={editorHref(projectId, clip.id)} className={buttonClasses("primary", "sm")}>
                 <Smartphone aria-hidden="true" />
-                Open editor
+                {words.openEditor}
               </Link>
             </>
           ) : (
             <Link
               href={createHref(projectId, clip.id)}
               className={buttonClasses("primary", "sm")}
-              aria-label={`Create Short — ${clip.title}`}
+              aria-label={words.createShortLabel(clip.title)}
             >
               <Wand2 aria-hidden="true" />
-              Create Short
+              {words.createShort}
             </Link>
           )}
         </div>
@@ -119,6 +122,7 @@ export function GeneratedClipsPanel({
     .map((clip) => `${clip.video_id}:${clip.id}`)
     .join(",");
   const [shorts, setShorts] = useState<Map<string, ShortCounts>>(new Map());
+  const words = useMessages().project.clips;
 
   useEffect(() => {
     if (!readyKey) return;
@@ -151,20 +155,19 @@ export function GeneratedClipsPanel({
   return (
     <Panel
       id="generated"
-     
-      title="Your clips"
-      description="Moments cut from the source video, and the Shorts made from them."
+      title={words.title}
+      description={words.description}
     >
       {clips === null ? (
-        <div role="status" aria-label="Loading your clips" className="space-y-2">
+        <div role="status" aria-label={words.loading} className="space-y-2">
           <Skeleton className="h-20 rounded-block" />
         </div>
       ) : ordered.length === 0 ? (
         <EmptyState
           compact
           icon={Clapperboard}
-          title="No generated clips yet"
-          description="Choose Create Short on a moment to make your first clip."
+          title={words.emptyTitle}
+          description={words.emptyText}
         />
       ) : (
         <ul className="space-y-2">

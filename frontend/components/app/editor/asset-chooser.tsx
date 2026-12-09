@@ -7,20 +7,18 @@ import { InlineAlert } from "@/components/ui/inline-alert";
 import { inputBase } from "@/components/ui/input-styles";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { ProgressBar } from "@/components/ui/progress";
-import { useVisualSearch } from "@/components/app/use-visual-search";
+import { bestSceneText, searchNoteText, useVisualSearch, visualFilters } from "@/components/app/use-visual-search";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { errorMessage } from "@/lib/api";
 import type { BrollMatch } from "@/lib/broll";
 import {
-  bestSceneLabel,
   filterVisuals,
   formatVisualDuration,
-  matchReason,
-  orientationLabel,
+  orientationOf,
   SEARCH_MAX_CHARS,
   searchNote,
   splitByStrength,
   searchText,
-  STRENGTH_LABEL,
   uploadVisual,
   VISUAL_ACCEPT,
   visualThumbnailUrl,
@@ -60,6 +58,7 @@ export function AssetChooser({
   onUploaded: (asset: VisualAsset) => void;
   onClose: () => void;
 }) {
+  const words = useMessages().assets;
   const searchId = useId();
   const [filter, setFilter] = useState<VisualFilter>(initialFilter);
   const [search, setSearch] = useState(query ?? "");
@@ -77,7 +76,7 @@ export function AssetChooser({
       .filter((hit) => latest.has(hit.asset.id))
       .map((hit) => ({ asset: latest.get(hit.asset.id) ?? hit.asset, match: hit.match }));
   }, [assets, filter, text, found.results, found.error]);
-  const note = text && !found.error ? searchNote(found.results) : null;
+  const note = text && !found.error ? searchNoteText(words, searchNote(found.results)) : null;
   // The suggestion's matches come first, then the rest; a search is split the same way by tier.
   const suggested = matches.length > 0 && !text;
   const suggestedIds = new Set(matches.map((m) => m.asset.id));
@@ -106,7 +105,7 @@ export function AssetChooser({
       width="40rem"
       description={
         <>
-          {query ? "Pick something that shows this, or upload it." : "From this project's visual assets."}
+          {query ? words.chooser.pickOrUpload : words.chooser.fromProject}
           {hint ? <span className="mt-1 block text-xs text-subtle">{hint}</span> : null}
         </>
       }
@@ -114,62 +113,58 @@ export function AssetChooser({
           <div className="space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <SegmentedControl
-                label="Show"
+                label={words.filters.show}
                 value={filter}
                 onChange={setFilter}
-                options={[
-                  { value: "all", label: "All" },
-                  { value: "image", label: "Images" },
-                  { value: "video", label: "Videos" },
-                ]}
+                options={visualFilters(words)}
               />
               <div className="w-full sm:w-64">
                 <label htmlFor={searchId} className="sr-only">
-                  Search your visuals
+                  {words.search.label}
                 </label>
                 <div className="relative">
-                  <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-subtle" />
+                  <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-subtle" />
                   <input
                     id={searchId}
                     type="search"
                     value={search}
                     maxLength={SEARCH_MAX_CHARS}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search your visuals"
+                    placeholder={words.search.label}
                     aria-describedby={`${searchId}-hint`}
-                    className={`${inputBase} h-10 pr-3 pl-9 text-sm pointer-coarse:h-11`}
+                    className={`${inputBase} h-10 pe-3 ps-9 text-sm pointer-coarse:h-11`}
                   />
                 </div>
                 <p id={`${searchId}-hint`} className="mt-1 text-caption text-subtle">
-                  Search by what&apos;s in the image or video.
+                  {words.chooser.searchHint}
                 </p>
               </div>
             </div>
             {note ? <p className="text-xs text-muted">{note}</p> : null}
-            {found.error ? <p className="text-xs text-muted">Visual search is unavailable right now; showing name matches.</p> : null}
+            {found.error ? <p className="text-xs text-muted">{words.chooser.searchUnavailable}</p> : null}
 
             {suggested || tiers.best.length ? (
               <div className="space-y-2">
-                <p className="text-caption font-medium text-muted">Best matches</p>
-                <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3" aria-label="Best matches">
+                <p className="text-caption font-medium text-muted">{words.search.bestMatches}</p>
+                <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3" aria-label={words.search.bestMatches}>
                   {(suggested ? matches : tiers.best).map(({ asset, match }) => (
                     <li key={asset.id}>
                       <AssetButton projectId={projectId} asset={asset} match={match} onPick={() => onPick(asset, match?.best_frame_time ?? null)} />
                     </li>
                   ))}
                 </ul>
-                {tiers.more.length ? <p className="pt-1 text-caption font-medium text-muted">More results</p> : null}
+                {tiers.more.length ? <p className="pt-1 text-caption font-medium text-muted">{words.search.moreResults}</p> : null}
               </div>
             ) : null}
             <p className="sr-only" role="status" aria-live="polite">
-              {found.searching ? "Searching…" : text ? `${shown.length} visual${shown.length === 1 ? "" : "s"} found` : ""}
+              {found.searching ? words.search.searching : text ? words.search.found(shown.length) : ""}
             </p>
             {assets === null ? (
-              <p className="text-sm text-muted">Loading visual assets…</p>
+              <p className="text-sm text-muted">{words.chooser.loading}</p>
             ) : tiers.more.length ? (
               <ul
                 className="grid grid-cols-2 gap-2.5 sm:grid-cols-3"
-                aria-label={suggested || tiers.best.length ? "More results" : text ? "Search results" : "Visuals"}
+                aria-label={suggested || tiers.best.length ? words.search.moreResults : text ? words.search.results : words.library.title}
                 aria-busy={found.searching}
               >
                 {tiers.more.map(({ asset, match }) => (
@@ -179,14 +174,10 @@ export function AssetChooser({
                 ))}
               </ul>
             ) : shown.length || suggested ? null : found.searching ? (
-              <p className="text-sm text-muted">Searching…</p>
+              <p className="text-sm text-muted">{words.search.searching}</p>
             ) : (
               <p className="text-sm text-muted">
-                {!assets.length
-                  ? "This project has no visual assets yet. Upload one below."
-                  : text
-                    ? `No visuals match “${text}”. Clear the search to see them all.`
-                    : "No visual assets match these filters."}
+                {!assets.length ? words.chooser.noAssets : text ? words.chooser.noMatch(text) : words.chooser.noMatchFilters}
               </p>
             )}
 
@@ -197,7 +188,7 @@ export function AssetChooser({
                 }`}
               >
                 <Upload aria-hidden="true" className="size-3.5" />
-                {progress !== null ? "Uploading…" : "Upload an image or video"}
+                {progress !== null ? words.uploading : words.chooser.upload}
                 <input
                   type="file"
                   accept={VISUAL_ACCEPT}
@@ -209,9 +200,9 @@ export function AssetChooser({
                   }}
                 />
               </label>
-              <p className="text-caption text-subtle">Only media you own or have permission to use. Video sound is not used.</p>
-              {progress !== null ? <ProgressBar value={progress} label="Upload progress" /> : null}
-              {error ? <InlineAlert title="That file couldn't be added">{error}</InlineAlert> : null}
+              <p className="text-caption text-subtle">{words.chooser.permission}</p>
+              {progress !== null ? <ProgressBar value={progress} label={words.uploadProgress} /> : null}
+              {error ? <InlineAlert title={words.fileNotAdded}>{error}</InlineAlert> : null}
             </div>
           </div>
     </Dialog>
@@ -229,15 +220,20 @@ export function AssetButton({
   match?: Pick<VisualMatch, "strength" | "method" | "best_frame_time">;
   onPick: () => void;
 }) {
+  const words = useMessages().assets;
   const Icon = asset.kind === "video" ? Film : ImageIcon;
-  const scene = asset.kind === "video" ? bestSceneLabel(match?.best_frame_time) : null;
-  const found = match ? `, ${STRENGTH_LABEL[match.strength].toLowerCase()}, ${matchReason(match).toLowerCase()}${scene ? `, ${scene.toLowerCase()}` : ""}` : "";
+  const scene = asset.kind === "video" ? bestSceneText(words, match?.best_frame_time) : null;
+  const reason = match ? words.search.reason[match.method] : "";
+  const found = match
+    ? `, ${words.search.strength[match.strength].toLocaleLowerCase()}, ${reason.toLocaleLowerCase()}${scene ? `, ${scene.toLocaleLowerCase()}` : ""}`
+    : "";
+  const details = asset.kind === "video" ? words.videoWith(formatVisualDuration(asset.duration_seconds ?? 0)) : words.imageLower;
   return (
     <button
       type="button"
       onClick={onPick}
-      aria-label={`Use ${asset.display_name} (${asset.kind === "video" ? `video, ${formatVisualDuration(asset.duration_seconds ?? 0)}` : "image"}${found})`}
-      className="block w-full overflow-hidden rounded-control border border-border bg-surface-2 text-left transition-colors hover:border-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      aria-label={words.chooser.useLabel(asset.display_name, `${details}${found}`)}
+      className="block w-full overflow-hidden rounded-control border border-border bg-surface-2 text-start transition-colors hover:border-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       <span className={`relative flex aspect-video items-center justify-center ${asset.has_alpha ? "checkerboard" : "bg-black"}`}>
         {asset.has_thumbnail ? (
@@ -246,24 +242,24 @@ export function AssetButton({
         ) : (
           <Icon aria-hidden="true" className="size-5 text-subtle" />
         )}
-        <span className="absolute top-1 left-1 inline-flex items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white">
+        <span className="absolute top-1 start-1 inline-flex items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white">
           <Icon aria-hidden="true" className="size-3" />
-          {asset.kind === "video" ? formatVisualDuration(asset.duration_seconds ?? 0) : "Image"}
+          {asset.kind === "video" ? formatVisualDuration(asset.duration_seconds ?? 0) : words.image}
         </span>
       </span>
       <span className="block px-2 py-1.5">
         <span className="block truncate text-caption font-medium text-foreground" title={asset.display_name}>
           {asset.display_name}
         </span>
-        <span className="block text-[10px] text-subtle">{orientationLabel(asset)}</span>
+        <span className="block text-[10px] text-subtle">{words.orientation[orientationOf(asset)]}</span>
         {match ? (
-          <span className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-0.5" title={matchReason(match)}>
+          <span className="mt-1 flex flex-wrap items-center gap-x-1 gap-y-0.5" title={reason}>
             <span
               className={`rounded px-1 py-px text-[10px] font-medium ${
                 match.strength === "strong" ? "bg-emerald-400/15 text-emerald-200" : "bg-white/[0.07] text-muted"
               }`}
             >
-              {STRENGTH_LABEL[match.strength]}
+              {words.search.strength[match.strength]}
             </span>
             {scene ? <span className="text-[10px] text-subtle">{scene}</span> : null}
           </span>

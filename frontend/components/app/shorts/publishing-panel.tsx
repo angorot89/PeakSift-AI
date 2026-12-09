@@ -3,6 +3,7 @@
 import { CheckCircle2, CirclePlay, ExternalLink, Link2, RotateCcw, Send } from "lucide-react";
 import { useCallback, useState } from "react";
 import { PublishBody } from "@/components/app/editor/publish-dialog";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { Dialog } from "@/components/ui/dialog";
@@ -42,6 +43,9 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
  * → confirm in a dialog), Retry, Open on YouTube. Nothing publishes without the creator's click.
  */
 export function PublishingPanel({ short, onChange }: { short: ShortDetail; onChange: () => void }) {
+  const m = useMessages();
+  const words = m.shorts;
+  const w = words.publishing;
   const editId = short.edit_id;
   const loadPanel = useCallback(() => (editId ? getPublishPanel(editId) : Promise.resolve(null)), [editId]);
   const { data: panel, error: loadError, reload } = useApi(loadPanel);
@@ -88,32 +92,35 @@ export function PublishingPanel({ short, onChange }: { short: ShortDetail; onCha
     }
   }
 
-  const view = panel ? publishingView(short, panel, job) : null;
+  const view = panel ? publishingView(short, panel, job, words) : null;
   const status = view?.pill;
   return (
     <Panel
       id="publishing"
-      title="Publishing"
-      description={
-        view && (view.state === "not_published" || view.action === "connect")
-          ? "Publish to your YouTube channel when you're ready. Nothing is uploaded until you confirm."
-          : undefined
-      }
+      title={w.title}
+      description={view && (view.state === "not_published" || view.action === "connect") ? w.intro : undefined}
       status={status ? <StatusPill tone={status.tone}>{status.label}</StatusPill> : null}
     >
       {loadError ? (
-        <InlineAlert title="Publishing details couldn't be loaded" action={<Button variant="secondary" size="sm" onClick={reload}>Try again</Button>}>
+        <InlineAlert
+          title={w.loadFailed}
+          action={
+            <Button variant="secondary" size="sm" onClick={reload}>
+              {m.common.tryAgain}
+            </Button>
+          }
+        >
           {loadError}
         </InlineAlert>
       ) : !panel || !view ? (
         <p role="status" className="flex items-center gap-2 text-sm text-muted">
-          <Spinner /> Loading publishing…
+          <Spinner /> {w.loading}
         </p>
       ) : (
         <div className="space-y-4">
           <dl className="grid gap-2 sm:grid-cols-2">
             <Fact label="YouTube">{view.connection}</Fact>
-            <Fact label="Publishing">
+            <Fact label={w.state}>
               <span role="status" className="inline-flex items-center gap-1.5">
                 {following ? <Spinner /> : view.state === "published" || view.state === "on_youtube" ? <CheckCircle2 aria-hidden="true" className="size-4 text-emerald-300" /> : null}
                 {view.stage}
@@ -121,45 +128,43 @@ export function PublishingPanel({ short, onChange }: { short: ShortDetail; onCha
             </Fact>
             {job && view.showMetadata ? (
               <>
-                <Fact label="Title">{job.title}</Fact>
-                <Fact label="Visibility">{privacyLabel(job.privacy)}</Fact>
+                <Fact label={w.titleLabel}>{job.title}</Fact>
+                <Fact label={w.visibility}>{privacyLabel(job.privacy, m.publishing)}</Fact>
               </>
             ) : null}
           </dl>
 
           {job && job.status === "uploading" && job.bytes_total && !job.is_stale ? (
-            <ProgressBar value={job.progress_percent} label={`Uploaded ${formatBytes(job.bytes_uploaded)} of ${formatBytes(job.bytes_total)}`} />
+            <ProgressBar value={job.progress_percent} label={w.uploadedBytes(formatBytes(job.bytes_uploaded), formatBytes(job.bytes_total))} />
           ) : null}
-          {following ? <p className="text-small text-muted">You can leave this page; the upload continues.</p> : null}
+          {following ? <p className="text-small text-muted">{w.canLeave}</p> : null}
 
           {view.state === "on_youtube" && job && !job.simulated ? (
-            <p className="text-small text-muted">PeakSift has upload-only access, so it can&apos;t see when YouTube finishes processing. Check it in YouTube Studio.</p>
+            <p className="text-small text-muted">{w.uploadOnly}</p>
           ) : null}
           {job?.simulated && (view.state === "published" || view.state === "on_youtube") ? (
-            <InlineAlert tone="info" title="Simulated upload">
-              This server uses a test provider: nothing was sent to YouTube.
+            <InlineAlert tone="info" title={w.simulatedTitle}>
+              {w.simulatedText}
             </InlineAlert>
           ) : null}
 
           {view.state === "failed" || view.state === "stalled" ? (
             <InlineAlert
               tone={job?.status === "provider_failed" ? "danger" : "warning"}
-              title={view.state === "stalled" ? "The upload stopped responding" : job?.status === "provider_failed" ? "YouTube couldn't publish it" : "The upload didn't finish"}
+              title={view.state === "stalled" ? w.stalledTitle : job?.status === "provider_failed" ? w.providerFailedTitle : w.failedTitle}
               action={
                 job?.retryable ? (
                   <Button variant="secondary" onClick={retry} disabled={busy} data-publish-action>
                     <RotateCcw aria-hidden="true" />
-                    {busy ? "Retrying…" : view.state === "stalled" ? "Resume" : "Retry"}
+                    {busy ? w.retrying : view.state === "stalled" ? w.resume : w.retry}
                   </Button>
                 ) : null
               }
             >
-              {job?.retryable
-                ? "Retrying resumes the same upload: it never creates a second video."
-                : "Review the details and publish again."}
+              {job?.retryable ? w.retryResumes : w.publishAgainHint}
               {job?.error_message ? (
                 <details className="mt-1.5">
-                  <summary className="inline-flex cursor-pointer items-center text-small pointer-coarse:min-h-11 pointer-coarse:min-w-11">Details</summary>
+                  <summary className="inline-flex cursor-pointer items-center text-small pointer-coarse:min-h-11 pointer-coarse:min-w-11">{w.errorDetails}</summary>
                   <p className="mt-1 text-small break-words">{job.error_message}</p>
                 </details>
               ) : null}
@@ -169,7 +174,7 @@ export function PublishingPanel({ short, onChange }: { short: ShortDetail; onCha
           {view.publishedOn ? (
             <p className="flex items-center gap-1.5 text-small text-muted">
               <CirclePlay aria-hidden="true" className="size-4 text-subtle" />
-              YouTube · {view.publishedOn === "published" ? "Published" : "Uploaded"} {view.date ? dayLabel(view.date) : ""}
+              {(view.publishedOn === "published" ? w.publishedOn : w.uploadedOn)(view.date ? dayLabel(view.date) : "").trim()}
             </p>
           ) : null}
           <FormError>{error}</FormError>
@@ -177,20 +182,20 @@ export function PublishingPanel({ short, onChange }: { short: ShortDetail; onCha
             {view.action === "connect" ? (
               <Button onClick={connect} disabled={busy} data-publish-action>
                 <Link2 aria-hidden="true" />
-                {busy ? "Opening Google…" : view.reconnect ? "Reconnect YouTube" : "Connect YouTube"}
+                {busy ? w.openingGoogle : view.reconnect ? w.reconnectYouTube : w.connectYouTube}
               </Button>
             ) : null}
             {view.action === "publish" || view.action === "publish_again" ? (
               <Button onClick={() => setOpen(true)} aria-haspopup="dialog" variant={view.action === "publish" ? "primary" : "secondary"} data-publish-action>
                 <Send aria-hidden="true" />
-                {view.action === "publish" ? "Publish" : "Publish again"}
+                {view.action === "publish" ? w.publish : w.publishAgain}
               </Button>
             ) : null}
             {job?.video_url && (view.state === "published" || view.state === "on_youtube") ? (
               <a href={job.video_url} target="_blank" rel="noopener noreferrer" className={buttonClasses("secondary", "md")}>
                 <ExternalLink aria-hidden="true" />
-                Open on YouTube
-                <span className="sr-only"> (opens in a new tab)</span>
+                {w.openOnYouTube}
+                <span className="sr-only">{w.newTab}</span>
               </a>
             ) : null}
           </div>
@@ -204,7 +209,7 @@ export function PublishingPanel({ short, onChange }: { short: ShortDetail; onCha
           reload();
           onChange();
         }}
-        title="Publish"
+        title={w.dialogTitle}
         description={short.title}
       >
         <PublishBody

@@ -28,9 +28,9 @@ export function labelChanges(before: AssetLabels, after: AssetLabels): Partial<A
   return changes;
 }
 
-/** A form problem to show before saving (the server checks again). */
-export function labelProblem(labels: AssetLabels): string | null {
-  if (labels.origin === "licensed" && !(labels.license_note ?? "").trim()) return "Write down the licence or where you licensed it from.";
+/** A form problem to show before saving (the server checks again); the form words it. */
+export function labelProblem(labels: AssetLabels): "licenceMissing" | null {
+  if (labels.origin === "licensed" && !(labels.license_note ?? "").trim()) return "licenceMissing";
   return null;
 }
 

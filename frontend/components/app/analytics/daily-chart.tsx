@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { niceMax, reportingDay } from "@/lib/performance";
 
 // One series per chart (never two y-scales): a validated single hue on the dark surface.
@@ -25,6 +26,7 @@ export function DailyChart({
   points: Point[];
   format: (value: number | null) => string;
 }) {
+  const words = useMessages().analytics.chart;
   const [active, setActive] = useState<number | null>(null);
   const top = niceMax(points.map((p) => p.value));
   const ticks = [top, top / 2, 0];
@@ -40,12 +42,12 @@ export function DailyChart({
               <span className="font-semibold text-foreground">{format(shown.value)}</span> · {reportingDay(shown.date)}
             </>
           ) : (
-            `${points.length} reporting days`
+            words.reportingDays(points.length)
           )}
         </span>
       </figcaption>
       <div className="flex gap-2">
-        <div aria-hidden="true" className="tabular flex w-10 shrink-0 flex-col justify-between text-right text-caption text-subtle" style={{ height: HEIGHT }}>
+        <div aria-hidden="true" className="tabular flex w-10 shrink-0 flex-col justify-between text-end text-caption text-subtle" style={{ height: HEIGHT }}>
           {ticks.map((tick) => (
             <span key={tick} className="-my-1.5">{format(tick)}</span>
           ))}
@@ -62,7 +64,7 @@ export function DailyChart({
           >
             {points.map((point, index) => {
               const height = point.value === null ? 0 : Math.max(2, (point.value / top) * HEIGHT);
-              const label = `${reportingDay(point.date)}: ${point.value === null ? "not reported" : format(point.value)}`;
+              const label = words.bar(reportingDay(point.date), point.value === null ? words.notReported : format(point.value));
               return (
                 <button
                   key={point.date}

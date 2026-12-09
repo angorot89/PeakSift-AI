@@ -26,6 +26,8 @@ import {
   statusLabel,
   visibleShorts,
 } from "./shorts-rules.ts";
+import { shorts as W } from "./i18n/en/shorts.ts";
+import { shorts as FR } from "./i18n/fr/shorts.ts";
 
 const NOW = new Date("2026-11-11T12:00:00Z");
 
@@ -75,21 +77,31 @@ describe("status words", () => {
   it("never calls an upload YouTube hasn't confirmed published", () => {
     const uploaded = short({ status: "on_youtube", publish: { ...short().publish, state: "on_youtube", uploaded_at: "2026-10-18T09:00:00Z" } });
     assert.equal(statusLabel(uploaded.status).label, "On YouTube");
-    assert.equal(contextLine(uploaded, NOW), "YouTube · Uploaded Oct 18");
-    assert.doesNotMatch(statusDetail(uploaded), /published/i);
+    assert.equal(contextLine(uploaded, W, NOW), "YouTube · Uploaded Oct 18");
+    assert.doesNotMatch(statusDetail(uploaded, W), /published/i);
   });
   it("explains a problem by its reason", () => {
-    assert.match(statusDetail(short({ status: "failed", reason: "render_failed" })), /couldn't be rendered/);
-    assert.match(statusDetail(short({ status: "needs_attention", reason: "publish_stalled" })), /resume/);
+    assert.match(statusDetail(short({ status: "failed", reason: "render_failed" }), W), /couldn't be rendered/);
+    assert.match(statusDetail(short({ status: "needs_attention", reason: "publish_stalled" }), W), /resume/);
   });
   it("shows real publishing stages only", () => {
     const uploading = short({ status: "publishing", publish: { ...short().publish, state: "uploading" } });
-    assert.equal(contextLine(uploading, NOW), "YouTube · Uploading…");
-    assert.doesNotMatch(contextLine(uploading, NOW), /%/);
+    assert.equal(contextLine(uploading, W, NOW), "YouTube · Uploading…");
+    assert.doesNotMatch(contextLine(uploading, W, NOW), /%/);
+  });
+  it("words every status in French from the catalog, and never 'published' before YouTube confirms", () => {
+    const all: ShortStatus[] = ["draft", "rendering", "ready", "publishing", "on_youtube", "published", "failed", "needs_attention"];
+    assert.deepEqual(
+      all.map((s) => statusLabel(s, FR).label),
+      ["Brouillon", "Rendu en cours", "Prêt", "Publication en cours", "Sur YouTube", "Publié", "Échec", "À vérifier"],
+    );
+    const uploaded = short({ status: "on_youtube", publish: { ...short().publish, state: "on_youtube", uploaded_at: "2026-10-18T09:00:00Z" } });
+    assert.doesNotMatch(statusDetail(uploaded, FR), /publié/i);
+    assert.doesNotMatch(statusLabel(uploaded.status, FR).label, /publi/i);
   });
   it("labels simulated publishing", () => {
     const fake = published({ publish: { ...published().publish, simulated: true } });
-    assert.equal(contextLine(fake, NOW), "YouTube · Published Oct 18 (simulated)");
+    assert.equal(contextLine(fake, W, NOW), "YouTube · Published Oct 18 (simulated)");
   });
 });
 
@@ -123,7 +135,7 @@ describe("filters, search and sort", () => {
     assert.deepEqual(visibleShorts([short(), other], "all", "", "updated", "p2").map((i) => i.id), ["o"]);
   });
   it("says when and where a scheduled post goes out", () => {
-    const line = contextLine(short({ schedule: { at: "2026-11-13T19:00:00Z", platform: "tiktok" } }), NOW);
+    const line = contextLine(short({ schedule: { at: "2026-11-13T19:00:00Z", platform: "tiktok" } }), W, NOW);
     assert.match(line, /^TikTok · Scheduled Nov 1[34], \d{1,2}:00 (AM|PM)$/);
   });
   it("searches titles, projects and source names, ignoring case and accents", () => {
@@ -143,16 +155,16 @@ describe("filters, search and sort", () => {
 
 describe("actions follow the state", () => {
   it("has one primary action per state", () => {
-    assert.equal(primaryAction(short({ status: "draft", kind: "draft" }))?.label, "Continue editing");
-    assert.equal(primaryAction(short())?.label, "Publish");
-    assert.equal(primaryAction(published())?.label, "View performance");
-    assert.equal(primaryAction(short({ status: "failed", reason: "render_failed" }))?.action, "fix_render");
-    assert.equal(primaryAction(short({ status: "needs_attention", reason: "publish_failed" }))?.action, "fix_publish");
-    assert.equal(primaryAction(short({ status: "rendering" })), null);
-    assert.equal(primaryAction(short({ status: "publishing" })), null);
+    assert.equal(primaryAction(short({ status: "draft", kind: "draft" }), W)?.label, "Continue editing");
+    assert.equal(primaryAction(short(), W)?.label, "Publish");
+    assert.equal(primaryAction(published(), W)?.label, "View performance");
+    assert.equal(primaryAction(short({ status: "failed", reason: "render_failed" }), W)?.action, "fix_render");
+    assert.equal(primaryAction(short({ status: "needs_attention", reason: "publish_failed" }), W)?.action, "fix_publish");
+    assert.equal(primaryAction(short({ status: "rendering" }), W), null);
+    assert.equal(primaryAction(short({ status: "publishing" }), W), null);
   });
   it("offers only valid menu actions", () => {
-    const labels = (item: ShortItem) => menuActions(item).map((a) => a.label);
+    const labels = (item: ShortItem) => menuActions(item, W).map((a) => a.label);
     assert.deepEqual(labels(short()), ["Edit", "Download", "Publish", "Open project", "Hide"]);
     assert.deepEqual(labels(published()), ["Edit", "Download", "View analytics", "Open project", "Hide"]);
     assert.deepEqual(labels(short({ status: "rendering", preview: "clip" })), ["Edit", "Open project", "Hide"]);
@@ -160,7 +172,7 @@ describe("actions follow the state", () => {
     assert.deepEqual(labels(short({ hidden: true })).at(-1), "Show in library");
   });
   it("puts the next step on the card itself", () => {
-    const labels = (item: ShortItem) => quickActions(item).map((a) => a.label);
+    const labels = (item: ShortItem) => quickActions(item, W).map((a) => a.label);
     assert.deepEqual(labels(short()), ["Publish", "Schedule", "Download"]);
     assert.deepEqual(labels(short({ schedule: { at: "2026-11-13T19:00:00Z", platform: "youtube" } })), ["Change time", "Download"]);
     assert.deepEqual(labels(published()), ["Analytics", "Download"]);
@@ -175,7 +187,7 @@ describe("actions follow the state", () => {
     assert.equal(continueHref(short()), "/projects/p1/clips/c1?edit=e1");
   });
   it("names a card for assistive technology", () => {
-    assert.equal(cardLabel(published()), "Why creators burn out, Published, 0:42, from Podcast — Guest Interview");
+    assert.equal(cardLabel(published(), W), "Why creators burn out, Published, 0:42, from Podcast — Guest Interview");
   });
 });
 
@@ -196,35 +208,35 @@ describe("the publishing panel", () => {
     attempt: 1, created_at: "2026-11-10T00:00:00Z", started_at: null, completed_at: null, published_at: null, ...overrides,
   });
   it("asks to connect before anything can be published", () => {
-    const view = publishingView(short(), { ...connected, connection: null }, null);
+    const view = publishingView(short(), { ...connected, connection: null }, null, W);
     assert.equal(view.connection, "Not connected");
     assert.equal(view.action, "connect");
-    assert.equal(publishingView(short(), { ...connected, connection: { ...connected.connection!, status: "needs_reconnect" } }, null).reconnect, true);
+    assert.equal(publishingView(short(), { ...connected, connection: { ...connected.connection!, status: "needs_reconnect" } }, null, W).reconnect, true);
   });
   it("offers Publish only for a ready, unpublished Short", () => {
-    assert.equal(publishingView(short(), connected, null).action, "publish");
-    assert.equal(publishingView(short(), { ...connected, edit_ready: false }, null).action, null);
-    assert.equal(publishingView(short(), { ...connected, enabled: false }, null).action, null);
+    assert.equal(publishingView(short(), connected, null, W).action, "publish");
+    assert.equal(publishingView(short(), { ...connected, edit_ready: false }, null, W).action, null);
+    assert.equal(publishingView(short(), { ...connected, enabled: false }, null, W).action, null);
   });
   it("follows a running upload in real stages, with nothing to click", () => {
-    const view = publishingView(short({ status: "publishing" }), connected, job({}));
+    const view = publishingView(short({ status: "publishing" }), connected, job({}), W);
     assert.equal(view.stage, "Uploading…");
     assert.equal(view.action, null);
-    assert.equal(publishingView(short(), connected, job({ is_stale: true })).state, "stalled");
+    assert.equal(publishingView(short(), connected, job({ is_stale: true }), W).state, "stalled");
   });
   it("retries a failed upload in place, or publishes again when it can't be resumed", () => {
-    assert.equal(publishingView(short(), connected, job({ status: "failed", retryable: true })).action, null); // Retry is offered
-    assert.equal(publishingView(short(), connected, job({ status: "failed", retryable: false })).action, "publish_again");
+    assert.equal(publishingView(short(), connected, job({ status: "failed", retryable: true }), W).action, null); // Retry is offered
+    assert.equal(publishingView(short(), connected, job({ status: "failed", retryable: false }), W).action, "publish_again");
   });
   it("keeps a Short YouTube already has, whatever a later attempt did", () => {
     const onYouTube = published({ publish: { ...published().publish, job_id: "first" } });
-    const view = publishingView(onYouTube, connected, job({ id: "later", status: "failed", retryable: true }));
+    const view = publishingView(onYouTube, connected, job({ id: "later", status: "failed", retryable: true }), W);
     assert.equal(view.state, "published");
     assert.equal(view.publishedOn, "published");
     assert.equal(view.date, "2026-10-18T09:00:00Z");
   });
   it("never calls an upload published before YouTube says so", () => {
-    const view = publishingView(short({ status: "on_youtube" }), connected, job({ status: "uploaded", completed_at: "2026-11-10T00:00:00Z" }));
+    const view = publishingView(short({ status: "on_youtube" }), connected, job({ status: "uploaded", completed_at: "2026-11-10T00:00:00Z" }), W);
     assert.equal(view.pill.label, "On YouTube");
     assert.equal(view.publishedOn, "uploaded");
   });
@@ -233,16 +245,16 @@ describe("the publishing panel", () => {
 describe("the Short's performance", () => {
   const ready = { enabled: true, connected: true, connection_status: "connected", analytics_access: true, simulated: false };
   it("says why there are no figures, or how fresh they are", () => {
-    assert.match(performanceFreshness({ ...ready, enabled: false }, null), /isn't available/);
-    assert.match(performanceFreshness({ ...ready, analytics_access: false }, null), /Analytics not connected/);
+    assert.match(performanceFreshness({ ...ready, enabled: false }, null, W), /isn't available/);
+    assert.match(performanceFreshness({ ...ready, analytics_access: false }, null, W), /Analytics not connected/);
     // History collected before stays, and says so.
     assert.equal(
-      performanceFreshness({ ...ready, analytics_access: false }, { processed_through: "2026-11-09", counters_observed_at: null, daily: [] }),
+      performanceFreshness({ ...ready, analytics_access: false }, { processed_through: "2026-11-09", counters_observed_at: null, daily: [] }, W),
       "Analytics not connected. Showing what was collected through Nov 9.",
     );
-    assert.match(performanceFreshness({ ...ready, connection_status: "needs_reconnect" }, null), /paused: reconnect YouTube/);
-    assert.match(performanceFreshness(ready, { processed_through: null, counters_observed_at: null, daily: [] }), /Waiting for YouTube data/);
-    assert.match(performanceFreshness(ready, { processed_through: "2026-10-20", counters_observed_at: null, daily: [] }), /^Updated through Oct 20/);
+    assert.match(performanceFreshness({ ...ready, connection_status: "needs_reconnect" }, null, W), /paused: reconnect YouTube/);
+    assert.match(performanceFreshness(ready, { processed_through: null, counters_observed_at: null, daily: [] }, W), /Waiting for YouTube data/);
+    assert.match(performanceFreshness(ready, { processed_through: "2026-10-20", counters_observed_at: null, daily: [] }, W), /^Updated through Oct 20/);
   });
   it("adds up only what YouTube reported", () => {
     const day = (date: string, w: number | null, s: number | null) => ({ date, watch_time_seconds: w, subscribers_gained: s });
@@ -281,8 +293,8 @@ describe("state matrix: no contradictory status or action", () => {
   for (const [status, reason, preview, kind] of states) {
     it(`${status}${reason ? ` (${reason})` : ""}, ${kind}`, () => {
       const item = short({ status, reason, preview, kind, edit_id: kind === "draft" ? null : "e1" });
-      const primary = primaryAction(item);
-      const menu = menuActions(item).map((a) => a.action);
+      const primary = primaryAction(item, W);
+      const menu = menuActions(item, W).map((a) => a.action);
       // Publish only for a rendered Short not yet on YouTube.
       if (primary?.action === "publish" || menu.includes("publish")) assert.equal(status, "ready");
       // Download only when there is a rendered file.
@@ -346,7 +358,7 @@ describe("the review queue", () => {
   });
 
   it("sums up the review in plain words", () => {
-    assert.equal(reviewSummary({}), "Nothing posted yet");
-    assert.equal(reviewSummary({ a: "skipped", b: "scheduled", c: "scheduled", d: "published" }), "2 scheduled, 1 published, 1 skipped");
+    assert.equal(reviewSummary({}, W), "Nothing posted yet");
+    assert.equal(reviewSummary({ a: "skipped", b: "scheduled", c: "scheduled", d: "published" }, W), "2 scheduled, 1 published, 1 skipped");
   });
 });

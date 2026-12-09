@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { emptyMoments, momentCount, momentQuery } from "./moments.ts";
+import { emptyMoments, momentCategory, momentCount, momentQuery } from "./moments.ts";
 
 const COUNTS = { active: 4, top: 2, saved: 1, dismissed: 3 };
 
@@ -22,6 +22,12 @@ describe("moment filters", () => {
     assert.equal(emptyMoments("all", { active: 0, top: 0, saved: 0, dismissed: 0 }).offer, undefined);
     assert.equal(emptyMoments("top", { ...COUNTS, top: 0 }).offer, "all");
     assert.equal(emptyMoments("top", { active: 0, top: 0, saved: 0, dismissed: 2 }).offer, undefined);
-    assert.equal(emptyMoments("saved", COUNTS).title, "Nothing saved yet");
+    assert.deepEqual(emptyMoments("saved", COUNTS), { kind: "noSaved" });
+    assert.equal(emptyMoments("all", { active: 0, top: 0, saved: 0, dismissed: 0 }).kind, "noneFound");
+  });
+
+  it("names a moment's type, and unknown types plainly", () => {
+    assert.equal(momentCategory("hot_take"), "hot_take");
+    assert.equal(momentCategory("something_new"), "other");
   });
 });

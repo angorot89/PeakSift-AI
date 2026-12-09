@@ -13,11 +13,13 @@ const ITEMS = [
   item("fire", "sticker", "Fire", "emoji", ["fire"]),
 ];
 
+const NAMES = { hits: "Hits & booms", interface: "Clicks & pops" };
+
 describe("library browser", () => {
   it("filters by kind, words and category", () => {
     assert.deepEqual(filterLibrary(ITEMS, "sfx", "", null).map((i) => i.id), ["whoosh-1", "punch-1"]);
     assert.deepEqual(filterLibrary(ITEMS, "sfx", "rush", null).map((i) => i.id), ["whoosh-1"]);
-    assert.deepEqual(filterLibrary(ITEMS, "sfx", "booms", null).map((i) => i.id), ["punch-1"]); // the category's words
+    assert.deepEqual(filterLibrary(ITEMS, "sfx", "booms", null, NAMES).map((i) => i.id), ["punch-1"]); // the category's words
     assert.deepEqual(filterLibrary(ITEMS, "sfx", "", "hits").map((i) => i.id), ["punch-1"]);
     assert.deepEqual(filterLibrary(ITEMS, "music", "BOSSA", null).map((i) => i.id), ["bossa"]);
     assert.deepEqual(filterLibrary(ITEMS, "sticker", "fire water", null), []);
@@ -25,7 +27,7 @@ describe("library browser", () => {
 
   it("lists categories and words them", () => {
     assert.deepEqual(categoriesOf(ITEMS, "sfx"), ["transitions", "hits"]);
-    assert.equal(categoryLabel("interface"), "Clicks & pops");
+    assert.equal(categoryLabel("interface", NAMES), "Clicks & pops");
     assert.equal(categoryLabel("new_one"), "New_one");
     assert.equal(lengthLabel(0.62), "0.6 s");
     assert.equal(lengthLabel(84.6), "1:25");

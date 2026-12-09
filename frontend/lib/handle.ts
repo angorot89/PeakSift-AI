@@ -13,12 +13,14 @@ const HANDLE = /^[\p{L}\p{N}_.-]+$/u;
 /** `@My.Channel ` → `My.Channel`. */
 export const cleanHandle = (text: string) => text.trim().replace(/^@/, "").trim();
 
-/** Why the handle cannot be used, or null. */
-export function handleProblem(text: string): string | null {
+/** Why the handle cannot be used (empty, longer than `MAX_HANDLE_CHARS`, or other characters
+ * than letters, digits, dots, dashes and underscores), or null. */
+export type HandleProblem = "empty" | "tooLong" | "characters";
+export function handleProblem(text: string): HandleProblem | null {
   const handle = cleanHandle(text);
-  if (!handle) return "Type your handle.";
-  if ([...handle].length > MAX_HANDLE_CHARS) return `A handle has at most ${MAX_HANDLE_CHARS} characters.`;
-  if (!HANDLE.test(handle)) return "Use only letters, digits, dots, dashes and underscores.";
+  if (!handle) return "empty";
+  if ([...handle].length > MAX_HANDLE_CHARS) return "tooLong";
+  if (!HANDLE.test(handle)) return "characters";
   return null;
 }
 
