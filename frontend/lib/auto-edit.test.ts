@@ -7,8 +7,7 @@ import {
   isPlanActive,
   missingInputs,
   planSections,
-  RECIPE_TRAITS,
-  STEP_LABELS,
+  PLAN_STEPS,
   planEditorLink,
   planSteps,
   plannerNote,
@@ -38,7 +37,7 @@ describe("Auto Edit plan display", () => {
     assert.deepEqual(states("ready"), ["done", "done", "done", "done"]);
     assert.deepEqual(states("applied"), ["done", "done", "done", "done"]);
     assert.deepEqual(states("failed"), ["failed", "todo", "todo", "todo"]);
-    assert.deepEqual(planSteps("ready").map((s) => s.label)[3], "Ready to review");
+    assert.deepEqual(planSteps("ready").map((s) => s.step)[3], "ready");
   });
 
   it("knows which plans are still running", () => {
@@ -48,22 +47,22 @@ describe("Auto Edit plan display", () => {
   });
 
   it("says who planned it", () => {
-    assert.match(plannerNote(CONFIDENCE) ?? "", /local AI/);
-    assert.match(plannerNote({ ...CONFIDENCE, planner: "rules", fallback: true }) ?? "", /unavailable/);
-    assert.match(plannerNote({ ...CONFIDENCE, planner: "rules" }) ?? "", /built-in rules/);
+    assert.equal(plannerNote(CONFIDENCE), "localAi");
+    assert.equal(plannerNote({ ...CONFIDENCE, planner: "rules", fallback: true }), "fallback");
+    assert.equal(plannerNote({ ...CONFIDENCE, planner: "rules" }), "rules");
     assert.equal(plannerNote(null), null);
   });
 
   it("lists only true facts, and offers what is missing", () => {
     assert.deepEqual(basedOn(CONFIDENCE), [
-      "face framing",
-      "word timing",
-      "1 B-roll suggestion",
-      "2 matching assets",
+      { kind: "faceFraming" },
+      { kind: "wordTiming" },
+      { kind: "brollSuggestions", count: 1 },
+      { kind: "matchingAssets", count: 2 },
     ]);
     const bare = { ...CONFIDENCE, framing: null, word_timing: false, broll_suggestions: 0, matched_assets: 0 };
-    assert.deepEqual(basedOn(bare), ["transcript timing"]);
-    assert.equal(missingInputs(bare).length, 3);
+    assert.deepEqual(basedOn(bare), [{ kind: "transcriptTiming" }]);
+    assert.deepEqual(missingInputs(bare), ["framing", "wordTiming", "broll"]);
     assert.deepEqual(missingInputs(CONFIDENCE), []);
   });
 
@@ -78,7 +77,7 @@ describe("Auto Edit plan display", () => {
         notes: [],
       },
     } as unknown as AutoEditPlan;
-    assert.deepEqual(planSections(plan).map((s) => s.title), ["Framing", "Sound"]);
+    assert.deepEqual(planSections(plan).map((s) => s.key), ["layout", "audio"]);
     assert.deepEqual(planSections({ explanations: null } as unknown as AutoEditPlan), []);
   });
 
@@ -89,12 +88,8 @@ describe("Auto Edit plan display", () => {
 });
 
 describe("guided creation", () => {
-  it("describes every recipe with three traits", () => {
-    for (const recipe of ["clean", "punchy", "story", "minimal"] as const) {
-      assert.equal(RECIPE_TRAITS[recipe].length, 3);
-      assert.ok(RECIPE_TRAITS[recipe].every((trait) => trait.trim().length > 0));
-    }
-    assert.equal(STEP_LABELS.length, 4);
+  it("shows four creation steps", () => {
+    assert.equal(PLAN_STEPS.length, 4);
   });
 
   it("links each review section into the editor on the draft, or on the version made from it", () => {

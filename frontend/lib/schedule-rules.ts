@@ -1,6 +1,12 @@
 // Schedule & Post (pure rules, no React): the week on the calendar, the creator's local time
 // in a datetime-local input, and the words for a post's state. Unit-tested with node --test.
 // Times are always the creator's local time on screen and ISO-with-zone on the wire.
+// Words come from the `schedule` catalog of the interface language; dates from Intl.
+
+import type { schedule as ENGLISH } from "./i18n/en/schedule.ts";
+
+/** The `schedule` catalog of the interface language (`useMessages().schedule`). */
+export type ScheduleWords = typeof ENGLISH;
 
 export const MIN_LEAD_MINUTES = 5; // the server refuses anything under 2 minutes; leave room to type
 export const MAX_AHEAD_DAYS = 365;
@@ -60,48 +66,53 @@ export function suggestedTime(now: Date): Date {
 }
 
 /** Why a chosen time cannot be used, or null when it can. */
-export function timeProblem(value: string, now: Date): string | null {
+export function timeProblem(value: string, now: Date, words: ScheduleWords): string | null {
   const when = fromLocalInput(value);
-  if (!when) return "Pick a date and time.";
+  if (!when) return words.problems.pickDateTime;
   const lead = (when.getTime() - now.getTime()) / 60000;
-  if (lead < MIN_LEAD_MINUTES) return "Pick a time at least a few minutes from now, or publish now.";
-  if (lead > MAX_AHEAD_DAYS * 24 * 60) return "Pick a time within the next year.";
+  if (lead < MIN_LEAD_MINUTES) return words.problems.tooSoon;
+  if (lead > MAX_AHEAD_DAYS * 24 * 60) return words.problems.tooFar;
   return null;
 }
 
-/** "Nov 23 – 29" or "Nov 30 – Dec 6" for the week starting at `start`. */
+/** "Nov 23 – 29" or "Nov 30 – Dec 6" (in English) for the week starting at `start`, in the
+ * order and month names of `locale` ("23–29 nov." in French). */
 export function weekLabel(start: Date, locale?: string): string {
-  const end = addDays(start, 6);
-  const month = (date: Date) => date.toLocaleDateString(locale, { month: "short" });
-  const sameMonth = start.getMonth() === end.getMonth();
-  return `${month(start)} ${start.getDate()} – ${sameMonth ? "" : `${month(end)} `}${end.getDate()}`;
+  const range = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).formatRange(start, addDays(start, 6));
+  return range.replace(/[\u2009\u202f]/g, " ");
+}
+
+/** A weekday's name (0 = Monday) in `locale`, from Intl: "Monday", "lundi". */
+export function weekdayName(weekday: number, locale?: string, width: "long" | "short" = "long"): string {
+  // 1 January 2024 was a Monday.
+  return new Date(2024, 0, 1 + weekday).toLocaleDateString(locale, { weekday: width });
 }
 
 export type PostTone = "scheduled" | "working" | "done" | "attention";
 
 /** How a post reads on the calendar. Never "published" before YouTube has the video. */
-export function postState(job: {
-  status: string;
-  is_stale: boolean;
-  error_code: string | null;
-}): { label: string; tone: PostTone } {
-  if (job.is_stale) return { label: "Stalled", tone: "attention" };
+export function postState(
+  job: { status: string; is_stale: boolean; error_code: string | null },
+  words: ScheduleWords,
+): { label: string; tone: PostTone } {
+  const w = words.state;
+  if (job.is_stale) return { label: w.stalled, tone: "attention" };
   switch (job.status) {
     case "scheduled":
-      return { label: "Scheduled", tone: "scheduled" };
+      return { label: w.scheduled, tone: "scheduled" };
     case "queued":
     case "preparing":
     case "uploading":
-      return { label: "Publishing", tone: "working" };
+      return { label: w.publishing, tone: "working" };
     case "uploaded":
     case "processing":
-      return { label: "On YouTube", tone: "done" };
+      return { label: w.onYouTube, tone: "done" };
     case "published":
-      return { label: "Published", tone: "done" };
+      return { label: w.published, tone: "done" };
     case "failed":
-      return { label: job.error_code === "schedule_missed" ? "Missed" : "Not published", tone: "attention" };
+      return { label: job.error_code === "schedule_missed" ? w.missed : w.notPublished, tone: "attention" };
     default:
-      return { label: "Not published", tone: "attention" };
+      return { label: w.notPublished, tone: "attention" };
   }
 }
 
@@ -109,6 +120,9 @@ export function postState(job: {
 
 export type Slot = { weekday: number; time: string };
 
+/** The week's days, Monday first (0–6); named on screen by `weekdayName`. */
+export const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
+/** @deprecated English names; screens use `weekdayName(day, locale)`. */
 export const WEEKDAY_LABELS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 export const MAX_SLOTS = 28;
 export const MAX_SLOTS_PER_DAY = 4;
@@ -132,7 +146,7 @@ export const removeSlot = (slots: Slot[], slot: Slot): Slot[] => slots.filter((o
 /** Every day gets the times of `weekday` (replacing what the other days had). */
 export function copyDayToAll(slots: Slot[], weekday: number): Slot[] {
   const times = slots.filter((slot) => slot.weekday === weekday).map((slot) => slot.time);
-  return WEEKDAY_LABELS.flatMap((_, day) => times.map((time) => ({ weekday: day, time }))).sort(bySlot);
+  return WEEKDAYS.flatMap((day) => times.map((time) => ({ weekday: day, time }))).sort(bySlot);
 }
 
 /** "19:30" as the creator's locale writes a time ("7:30 PM"). */
@@ -142,7 +156,7 @@ export function slotTimeLabel(time: string, locale?: string): string {
 }
 
 /** How often the creator posts with these slots: "3 posts a week". */
-export function slotsSummary(slots: Slot[]): string {
-  if (!slots.length) return "No posting times yet";
-  return `${slots.length} post${slots.length === 1 ? "" : "s"} a week`;
+export function slotsSummary(slots: Slot[], words: ScheduleWords): string {
+  if (!slots.length) return words.times.none;
+  return words.times.perWeek(slots.length);
 }

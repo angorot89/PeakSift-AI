@@ -103,16 +103,14 @@ describe("loading editor settings from a stored configuration", () => {
     assert.equal(draft.preset, "punch");
     assert.equal(draft.timing, "phrase_fallback");
     assert.equal(draft.position, "center");
-    assert.match(notes[0], /classic caption style/);
+    assert.deepEqual(notes, ["classicStyle"]);
   });
 
   it("says when framing or word timing has changed since", () => {
     const { notes } = draftFromConfiguration(FULL, { analysisId: "frame-2", trackId: "track-2" });
-    assert.deepEqual(notes, ["Framing uses this clip's current analysis.", "Captions use this clip's current word timing."]);
+    assert.deepEqual(notes, ["framingCurrent", "wordsCurrent"]);
     const missing = draftFromConfiguration(FULL, { analysisId: null, trackId: null }).notes;
-    assert.equal(missing.length, 2);
-    assert.match(missing[0], /analyze the framing again/);
-    assert.match(missing[1], /generate word sync/);
+    assert.deepEqual(missing, ["framingStale", "wordsStale"]);
   });
 
   it("never throws on odd input", () => {

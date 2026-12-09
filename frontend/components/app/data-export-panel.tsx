@@ -2,6 +2,7 @@
 
 import { Download, PackageOpen } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { buttonClasses } from "@/components/ui/button-styles";
 import { FormError } from "@/components/ui/form-error";
@@ -18,6 +19,8 @@ import { formatBytes, formatDate } from "@/lib/format";
  * stage and offers the download until it expires.
  */
 export function DataExportPanel() {
+  const m = useMessages();
+  const words = m.settings.dataExport;
   const [latest, setLatest] = useState<DataExport | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,41 +67,40 @@ export function DataExportPanel() {
       title={
         <span className="inline-flex items-center gap-2">
           <PackageOpen aria-hidden="true" className="size-4 text-accent-soft" />
-          Download your data
+          {words.title}
         </span>
       }
-      description="One ZIP with your account, projects, transcripts, moments, Shorts and their settings, brands, templates, publishing history and analytics, and every video, sound and image you uploaded or made. Passwords and platform tokens are never included."
+      description={words.description}
     >
       <div className="space-y-3">
         {view === null ? (
-          <div role="status" aria-label="Loading" className="h-11" />
+          <div role="status" aria-label={m.common.loading} className="h-11" />
         ) : view.kind === "working" ? (
           <p role="status" className="flex items-center gap-2 text-sm text-muted">
             <Spinner className="size-4" />
-            {view.text}… Long videos take a while; you can leave this page.
+            {words.working(view.stage === "queued" ? words.queued : words.building)}
           </p>
         ) : view.kind === "ready" ? (
           <div className="flex flex-col gap-3 rounded-block border border-border bg-surface-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted">
-              Your archive is ready{view.size !== null ? ` (${formatBytes(view.size)})` : ""}
-              {view.until ? `. It can be downloaded until ${formatDate(view.until)}.` : "."}
+              {words.ready(view.size !== null ? formatBytes(view.size) : "", view.until ? formatDate(view.until) : "")}
             </p>
             <div className="flex shrink-0 flex-wrap gap-2">
               <a href={exportDownloadUrl(view.id)} download className={buttonClasses("primary", "sm")}>
                 <Download aria-hidden="true" />
-                Download
+                {words.download}
               </a>
               <Button variant="secondary" size="sm" onClick={() => void start()} disabled={busy}>
-                Make a new one
+                {words.makeNew}
               </Button>
             </div>
           </div>
         ) : (
           <div className="space-y-3">
-            {view.kind === "failed" ? <FormError>{view.text}</FormError> : null}
+            {view.kind === "failed" ? <FormError>{view.message ?? words.failed}</FormError> : null}
             <Button onClick={() => void start()} disabled={busy}>
               <PackageOpen aria-hidden="true" />
-              {busy ? "Starting…" : view.kind === "failed" ? "Try again" : "Prepare my download"}
+              {busy ? words.starting : view.kind === "failed" ? m.common.tryAgain : words.prepare}
             </Button>
           </div>
         )}

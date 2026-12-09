@@ -6,9 +6,9 @@ describe("handle tag", () => {
   it("cleans and checks handles like the server", () => {
     assert.equal(handleProblem("@peak.sift_AI"), null);
     assert.equal(handleProblem("مرحبا"), null);
-    assert.match(handleProblem("@") ?? "", /Type/);
-    assert.match(handleProblem("two words") ?? "", /letters/);
-    assert.match(handleProblem("a".repeat(31)) ?? "", /30/);
+    assert.equal(handleProblem("@"), "empty");
+    assert.equal(handleProblem("two words"), "characters");
+    assert.equal(handleProblem("a".repeat(31)), "tooLong");
   });
 
   it("requests only a usable tag and reads it back", () => {

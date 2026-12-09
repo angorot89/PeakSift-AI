@@ -3,6 +3,7 @@
 import { Undo2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ControlGroup } from "@/components/app/editor/controls";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { inputClasses } from "@/components/ui/input-styles";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -18,10 +19,7 @@ import {
   type SpokenWord,
 } from "@/lib/censor";
 
-const SOUNDS: { value: CensorSound; label: string }[] = [
-  { value: "bleep", label: "Bleep" },
-  { value: "silence", label: "Silence" },
-];
+const SOUNDS: CensorSound[] = ["bleep", "silence"];
 
 /**
  * Censor: pick words from the clip's real word timing; the Short bleeps (or silences) them and
@@ -47,6 +45,8 @@ export function CensorPanel({
   isRemoved: (t: number) => boolean;
   onSeek: (clipTime: number) => void;
 }) {
+  const messages = useMessages().editor;
+  const t = messages.censor;
   const [query, setQuery] = useState("");
   const mine = useMemo(() => (state.trackId === trackId ? state.words : []), [state.trackId, state.words, trackId]);
   const chosen = useMemo(() => new Set(mine), [mine]);
@@ -64,36 +64,34 @@ export function CensorPanel({
   }
 
   return (
-    <ControlGroup legend="Censor words" hint={words ? `${mine.length} censored` : "Needs word timing"}>
-      <p className="text-caption text-pretty text-subtle">
-        Tap a word to bleep it out. The captions show it as {maskWord("word")}.
-      </p>
+    <ControlGroup legend={t.legend} hint={words ? t.count(mine.length) : messages.words.needsTiming}>
+      <p className="text-caption text-pretty text-subtle">{t.intro(maskWord(t.sampleWord))}</p>
       {words && trackId ? (
         <div className="space-y-3">
           <SegmentedControl
-            label="Censor sound"
+            label={t.sound}
             size="sm"
-            options={SOUNDS}
+            options={SOUNDS.map((value) => ({ value, label: t.sounds[value] }))}
             value={state.sound}
             onChange={(sound) => onChange({ ...state, sound })}
           />
           <input
             type="search"
             className={inputClasses}
-            placeholder="Find a word"
-            aria-label="Find a word to censor"
+            placeholder={messages.words.find}
+            aria-label={t.findLabel}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
           {query && fold(query) && shown?.length ? (
             <Button variant="secondary" size="sm" onClick={everyTime}>
-              Censor “{query.trim()}” every time ({sameWords(words, query).length})
+              {t.everyTime(query.trim(), sameWords(words, query).length)}
             </Button>
           ) : null}
           <div
             className="flex max-h-64 flex-wrap gap-1.5 overflow-y-auto rounded-control border border-border bg-surface-2 p-2"
             role="group"
-            aria-label="The clip's words"
+            aria-label={t.clipWords}
             dir="auto"
           >
             {shown?.length ? (
@@ -105,7 +103,7 @@ export function CensorPanel({
                     key={word.i}
                     type="button"
                     aria-pressed={on}
-                    aria-label={`${on ? `${maskWord(word.text)}, ` : ""}${word.text}${cut ? ", cut by Tighten" : ""}`}
+                    aria-label={`${on ? `${maskWord(word.text)}, ` : ""}${word.text}${cut ? t.cutByTighten : ""}`}
                     onClick={() => {
                       onChange(toggleWord(state, word.i, trackId));
                       onSeek(word.start);
@@ -121,24 +119,22 @@ export function CensorPanel({
                 );
               })
             ) : (
-              <p className="px-1 py-2 text-small text-subtle">No word matches “{query.trim()}”.</p>
+              <p className="px-1 py-2 text-small text-subtle">{messages.words.noMatch(query.trim())}</p>
             )}
           </div>
           {mine.length ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-small text-muted" aria-live="polite">
-                {mine.length} {mine.length === 1 ? "word" : "words"} {state.sound === "bleep" ? "bleeped" : "silenced"}
+                {state.sound === "bleep" ? t.bleeped(mine.length) : t.silenced(mine.length)}
               </p>
               <Button variant="ghost" size="sm" onClick={() => onChange({ ...NO_CENSOR, sound: state.sound })}>
                 <Undo2 aria-hidden="true" />
-                Uncensor all
+                {t.uncensorAll}
               </Button>
             </div>
           ) : null}
           {otherTrack ? (
-            <p className="text-caption text-subtle">
-              This version censored words of an earlier word timing; they stay censored until you change them.
-            </p>
+            <p className="text-caption text-subtle">{t.otherTrack}</p>
           ) : null}
         </div>
       ) : (

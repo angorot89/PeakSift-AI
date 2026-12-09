@@ -44,29 +44,46 @@ export function editorShortcut(event: KeyPress, target: KeyTarget, toolCount = T
   return null;
 }
 
-/** The "?" sheet, grouped. `mod` is ⌘ on a Mac, Ctrl elsewhere. */
-export function shortcutList(mod: "⌘" | "Ctrl"): { group: string; items: { keys: string[]; label: string }[] }[] {
-  const shift = mod === "⌘" ? "⇧" : "Shift";
+export type ShortcutGroup = "preview" | "editing";
+export type ShortcutLabel =
+  | "playPause"
+  | "playPauseButton"
+  | "seekSecond"
+  | "seekFive"
+  | "compare"
+  | "tool"
+  | "undo"
+  | "redo"
+  | "render"
+  | "help";
+
+/** The "?" sheet, grouped (the sheet words groups and labels). `mod` is ⌘ on a Mac, Ctrl
+ * elsewhere; `names` are the Space and Shift keys in the interface language. */
+export function shortcutList(
+  mod: "⌘" | "Ctrl",
+  names: { space: string; shift: string } = { space: "Space", shift: "Shift" },
+): { group: ShortcutGroup; items: { keys: string[]; label: ShortcutLabel }[] }[] {
+  const shift = mod === "⌘" ? "⇧" : names.shift;
   return [
     {
-      group: "Preview",
+      group: "preview",
       items: [
-        { keys: ["Space"], label: "Play or pause" },
-        { keys: ["K"], label: "Play or pause (also on a button)" },
-        { keys: ["J", "L"], label: "Back or forward 1 second" },
-        { keys: ["←", "→"], label: "Back or forward 1 second" },
-        { keys: [`${shift} ←`, `${shift} →`], label: "Back or forward 5 seconds" },
-        { keys: ["\\"], label: "Compare with the original" },
+        { keys: [names.space], label: "playPause" },
+        { keys: ["K"], label: "playPauseButton" },
+        { keys: ["J", "L"], label: "seekSecond" },
+        { keys: ["←", "→"], label: "seekSecond" },
+        { keys: [`${shift} ←`, `${shift} →`], label: "seekFive" },
+        { keys: ["\\"], label: "compare" },
       ],
     },
     {
-      group: "Editing",
+      group: "editing",
       items: [
-        { keys: ["1 – 8"], label: "Open a tool (Style … Brand)" },
-        { keys: [`${mod} Z`], label: "Undo" },
-        { keys: [mod === "⌘" ? "⇧⌘ Z" : "Ctrl Y"], label: "Redo" },
-        { keys: [`${mod} ↵`], label: "Render Short" },
-        { keys: ["?"], label: "Show these shortcuts" },
+        { keys: ["1 – 8"], label: "tool" },
+        { keys: [`${mod} Z`], label: "undo" },
+        { keys: [mod === "⌘" ? "⇧⌘ Z" : "Ctrl Y"], label: "redo" },
+        { keys: [`${mod} ↵`], label: "render" },
+        { keys: ["?"], label: "help" },
       ],
     },
   ];

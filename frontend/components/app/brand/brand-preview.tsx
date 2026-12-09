@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { CaptionSampleLayer } from "@/components/app/editor/caption-layer";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import type { BrandLayout } from "@/lib/brand";
 import {
   accentUsable,
-  CORNER_LABELS,
   emphasisReadable,
   logoPlan,
   placementNote,
@@ -42,8 +42,6 @@ export type PreviewEdit = {
 
 type Moment = "opening" | "during" | "end";
 
-const SAMPLE_LINES = [["this", "changes"], ["everything"]];
-const SAMPLE_HOOK = "Watch this before you build";
 
 /**
  * A still preview of a branded Short on a sample background — no project needed. It uses the
@@ -63,6 +61,7 @@ export function BrandPreview({
   brand: PreviewBrand;
   edit: PreviewEdit;
 }) {
+  const words = useMessages().brand;
   const [moment, setMoment] = useState<Moment>("during");
   const W = layout.frame.width;
   const H = layout.frame.height;
@@ -79,12 +78,14 @@ export function BrandPreview({
   const top = plan.corner.startsWith("top");
   const left = plan.corner.endsWith("left");
   const card = layout.card;
-  const note = edit.logo && brand.logoUrl ? placementNote(plan, brand.corner) : null;
+  const note = edit.logo && brand.logoUrl ? placementNote(plan, brand.corner, words) : null;
+  const sampleLines = [words.preview.sampleFirst.split(" "), words.preview.sampleSecond.split(" ")];
+  const styleName = (words.styles as Record<string, string>)[edit.preset] ?? edit.preset;
 
   const moments = [
-    { value: "opening" as const, label: "Opening" },
-    { value: "during" as const, label: "During" },
-    ...(edit.endCard ? [{ value: "end" as const, label: "End card" }] : []),
+    { value: "opening" as const, label: words.preview.opening },
+    { value: "during" as const, label: words.preview.during },
+    ...(edit.endCard ? [{ value: "end" as const, label: words.preview.endCard }] : []),
   ];
   const current = moment === "end" && !edit.endCard ? "during" : moment;
 
@@ -106,7 +107,7 @@ export function BrandPreview({
               />
             ) : null}
             <p className="absolute inset-x-[6%] -translate-y-1/2 truncate text-center font-bold" style={{ top: `${card.name_y * 100}%`, color: textOn(brand.primary), fontSize: ch(84 * spec.font.em_per_size) }}>
-              {brand.name || "Your brand"}
+              {brand.name || words.preview.yourBrand}
             </p>
             {brand.endText ? (
               <p className="absolute inset-x-[6%] -translate-y-1/2 truncate text-center" style={{ top: `${card.text_y * 100}%`, color: textOn(brand.primary), fontSize: ch(58 * spec.font.em_per_size) }}>
@@ -126,10 +127,10 @@ export function BrandPreview({
                 spec={spec}
                 preset={edit.captions ? edit.preset : null}
                 position={edit.captionPosition}
-                lines={edit.captions ? SAMPLE_LINES : []}
+                lines={edit.captions ? sampleLines : []}
                 active={[0, 1]}
                 activeColour={emphasis}
-                hook={showHook ? { text: SAMPLE_HOOK, style: edit.hookStyle, position: edit.hookPosition } : null}
+                hook={showHook ? { text: words.preview.sampleHook, style: edit.hookStyle, position: edit.hookPosition } : null}
                 hookAccent={hookAccent}
               />
             ) : null}
@@ -152,17 +153,19 @@ export function BrandPreview({
           </>
         )}
       </div>
-      <SegmentedControl label="Preview moment" options={moments} value={current} onChange={setMoment} size="sm" />
+      <SegmentedControl label={words.preview.moment} options={moments} value={current} onChange={setMoment} size="sm" />
       <figcaption className="max-w-[19rem] text-center text-caption text-subtle">
         {current === "end"
-          ? `Added after the clip: the Short gets ${edit.endCardSeconds}s longer.`
+          ? words.preview.endCardNote(edit.endCardSeconds)
           : current === "opening" && plan.visibleFrom > 0 && edit.logo && brand.logoUrl
-            ? "Your logo appears once the opening hook has ended."
-            : (note ?? "A preview on a sample background. The final render is authoritative.")}
+            ? words.preview.logoAfterHook
+            : (note ?? words.preview.sampleNote)}
         <span className="sr-only">
-          {` Preview: ${edit.captions ? `${edit.preset} captions at the ${edit.captionPosition}` : "no captions"}${
-            edit.logo && brand.logoUrl ? `, logo ${CORNER_LABELS[plan.corner].toLowerCase()}` : ""
-          }${emphasis ? ", spoken word in your emphasis colour" : ""}.`}
+          {words.preview.srPreview(
+            `${edit.captions ? words.preview.srCaptions(styleName, words.preview.srPositions[edit.captionPosition]) : words.preview.srNoCaptions}${
+              edit.logo && brand.logoUrl ? words.preview.srLogo(words.corners[plan.corner].toLowerCase()) : ""
+            }${emphasis ? words.preview.srEmphasis : ""}`,
+          )}
         </span>
       </figcaption>
     </figure>

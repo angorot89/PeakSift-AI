@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { EmptyState, ErrorState, LoadingState } from "@/components/app/states";
 import { StatusBadge } from "@/components/app/status-badge";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -14,7 +15,6 @@ import { WorkingState } from "@/components/ui/progress";
 import { selectClasses } from "@/components/ui/select-styles";
 import { ApiError, errorMessage } from "@/lib/api";
 import {
-  detectionStageLabel,
   getRun,
   isDetectionActive,
   listProviders,
@@ -25,9 +25,18 @@ import {
   type ProviderOption,
 } from "@/lib/clip-detection";
 import { formatDate } from "@/lib/format";
+import type { Messages } from "@/lib/i18n/messages";
 import type { Transcription } from "@/lib/transcription";
 
 const POLL_INTERVAL_MS = 4000;
+
+/** Words for each stage; progress is shown only when the backend reports a real value. */
+function detectionStageLabel(words: Messages["project"]["detection"], run: DetectionRun): string {
+  if (run.status === "analyzing" && run.windows_total) {
+    return words.readingPart(Math.min(run.windows_done + 1, run.windows_total), run.windows_total);
+  }
+  return words.stages[run.status];
+}
 const HISTORY_SIZE = 10;
 
 type Props = {
@@ -50,6 +59,7 @@ function StartForm({
   busy: boolean;
   onStart: (provider: string, model: string) => void;
 }) {
+  const words = useMessages().project.detection;
   const usable = providers.filter((p) => p.configured && p.available !== false);
   const [provider, setProvider] = useState<string>(() => usable[0]?.name ?? providers[0]?.name ?? "");
   const current = providers.find((p) => p.name === provider) ?? null;
@@ -70,13 +80,12 @@ function StartForm({
       }}
     >
       <p className="text-sm text-muted">
-        PeakSift reads the transcript and ranks the moments worth clipping. Rankings are editorial
-        suggestions, not predictions of views.
+        {words.intro}
       </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <label htmlFor="clip-provider" className="block text-sm font-medium text-foreground">
-            AI service
+            {words.service}
           </label>
           <select
             id="clip-provider"
@@ -88,14 +97,14 @@ function StartForm({
             {providers.map((p) => (
               <option key={p.name} value={p.name}>
                 {p.label}
-                {!p.configured || p.available === false ? " — unavailable" : ""}
+                {!p.configured || p.available === false ? words.unavailableSuffix : ""}
               </option>
             ))}
           </select>
         </div>
         <div className="space-y-1.5">
           <label htmlFor="clip-model" className="block text-sm font-medium text-foreground">
-            Model
+            {words.model}
           </label>
           <select
             id="clip-model"
@@ -111,20 +120,20 @@ function StartForm({
                 </option>
               ))
             ) : (
-              <option value="">No models available</option>
+              <option value="">{words.noModels}</option>
             )}
           </select>
         </div>
       </div>
       {current && (!current.configured || current.available === false) ? (
         <p role="status" className="text-sm text-amber-200">
-          {current.detail ?? "This AI service isn't available right now."}
+          {current.detail ?? words.serviceUnavailable}
         </p>
       ) : null}
       <div className="flex justify-end">
         <Button type="submit" disabled={busy || !canStart}>
           <Sparkles aria-hidden="true" />
-          {busy ? "Starting…" : "Find moments"}
+          {busy ? words.starting : words.find}
         </Button>
       </div>
     </form>
@@ -132,12 +141,13 @@ function StartForm({
 }
 
 function RunProgress({ run }: { run: DetectionRun }) {
+  const words = useMessages().project.detection;
   return (
     <WorkingState
-      label={detectionStageLabel(run)}
+      label={detectionStageLabel(words, run)}
       progress={run.progress_percent}
-      progressLabel="Finding moments progress"
-      detail="Reading the transcript and ranking moments. You can leave this page; it keeps going."
+      progressLabel={words.progress}
+      detail={words.workingText}
     />
   );
 }
@@ -151,11 +161,12 @@ function RunHistory({
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
+  const m = useMessages().project;
   if (runs.length < 2) return null;
   return (
     <details className="rounded-block border border-border">
       <summary className="flex min-h-11 cursor-pointer items-center px-4 py-2.5 text-sm text-muted transition-colors hover:text-foreground">
-        Earlier searches ({runs.length})
+        {m.detection.earlier(runs.length)}
       </summary>
       <ul className="divide-y divide-border border-t border-border">
         {runs.map((run) => (
@@ -164,7 +175,7 @@ function RunHistory({
               type="button"
               onClick={() => onSelect(run.id)}
               aria-current={run.id === selectedId ? "true" : undefined}
-              className={`flex w-full flex-col gap-1 px-4 py-2.5 text-left text-sm hover:bg-white/[0.04] sm:flex-row sm:items-center sm:justify-between ${
+              className={`flex w-full flex-col gap-1 px-4 py-2.5 text-start text-sm hover:bg-white/[0.04] sm:flex-row sm:items-center sm:justify-between ${
                 run.id === selectedId ? "bg-white/[0.04]" : ""
               }`}
             >
@@ -173,7 +184,7 @@ function RunHistory({
                 <span className="text-muted"> · {formatDate(run.created_at)}</span>
               </span>
               <span className="flex items-center gap-2 text-muted">
-                {run.status === "completed" ? `${run.candidate_count} ${run.candidate_count === 1 ? "moment" : "moments"}` : null}
+                {run.status === "completed" ? m.momentCount(run.candidate_count) : null}
                 <StatusBadge status={run.status} />
               </span>
             </button>
@@ -192,6 +203,8 @@ export function ClipDetectionPanel({
   transcriptionLoaded,
   renderResults,
 }: Props) {
+  const m = useMessages();
+  const words = m.project.detection;
   const { setUser } = useAuth();
   const [providers, setProviders] = useState<ProviderOption[] | null>(null);
   const [runs, setRuns] = useState<DetectionRun[] | null>(null);
@@ -278,20 +291,20 @@ export function ClipDetectionPanel({
 
   let body: ReactNode;
   if (!transcriptionLoaded) {
-    body = <LoadingState label="Checking the transcript…" />;
+    body = <LoadingState label={m.project.transcription.checking} />;
   } else if (!transcriptReady) {
     body = (
       <EmptyState
         compact
         icon={Sparkles}
-        title="Waiting for the transcript"
-        description="Transcribe the source video before PeakSift can analyze moments."
+        title={words.waitingTitle}
+        description={words.waitingText}
       />
     );
   } else if (loadError) {
     body = (
       <ErrorState
-        title="Finding moments is unavailable"
+        title={words.unavailable}
         message={loadError}
         onRetry={() => {
           setLoadError(null);
@@ -301,7 +314,7 @@ export function ClipDetectionPanel({
     );
   } else if (providers === null || runs === null) {
     body = (
-      <div role="status" aria-label="Loading moments" className="space-y-3">
+      <div role="status" aria-label={words.loading} className="space-y-3">
         <Skeleton className="h-9 w-80 max-w-full rounded-control" />
         <Skeleton className="h-40 rounded-card" />
       </div>
@@ -313,7 +326,7 @@ export function ClipDetectionPanel({
         {startingNew ? (
           <div className="flex justify-end">
             <Button variant="ghost" size="sm" onClick={() => setStartingNew(false)} disabled={busy}>
-              Back to results
+              {words.backToResults}
             </Button>
           </div>
         ) : null}
@@ -323,14 +336,14 @@ export function ClipDetectionPanel({
     body = (
       <InlineAlert
         tone="warning"
-        title="Finding moments stalled"
+        title={words.stalled}
         action={
           <Button variant="secondary" size="sm" onClick={() => run(() => retryRun(projectId, videoId, selected.id))} disabled={busy}>
-            {busy ? "Restarting…" : "Try again"}
+            {busy ? words.restarting : m.common.tryAgain}
           </Button>
         }
       >
-        The search stopped responding. Start it again to continue.
+        {words.stalledText}
       </InlineAlert>
     );
   } else if (isDetectionActive(selected.status)) {
@@ -338,30 +351,29 @@ export function ClipDetectionPanel({
   } else if (selected.status === "failed") {
     body = (
       <InlineAlert
-        title="Finding moments failed"
+        title={words.stages.failed}
         action={
           <div className="flex flex-wrap gap-2">
             {selected.transcript_current !== false ? (
               <Button variant="secondary" size="sm" onClick={() => run(() => retryRun(projectId, videoId, selected.id))} disabled={busy}>
-                {busy ? "Retrying…" : "Try again"}
+                {busy ? words.retrying : m.common.tryAgain}
               </Button>
             ) : null}
             <Button size="sm" onClick={() => setStartingNew(true)} disabled={busy}>
-              Start a new search
+              {words.newSearch}
             </Button>
           </div>
         }
       >
-        {selected.error_message ?? "The analysis could not be completed."}
+        {selected.error_message ?? words.failedText}
       </InlineAlert>
     );
   } else {
     body = (
       <div className="space-y-4">
         {selected.transcript_current === false ? (
-          <InlineAlert tone="warning" title="The transcript changed">
-            These moments come from an earlier transcript. Find moments again for ones that match
-            the current one.
+          <InlineAlert tone="warning" title={words.transcriptChanged}>
+            {words.transcriptChangedText}
           </InlineAlert>
         ) : null}
         {renderResults ? renderResults(selected) : null}
@@ -373,21 +385,18 @@ export function ClipDetectionPanel({
   return (
     <Panel
       id="clips"
-     
-      title="Moments"
+      title={words.title}
       description={
         completed
-          ? `${completed.candidate_count} ${completed.candidate_count === 1 ? "moment" : "moments"} found${
-              completed.completed_at ? ` · ${formatDate(completed.completed_at)}` : ""
-            }`
-          : "PeakSift reads the transcript and ranks the moments worth clipping."
+          ? `${words.found(completed.candidate_count)}${completed.completed_at ? ` · ${formatDate(completed.completed_at)}` : ""}`
+          : words.description
       }
       status={selected && !startingNew ? <StatusBadge status={selected.status} stale={isDetectionActive(selected.status) && selected.is_stale} /> : undefined}
       actions={
         completed ? (
           <Button variant="ghost" size="sm" onClick={() => setStartingNew(true)} disabled={busy}>
             <RotateCcw aria-hidden="true" />
-            Find again
+            {words.findAgain}
           </Button>
         ) : undefined
       }

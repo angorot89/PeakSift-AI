@@ -179,39 +179,23 @@ export async function getCaptionPreview(
   }
 }
 
-/** Plain-language stage copy for word timing (no model or provider jargon). */
-export function timingStageLabel(track: CaptionTrack): string {
-  switch (track.status) {
-    case "queued":
-      return "Waiting to start";
-    case "preparing_audio":
-      return "Reading the clip's audio";
-    case "aligning":
-      return "Timing every word";
-    case "validating":
-      return "Checking the timing";
-    case "completed":
-      return "Word synced";
-    case "failed":
-      return "Word timing failed";
-  }
-}
-
-export function timingErrorCopy(track: CaptionTrack): string {
+/** Why word timing failed, as a kind the editor words (no model or provider jargon). */
+export type TimingErrorKind = "unavailable" | "unreadable" | "timeout" | "queue" | "other";
+export function timingErrorKind(track: CaptionTrack): TimingErrorKind {
   switch (track.error_code) {
     case "model_load_failed":
     case "provider_missing":
     case "provider_capability":
-      return "Word timing isn't available on this server right now.";
+      return "unavailable";
     case "clip_missing":
     case "clip_not_ready":
     case "audio_decode_failed":
-      return "The clip's audio couldn't be read. Regenerate the clip, then try again.";
+      return "unreadable";
     case "time_limit":
-      return "Word timing took too long. Try again.";
+      return "timeout";
     case "queue_unavailable":
-      return "The queue is busy or offline. Try again in a moment.";
+      return "queue";
     default:
-      return "We couldn't time the words of this clip. Try again, or use phrase timing.";
+      return "other";
   }
 }

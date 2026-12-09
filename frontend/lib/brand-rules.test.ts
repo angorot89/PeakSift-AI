@@ -10,6 +10,7 @@ import {
   placementNote,
   textOn,
 } from "./brand-rules.ts";
+import { brand as frenchBrand } from "./i18n/fr/brand.ts";
 
 describe("brand colours", () => {
   it("accepts hex only and normalizes it like the server", () => {
@@ -40,5 +41,9 @@ describe("logo placement", () => {
     const plan = logoPlan("bottom_right", "bottom", null);
     assert.equal(placementNote(plan, "bottom_right"), "Shown top right so it stays clear of the captions (you chose bottom right).");
     assert.equal(placementNote(logoPlan("top_left", "bottom", null), "top_left"), null);
+    assert.equal(
+      placementNote(plan, "bottom_right", frenchBrand),
+      "Affiché en haut à droite pour ne pas gêner les sous-titres (vous avez choisi en bas à droite).",
+    );
   });
 });

@@ -2,16 +2,19 @@
 
 import { CalendarClock, Send, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { inputClasses } from "@/components/ui/input-styles";
 import { errorMessage } from "@/lib/api";
+import { currentFormatLocale } from "@/lib/format";
 import { cancelPost, publishPostNow, reschedulePost, type PublishJob } from "@/lib/publishing";
 import { fromLocalInput, timeProblem, toLocalInput } from "@/lib/schedule-rules";
+import { platformName } from "@/lib/shorts-rules";
 
-/** "Fri, Nov 27, 7:30 PM" in the creator's own locale and time zone. */
+/** "Fri, Nov 27, 7:30 PM" in the interface language and the creator's own time zone. */
 export function formatWhen(when: Date): string {
-  return when.toLocaleString(undefined, {
+  return when.toLocaleString(currentFormatLocale(), {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -39,6 +42,8 @@ export function ScheduledPost({
   /** On the calendar: no heading, smaller buttons. */
   compact?: boolean;
 }) {
+  const words = useMessages().schedule;
+  const w = words.post;
   const inputId = useId();
   const when = job.scheduled_at ? new Date(job.scheduled_at) : null;
   const [step, setStep] = useState<Step>("idle");
@@ -60,7 +65,7 @@ export function ScheduledPost({
     }
   }
 
-  const problem = step === "moving" ? timeProblem(value, new Date()) : null;
+  const problem = step === "moving" ? timeProblem(value, new Date(), words) : null;
 
   return (
     <div className="space-y-3">
@@ -68,7 +73,8 @@ export function ScheduledPost({
         <p className="flex items-center gap-2 text-sm text-foreground">
           <CalendarClock aria-hidden="true" className="size-4 shrink-0 text-accent-soft" />
           <span>
-            Scheduled for <time dateTime={when.toISOString()}>{formatWhen(when)}</time>
+            {w.scheduledFor}
+            <time dateTime={when.toISOString()}>{formatWhen(when)}</time>
           </span>
         </p>
       ) : null}
@@ -77,15 +83,15 @@ export function ScheduledPost({
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size={size} onClick={() => setStep("moving")}>
             <CalendarClock aria-hidden="true" />
-            Change time
+            {w.changeTime}
           </Button>
           <Button variant="secondary" size={size} onClick={() => setStep("confirm-now")}>
             <Send aria-hidden="true" />
-            Publish now
+            {w.publishNow}
           </Button>
           <Button variant="ghost" size={size} onClick={() => setStep("confirm-cancel")}>
             <Trash2 aria-hidden="true" />
-            Cancel post
+            {w.cancelPost}
           </Button>
         </div>
       ) : null}
@@ -93,7 +99,7 @@ export function ScheduledPost({
       {step === "moving" ? (
         <div className="space-y-2">
           <label htmlFor={inputId} className="block text-small font-medium text-foreground">
-            New time <span className="font-normal text-subtle">(your local time)</span>
+            {w.newTime} <span className="font-normal text-subtle">{w.yourLocalTime}</span>
           </label>
           <input
             id={inputId}
@@ -115,10 +121,10 @@ export function ScheduledPost({
                 })
               }
             >
-              {busy ? "Saving…" : "Save time"}
+              {busy ? w.saving : w.saveTime}
             </Button>
             <Button variant="ghost" size={size} disabled={busy} onClick={() => setStep("idle")}>
-              Back
+              {w.back}
             </Button>
           </div>
         </div>
@@ -126,14 +132,14 @@ export function ScheduledPost({
 
       {step === "confirm-now" ? (
         <div className="space-y-2">
-          <p className="text-small text-muted">Publish “{job.title}” to YouTube now instead of waiting?</p>
+          <p className="text-small text-muted">{w.publishNowConfirm(job.title, platformName(job.provider))}</p>
           <div className="flex flex-wrap gap-2">
             <Button size={size} disabled={busy} onClick={() => run(async () => onChange(await publishPostNow(job.id)))}>
               <Send aria-hidden="true" />
-              {busy ? "Starting…" : "Yes, publish now"}
+              {busy ? w.starting : w.yesPublishNow}
             </Button>
             <Button variant="ghost" size={size} disabled={busy} onClick={() => setStep("idle")}>
-              Keep it scheduled
+              {w.keepScheduled}
             </Button>
           </div>
         </div>
@@ -141,7 +147,7 @@ export function ScheduledPost({
 
       {step === "confirm-cancel" ? (
         <div className="space-y-2">
-          <p className="text-small text-muted">Cancel this post? Nothing has been uploaded; your Short stays ready.</p>
+          <p className="text-small text-muted">{w.cancelConfirm}</p>
           <div className="flex flex-wrap gap-2">
             <Button
               variant="danger"
@@ -154,10 +160,10 @@ export function ScheduledPost({
                 })
               }
             >
-              {busy ? "Cancelling…" : "Yes, cancel it"}
+              {busy ? w.cancelling : w.yesCancel}
             </Button>
             <Button variant="ghost" size={size} disabled={busy} onClick={() => setStep("idle")}>
-              Keep it scheduled
+              {w.keepScheduled}
             </Button>
           </div>
         </div>

@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { ControlGroup } from "@/components/app/editor/controls";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import {
   defaultRegions,
@@ -14,9 +15,9 @@ import {
   type Regions,
 } from "@/lib/facecam";
 
-const BOXES: { name: BoxName; label: string; tone: string }[] = [
-  { name: "face", label: "Facecam", tone: "border-accent bg-accent/20 text-white" },
-  { name: "main", label: "Game or screen", tone: "border-info bg-info/15 text-white" },
+const BOXES: { name: BoxName; tone: string }[] = [
+  { name: "face", tone: "border-accent bg-accent/20 text-white" },
+  { name: "main", tone: "border-info bg-info/15 text-white" },
 ];
 
 /**
@@ -40,6 +41,7 @@ export function FacecamBoxes({
   clipSrc: string;
 }) {
   const id = useId();
+  const words = useMessages().editor.facecam;
   const frame = useRef<HTMLDivElement>(null);
   const drag = useRef<{ name: BoxName; x: number; y: number; start: Regions } | null>(null);
   const [active, setActive] = useState<BoxName>("face");
@@ -78,24 +80,23 @@ export function FacecamBoxes({
   }
 
   return (
-    <ControlGroup legend="Facecam and game" hint={layout === "split" ? "Camera on top" : "Camera inset"}>
-      <p className="text-caption text-pretty text-subtle">
-        Drag each box over your camera and over the game or screen. Boxes keep their shape so nothing is stretched.
-      </p>
+    <ControlGroup legend={words.legend} hint={layout === "split" ? words.splitHint : words.insetHint}>
+      <p className="text-caption text-pretty text-subtle">{words.intro}</p>
       <div
         ref={frame}
         className="relative w-full overflow-hidden rounded-control border border-border bg-black"
         style={{ aspectRatio: `${sourceWidth} / ${sourceHeight}` }}
       >
         <video src={`${clipSrc}#t=1`} muted playsInline preload="metadata" aria-hidden="true" tabIndex={-1} className="absolute inset-0 size-full object-fill" />
-        {BOXES.map(({ name, label, tone }) => {
+        {BOXES.map(({ name, tone }) => {
+          const label = words.boxes[name];
           const box = regions[name];
           return (
             <div
               key={name}
               role="group"
               tabIndex={0}
-              aria-label={`${label} box. Drag it, or use the arrow keys to move it.`}
+              aria-label={words.boxLabel(label)}
               aria-describedby={`${id}-${name}-where`}
               onPointerDown={(event) => onPointerDown(name, event)}
               onPointerMove={onPointerMove}
@@ -110,20 +111,21 @@ export function FacecamBoxes({
             >
               <span className="absolute top-0.5 left-0.5 rounded-sm bg-black/70 px-1 text-[10px] leading-4 font-medium">{label}</span>
               <span id={`${id}-${name}-where`} className="sr-only">
-                {`At ${Math.round(box.x * 100)} % from the left and ${Math.round(box.y * 100)} % from the top, ${Math.round(box.w * 100)} % of the width.`}
+                {words.where(Math.round(box.x * 100), Math.round(box.y * 100), Math.round(box.w * 100))}
               </span>
             </div>
           );
         })}
       </div>
       <div className="grid gap-3 min-[420px]:grid-cols-2">
-        {BOXES.map(({ name, label }) => {
+        {BOXES.map(({ name }) => {
+          const label = words.boxes[name];
           const max = maxWidth(layout, name, sourceWidth, sourceHeight);
           const box = regions[name];
           return (
             <div key={name} className="space-y-1">
               <label htmlFor={`${id}-${name}-size`} className="flex items-baseline justify-between text-small text-muted">
-                <span>{label} size</span>
+                <span>{words.size(label)}</span>
                 <span className="tabular-nums text-foreground">{Math.round(box.w * 100)} %</span>
               </label>
               <input
@@ -134,7 +136,7 @@ export function FacecamBoxes({
                 step={0.005}
                 value={Math.min(box.w, max)}
                 onChange={(event) => set(name, resizeBox(layout, name, box, Number(event.target.value), sourceWidth, sourceHeight))}
-                aria-valuetext={`${Math.round(box.w * 100)} percent of the width`}
+                aria-valuetext={words.percentOfWidth(Math.round(box.w * 100))}
                 className="h-6 w-full cursor-pointer accent-[var(--accent)]"
               />
             </div>
@@ -144,13 +146,13 @@ export function FacecamBoxes({
       <div className="flex flex-wrap items-center justify-between gap-2">
         {problem ? (
           <p className="text-caption text-danger" role="status">
-            {problem}
+            {words.problems[problem.box][problem.kind]}
           </p>
         ) : (
           <span />
         )}
         <Button variant="ghost" size="sm" onClick={() => onChange(defaultRegions(layout, sourceWidth, sourceHeight))}>
-          Reset boxes
+          {words.reset}
         </Button>
       </div>
     </ControlGroup>

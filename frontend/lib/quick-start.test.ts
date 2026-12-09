@@ -31,7 +31,7 @@ describe("quick start notice", () => {
   });
 
   it("explains an unreadable file and a job that did not start", () => {
-    assert.match(quickStartNotice({ video_status: "failed", transcription_started: false })!, /couldn't be read/);
-    assert.match(quickStartNotice({ video_status: "ready", transcription_started: false })!, /Start the transcription/);
+    assert.equal(quickStartNotice({ video_status: "failed", transcription_started: false }), "unreadable");
+    assert.equal(quickStartNotice({ video_status: "ready", transcription_started: false }), "notStarted");
   });
 });

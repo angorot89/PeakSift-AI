@@ -4,17 +4,19 @@ import { canSearch, emptySearch, matchSummary } from "./find-clips-rules.ts";
 
 describe("find clips", () => {
   it("says what a result is based on", () => {
-    assert.equal(matchSummary({ matched: ["pricing"], related: [] }), "Heard: pricing");
-    assert.equal(matchSummary({ matched: ["cat", "keyboard"], related: ["funny"] }), "Heard: cat, keyboard · related: funny");
-    assert.equal(matchSummary({ matched: [], related: ["funny", "laugh"] }), "Related words heard: funny, laugh");
-    assert.equal(matchSummary({ matched: [], related: [] }), "");
+    assert.deepEqual(matchSummary({ matched: ["pricing"], related: [] }), { kind: "heard", matched: ["pricing"], related: [] });
+    assert.deepEqual(matchSummary({ matched: ["cat", "keyboard"], related: ["funny"] }), {
+      kind: "heard",
+      matched: ["cat", "keyboard"],
+      related: ["funny"],
+    });
+    assert.deepEqual(matchSummary({ matched: [], related: ["funny", "laugh"] }), { kind: "related", related: ["funny", "laugh"] });
+    assert.equal(matchSummary({ matched: [], related: [] }), null);
   });
 
   it("explains an empty search", () => {
-    assert.match(emptySearch([], []).title, /Add a word/);
-    const none = emptySearch(["pricing"], ["cost"]);
-    assert.match(none.title, /Nothing in this video/);
-    assert.match(none.description, /“pricing”, “cost”/);
+    assert.deepEqual(emptySearch([], []), { kind: "noTerms" });
+    assert.deepEqual(emptySearch(["pricing"], ["cost"]), { kind: "noMatch", words: ["pricing", "cost"] });
   });
 
   it("needs two real characters", () => {

@@ -1,7 +1,7 @@
 // Run with: npm test (node's built-in test runner; no extra dependencies).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { chooserFilter, chooserHint, filterVisuals, formatVisualDuration, orientationLabel, parseTagText } from "./visual-rules.ts";
+import { chooserFilter, chooserOverlayHint, filterVisuals, formatVisualDuration, orientationOf, parseTagText } from "./visual-rules.ts";
 
 describe("visual asset rules", () => {
   it("formats B-roll durations", () => {
@@ -12,9 +12,9 @@ describe("visual asset rules", () => {
   });
 
   it("describes orientation", () => {
-    assert.equal(orientationLabel({ width: 1920, height: 1080 }), "Landscape");
-    assert.equal(orientationLabel({ width: 1080, height: 1920 }), "Portrait");
-    assert.equal(orientationLabel({ width: 1000, height: 1030 }), "Square");
+    assert.equal(orientationOf({ width: 1920, height: 1080 }), "landscape");
+    assert.equal(orientationOf({ width: 1080, height: 1920 }), "portrait");
+    assert.equal(orientationOf({ width: 1000, height: 1030 }), "square");
   });
 
   it("filters by kind and searches every word of the name", () => {
@@ -51,8 +51,8 @@ describe("asset chooser state", () => {
   });
 
   it("explains the overlay filter, and only then", () => {
-    assert.match(chooserHint("overlay") ?? "", /Overlays use images/);
-    assert.equal(chooserHint("cutaway"), null);
-    assert.equal(chooserHint(null), null);
+    assert.equal(chooserOverlayHint("overlay"), true);
+    assert.equal(chooserOverlayHint("cutaway"), false);
+    assert.equal(chooserOverlayHint(null), false);
   });
 });

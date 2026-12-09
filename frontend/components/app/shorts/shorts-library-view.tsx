@@ -2,6 +2,7 @@
 
 import { Clapperboard, FolderOpen, LayoutGrid, List, ListChecks, Plus, Scissors, Search, SearchX } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { PageHeader } from "@/components/app/page-header";
 import { ShortCard, ShortCardSkeleton, ShortRow, useShortAction } from "@/components/app/shorts/short-card";
 import { EmptyState, ErrorState } from "@/components/app/states";
@@ -58,8 +59,9 @@ function createHref(items: ShortItem[]): string {
 }
 
 function LibrarySkeleton() {
+  const words = useMessages().shorts;
   return (
-    <div role="status" aria-label="Loading your Shorts">
+    <div role="status" aria-label={words.library.loading}>
       <ul className={GRID}>
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <ShortCardSkeleton key={i} />
@@ -70,6 +72,8 @@ function LibrarySkeleton() {
 }
 
 function Library({ items: loaded, truncated }: { items: ShortItem[]; truncated: boolean }) {
+  const words = useMessages().shorts;
+  const w = words.library;
   const searchId = useId();
   const sortId = useId();
   const projectId = useId();
@@ -85,7 +89,7 @@ function Library({ items: loaded, truncated }: { items: ShortItem[]; truncated: 
   const run = useShortAction(
     (item, hidden) => {
       setHiddenNow((now) => ({ ...now, [item.id]: hidden }));
-      toast(hidden ? "Hidden. Find it under Hidden." : "Back in your library.");
+      toast(hidden ? w.hiddenToast : w.shownToast);
     },
     (message) => toast(message),
   );
@@ -107,31 +111,31 @@ function Library({ items: loaded, truncated }: { items: ShortItem[]; truncated: 
       <div className="flex flex-col gap-3">
         <SegmentedControl
           wrap
-          label="Show"
-          options={FILTERS.map((f) => ({ value: f.key, label: f.label, count: counts[f.key], dot: f.dot }))}
+          label={w.show}
+          options={FILTERS.map((f) => ({ value: f.key, label: words.filters[f.key], count: counts[f.key], dot: f.dot }))}
           value={filter}
           onChange={(value) => setView((view) => ({ ...view, filter: value }))}
         />
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <div className="relative sm:w-72 sm:flex-1 lg:max-w-sm">
             <label htmlFor={searchId} className="sr-only">
-              Search Shorts
+              {w.search}
             </label>
-            <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-subtle" />
+            <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-subtle" />
             <input
               id={searchId}
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search by title or project"
+              placeholder={w.searchPlaceholder}
               autoComplete="off"
-              className={`${inputClasses} pl-9`}
+              className={`${inputClasses} ps-9`}
             />
           </div>
           {projects.length > 1 ? (
             <div className="flex items-center gap-2">
               <label htmlFor={projectId} className="sr-only">
-                Project
+                {w.project}
               </label>
               <select
                 id={projectId}
@@ -139,7 +143,7 @@ function Library({ items: loaded, truncated }: { items: ShortItem[]; truncated: 
                 onChange={(event) => setView((view) => ({ ...view, project: event.target.value || null }))}
                 className={`${selectClasses} sm:w-48`}
               >
-                <option value="">All projects</option>
+                <option value="">{w.allProjects}</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -150,7 +154,7 @@ function Library({ items: loaded, truncated }: { items: ShortItem[]; truncated: 
           ) : null}
           <div className="flex items-center gap-2">
             <label htmlFor={sortId} className="shrink-0 text-small text-muted">
-              Sort
+              {w.sort}
             </label>
             <select
               id={sortId}
@@ -160,22 +164,22 @@ function Library({ items: loaded, truncated }: { items: ShortItem[]; truncated: 
             >
               {SORTS.map((s) => (
                 <option key={s.key} value={s.key}>
-                  {s.label}
+                  {words.sorts[s.key]}
                 </option>
               ))}
             </select>
           </div>
-          <div role="group" aria-label="Layout" className="inline-flex shrink-0 self-start rounded-control border border-border bg-surface-2 p-0.5 sm:self-auto">
+          <div role="group" aria-label={w.layout} className="inline-flex shrink-0 self-start rounded-control border border-border bg-surface-2 p-0.5 sm:self-auto">
             {([
-              { value: "grid", label: "Grid", icon: LayoutGrid },
-              { value: "list", label: "List", icon: List },
+              { value: "grid", label: w.grid, icon: LayoutGrid },
+              { value: "list", label: w.list, icon: List },
             ] as const).map((option) => (
               <button
                 key={option.value}
                 type="button"
                 aria-pressed={layout === option.value}
-                aria-label={`${option.label} view`}
-                title={`${option.label} view`}
+                aria-label={option.label}
+                title={option.label}
                 onClick={() => setView((view) => ({ ...view, layout: option.value }))}
                 className={`flex size-8 items-center justify-center rounded-[0.375rem] transition-colors focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:size-11 ${
                   layout === option.value ? "bg-background text-foreground shadow-[inset_0_0_0_1px_var(--border-strong)]" : "text-muted hover:text-foreground"
@@ -189,8 +193,7 @@ function Library({ items: loaded, truncated }: { items: ShortItem[]; truncated: 
       </div>
 
       <p role="status" aria-live="polite" className="sr-only">
-        {shown.length === 1 ? "1 Short" : `${shown.length} Shorts`}
-        {narrowed ? " match" : ""}
+        {narrowed ? w.countMatch(shown.length) : w.count(shown.length)}
       </p>
 
       {shown.length ? (
@@ -210,8 +213,8 @@ function Library({ items: loaded, truncated }: { items: ShortItem[]; truncated: 
       ) : (
         <EmptyState
           icon={SearchX}
-          title="No Shorts match"
-          description={q.trim() ? `Nothing matches “${q.trim()}”${filter !== "all" ? " in this view" : ""}.` : "No Shorts are in this view right now."}
+          title={w.noMatchTitle}
+          description={q.trim() ? (filter !== "all" ? w.noMatchQueryInView(q.trim()) : w.noMatchQuery(q.trim())) : w.noMatchView}
           action={
             <Button
               variant="secondary"
@@ -220,18 +223,20 @@ function Library({ items: loaded, truncated }: { items: ShortItem[]; truncated: 
                 setView({ ...view, filter: "all", q: "", project: null });
               }}
             >
-              Show all Shorts
+              {w.showAll}
             </Button>
           }
         />
       )}
-      {truncated ? <p className="text-small text-subtle">Showing your 500 most recently updated Shorts.</p> : null}
+      {truncated ? <p className="text-small text-subtle">{w.truncated}</p> : null}
     </div>
   );
 }
 
 /** /shorts: everything the creator has made, ready to edit, publish or review. */
 export function ShortsLibraryView() {
+  const m = useMessages();
+  const w = m.shorts.library;
   const { data, error, loading, reload } = useApi(getShorts);
   const items = data?.shorts ?? [];
   const waiting = reviewQueue(items).length;
@@ -239,19 +244,19 @@ export function ShortsLibraryView() {
     <>
       <PageHeader
         size="hero"
-        title="Shorts"
-        description="Everything you've created, ready to edit, publish or review."
+        title={w.title}
+        description={w.description}
         action={
           <div className="flex flex-wrap gap-2">
             {waiting ? (
               <ButtonLink href={REVIEW_HREF} variant="secondary">
                 <ListChecks aria-hidden="true" />
-                Review & post ({waiting})
+                {w.review(waiting)}
               </ButtonLink>
             ) : null}
             <ButtonLink href={createHref(items)}>
               <Plus aria-hidden="true" />
-              Create a Short
+              {w.create}
             </ButtonLink>
           </div>
         }
@@ -259,21 +264,21 @@ export function ShortsLibraryView() {
       {loading && !data ? (
         <LibrarySkeleton />
       ) : error || !data ? (
-        <ErrorState title="Your Shorts couldn't be loaded" message={error ?? "Try again."} onRetry={reload} />
+        <ErrorState title={w.loadFailed} message={error ?? m.common.tryAgain} onRetry={reload} />
       ) : items.length === 0 ? (
         <EmptyState
           icon={Clapperboard}
-          title="No Shorts yet"
-          description="Find a moment in one of your projects and turn it into a Short."
+          title={w.emptyTitle}
+          description={w.emptyText}
           action={
             <>
               <ButtonLink href="/projects">
                 <FolderOpen aria-hidden="true" />
-                Open projects
+                {w.openProjects}
               </ButtonLink>
               <ButtonLink href="/projects/new" variant="secondary">
                 <Scissors aria-hidden="true" />
-                Create project
+                {w.createProject}
               </ButtonLink>
             </>
           }

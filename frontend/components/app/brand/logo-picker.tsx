@@ -3,6 +3,7 @@
 import { Check, ImageOff } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -26,6 +27,7 @@ export function LogoPicker({
   selected: string | null;
   onSelect: (logo: BrandLogo | null) => void;
 }) {
+  const words = useMessages().brand.logoPicker;
   const [items, setItems] = useState<BrandLogo[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,12 +54,12 @@ export function LogoPicker({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Choose a logo"
-      description="Pick one of your images. Transparent PNGs look best; logos are never stretched."
+      title={words.title}
+      description={words.description}
       width="40rem"
-      footer={<Button onClick={onClose}>Done</Button>}
+      footer={<Button onClick={onClose}>{words.done}</Button>}
     >
-      {error ? <InlineAlert title="Your images couldn't be loaded">{error}</InlineAlert> : null}
+      {error ? <InlineAlert title={words.loadError}>{error}</InlineAlert> : null}
       {items === null && !error ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {[0, 1, 2].map((i) => (
@@ -67,7 +69,7 @@ export function LogoPicker({
       ) : null}
       {items !== null ? (
         <>
-          <div role="radiogroup" aria-label="Logo" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div role="radiogroup" aria-label={words.group} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {options.map((logo, index) => {
               const id = logo?.id ?? null;
               const checked = selected === id;
@@ -89,7 +91,7 @@ export function LogoPicker({
                       move(index - 1);
                     }
                   }}
-                  className={`relative flex flex-col overflow-hidden rounded-block border text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                  className={`relative flex flex-col overflow-hidden rounded-block border text-start transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                     checked ? "border-accent bg-accent/[0.08]" : "border-border hover:border-border-strong"
                   }`}
                 >
@@ -99,7 +101,7 @@ export function LogoPicker({
                         // eslint-disable-next-line @next/next/no-img-element -- a private, session-served image
                         <img src={logoThumbnailUrl(logo)} alt="" className="max-h-[80%] max-w-[80%] object-contain" />
                       ) : (
-                        <span className="text-caption text-subtle">No preview</span>
+                        <span className="text-caption text-subtle">{words.noPreview}</span>
                       )
                     ) : (
                       <ImageOff aria-hidden="true" className="size-6 text-subtle" />
@@ -108,11 +110,11 @@ export function LogoPicker({
                   <span className="flex min-h-11 items-center gap-1.5 px-2.5 py-1.5">
                     {checked ? <Check aria-hidden="true" className="size-4 shrink-0 text-accent-soft" /> : null}
                     <span className="min-w-0">
-                      <span className="block truncate text-small text-foreground">{logo ? logo.name : "No logo"}</span>
+                      <span className="block truncate text-small text-foreground">{logo ? logo.name : words.noLogo}</span>
                       {logo ? (
                         <span className="block truncate text-caption text-muted">
                           {logo.project_name}
-                          {logo.transparent ? " · transparent" : ""}
+                          {logo.transparent ? words.transparent : ""}
                         </span>
                       ) : null}
                     </span>
@@ -123,14 +125,14 @@ export function LogoPicker({
           </div>
           {items.length === 0 ? (
             <p className="mt-4 text-sm text-muted">
-              You have no images yet. Upload your logo in a project&apos;s{" "}
+              {words.noImagesBefore}
               <Link href="/projects" className="text-foreground underline underline-offset-2">
-                Assets
+                {words.assets}
               </Link>
-              , then choose it here.
+              {words.noImagesAfter}
             </p>
           ) : (
-            <p className="mt-4 text-caption text-muted">Add another image in any project&apos;s Assets to see it here.</p>
+            <p className="mt-4 text-caption text-muted">{words.addAnother}</p>
           )}
         </>
       ) : null}

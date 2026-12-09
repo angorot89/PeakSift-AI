@@ -79,16 +79,17 @@ export function refit(layout: FacecamLayout, regions: Regions, sourceW: number, 
   return { face: fit("face"), main: fit("main") };
 }
 
-/** Why the boxes cannot render on this source (as the server would say), or null. */
-export function regionsProblem(layout: FacecamLayout, regions: Regions, sourceW: number, sourceH: number): string | null {
-  for (const name of ["face", "main"] as const) {
-    const b = regions[name];
-    const label = name === "face" ? "facecam" : "main";
-    if (b.w < MIN_SIZE || b.h < MIN_SIZE) return `The ${label} box is too small.`;
-    if (b.x < 0 || b.y < 0 || b.x + b.w > 1 + 1e-6 || b.y + b.h > 1 + 1e-6) return `The ${label} box must lie inside the frame.`;
-    const slot = SLOTS[layout][name];
+/** Why the boxes cannot render on this source (as the server would say): which box, and what
+ * is wrong with it (too small, outside the frame, or not the slot's shape); null when they can. */
+export type RegionsProblem = { box: BoxName; kind: "tooSmall" | "outside" | "shape" };
+export function regionsProblem(layout: FacecamLayout, regions: Regions, sourceW: number, sourceH: number): RegionsProblem | null {
+  for (const box of ["face", "main"] as const) {
+    const b = regions[box];
+    if (b.w < MIN_SIZE || b.h < MIN_SIZE) return { box, kind: "tooSmall" };
+    if (b.x < 0 || b.y < 0 || b.x + b.w > 1 + 1e-6 || b.y + b.h > 1 + 1e-6) return { box, kind: "outside" };
+    const slot = SLOTS[layout][box];
     const shape = (b.w * sourceW) / (b.h * sourceH);
-    if (Math.abs(shape / (slot.w / slot.h) - 1) > 0.03) return `The ${label} box does not have this layout's shape.`;
+    if (Math.abs(shape / (slot.w / slot.h) - 1) > 0.03) return { box, kind: "shape" };
   }
   return null;
 }

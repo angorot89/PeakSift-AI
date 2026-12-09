@@ -5,6 +5,8 @@
 // (hook, visuals, captions, sound) and every change goes back through the same setters the
 // forms use. There is no second copy of the edit here.
 
+import { editor as EN } from "./i18n/en/editor.ts";
+
 /** The narrowest a second may be drawn, so short labels stay readable; longer Shorts scroll. */
 export const MIN_PX_PER_SECOND = 28;
 
@@ -121,23 +123,16 @@ export type TimelineInput = {
   effects?: { key: string; kind: "zoom" | "flash" | "shake"; start: number; end: number; name: string }[];
 };
 
-export const KIND_LABELS: Record<ItemKind, string> = {
-  hook: "Hook",
-  cutaway: "B-roll",
-  pip: "PiP",
-  overlay: "Overlay",
-  zoom: "Zoom",
-  flash: "Flash",
-  shake: "Shake",
-  sfx: "Sound effect",
-  music: "Music",
-};
+/** The timeline's own words: block names by kind, and the hook's name when it has no text
+ * (the editor passes its catalog's `editor.timeline`; English by default). */
+export type TimelineWords = { kinds: Record<ItemKind, string>; openingHook: string };
+export const KIND_LABELS: Record<ItemKind, string> = EN.timeline.kinds;
 
 /** A sound effect's length on the timeline: the file's length, or a short marker when unknown. */
 const SFX_FALLBACK_SECONDS = 0.4;
 
 /** Every item on the timeline, from the editor's settings, clamped to the Short. */
-export function timelineItems(input: TimelineInput): TimelineItem[] {
+export function timelineItems(input: TimelineInput, words: TimelineWords = EN.timeline): TimelineItem[] {
   const d = Math.max(0.1, input.duration);
   const clamp = (t: number) => Math.min(d, Math.max(0, t));
   const items: TimelineItem[] = [];
@@ -150,8 +145,8 @@ export function timelineItems(input: TimelineInput): TimelineItem[] {
       kind: "hook",
       start: 0,
       end: clamp(input.hook.seconds),
-      label: "Hook",
-      name: text || "Opening hook",
+      label: words.kinds.hook,
+      name: text || words.openingHook,
       ref: { type: "hook" },
     });
   }
@@ -163,7 +158,7 @@ export function timelineItems(input: TimelineInput): TimelineItem[] {
       kind: v.mode,
       start: clamp(v.start),
       end: clamp(Math.max(v.start, v.end)),
-      label: KIND_LABELS[v.mode],
+      label: words.kinds[v.mode],
       name: v.name,
       ref: { type: "visual", key: v.key },
     });
@@ -176,7 +171,7 @@ export function timelineItems(input: TimelineInput): TimelineItem[] {
       kind: e.kind,
       start: clamp(e.start),
       end: clamp(Math.max(e.start, e.end)),
-      label: KIND_LABELS[e.kind],
+      label: words.kinds[e.kind],
       name: e.name,
       ref: { type: "effect", key: e.key },
     });
@@ -320,22 +315,27 @@ export function representativeTime(item: Pick<TimelineItem, "start" | "end" | "r
 export const activeAt = (start: number, end: number, t: number) => t >= start && t < end;
 
 /** A tooltip for an item: "B-roll · 0:12.4–0:15.2", "Whoosh · 0:10.2", "Music · Full Short". */
-export function itemTooltip(item: Pick<TimelineItem, "kind" | "label" | "start" | "end">, duration: number): string {
+export function itemTooltip(
+  item: Pick<TimelineItem, "kind" | "label" | "start" | "end">,
+  duration: number,
+  fullShort: string = EN.timeline.fullShort,
+): string {
   if (item.kind === "sfx" || item.kind === "flash") return `${item.label} · ${timecode(item.start)}`;
-  if (item.kind === "music" && item.start <= 0.01 && item.end >= duration - 0.01) return `${item.label} · Full Short`;
+  if (item.kind === "music" && item.start <= 0.01 && item.end >= duration - 0.01) return `${item.label} · ${fullShort}`;
   return `${item.label} · ${timeRange(item.start, item.end)}`;
 }
 
 export type RenderState = "blocked" | "attention" | "rendering" | "rendered" | "unrendered";
 
-/** The editor's render state in creator words. Settings are saved as a version only when
- * rendered — there is no autosave, so nothing claims "Saved" before that. */
-export const RENDER_STATE: Record<RenderState, { label: string; tone: "warning" | "danger" | "processing" | "success" | "neutral" }> = {
-  blocked: { label: "Needs a fix to render", tone: "warning" },
-  attention: { label: "Needs attention", tone: "danger" },
-  rendering: { label: "Rendering…", tone: "processing" },
-  rendered: { label: "Rendered", tone: "success" },
-  unrendered: { label: "Not rendered yet", tone: "neutral" },
+/** The tone of the editor's render state (the editor words it: `editor.page.renderStates`).
+ * Settings are saved as a version only when rendered — there is no autosave, so nothing claims
+ * "Saved" before that. */
+export const RENDER_TONE: Record<RenderState, "warning" | "danger" | "processing" | "success" | "neutral"> = {
+  blocked: "warning",
+  attention: "danger",
+  rendering: "processing",
+  rendered: "success",
+  unrendered: "neutral",
 };
 
 export function renderState(s: { blocked: boolean; stuck: boolean; active: boolean; ready: boolean }): RenderState {

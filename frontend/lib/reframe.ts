@@ -76,65 +76,30 @@ export const getCropPath = (projectId: string, videoId: string, clipId: string, 
 export const retryAnalysis = (projectId: string, videoId: string, clipId: string, id: string) =>
   postJson<ReframeAnalysis>(`${base(projectId, videoId, clipId)}/${id}/retry`, undefined);
 
-/** Honest stage copy, without computer-vision jargon. */
-export function analysisStageLabel(analysis: ReframeAnalysis): string {
-  switch (analysis.status) {
-    case "queued":
-      return "Waiting to start";
-    case "sampling":
-      return "Reading frames";
-    case "detecting":
-      return "Finding faces";
-    case "tracking":
-      return "Following the subject";
-    case "planning":
-      return "Planning the camera path";
-    case "completed":
-      return "Smart framing ready";
-    case "failed":
-      return "Framing analysis failed";
-  }
-}
-
-/**
- * Plain-language confidence (documented thresholds in the backend), never a fake accuracy:
- * high = a subject was followed for most of the clip; mixed = tracked in parts with centre
- * fallback elsewhere; fallback = little usable subject, mostly centre framing.
- */
-export function confidenceCopy(level: ConfidenceLevel | null): { label: string; hint: string } {
-  switch (level) {
-    case "high":
-      return { label: "Strong tracking", hint: "A face was followed for most of the clip." };
-    case "mixed":
-      return { label: "Some center fallback", hint: "Followed in parts; centered where no face was clear." };
-    default:
-      return { label: "Manual framing recommended", hint: "No clear face to follow — the crop stays centered." };
-  }
-}
-
-/** Plain-language failure copy; infrastructure detail stays server-side. */
-export function analysisErrorCopy(analysis: ReframeAnalysis): string {
+/** Why an analysis failed, as a kind the editor words (infrastructure detail stays
+ * server-side; a broken detector is never reported as "no faces": the analysis failed). */
+export type AnalysisErrorKind = "unavailable" | "detectorFailed" | "unreadable" | "timeout" | "queue" | "other";
+export function analysisErrorKind(analysis: ReframeAnalysis): AnalysisErrorKind {
   switch (analysis.error_code) {
     case "detector_unavailable":
     case "ffmpeg_missing":
     case "ffprobe_missing":
-      return "Smart framing isn't available on this server right now.";
+      return "unavailable";
     case "detector_failed":
-      // A broken detector is never reported as "no faces": the analysis failed.
-      return "The face detector stopped while analyzing this clip. Try again, or set a focal point.";
+      return "detectorFailed";
     case "clip_missing":
     case "source_missing":
     case "clip_not_ready":
     case "source_unreadable":
     case "sampling_failed":
-      return "The clip couldn't be read for analysis. Regenerate the clip, then try again.";
+      return "unreadable";
     case "sampling_timeout":
     case "time_limit":
-      return "The analysis took too long. Try again.";
+      return "timeout";
     case "queue_unavailable":
-      return "The analysis queue is busy or offline. Try again in a moment.";
+      return "queue";
     default:
-      return "We couldn't analyze the framing of this clip. Try again, or set the framing manually.";
+      return "other";
   }
 }
 

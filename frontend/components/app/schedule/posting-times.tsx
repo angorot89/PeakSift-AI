@@ -2,14 +2,16 @@
 
 import { Copy, Plus, X } from "lucide-react";
 import { useId, useState } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { inputClasses } from "@/components/ui/input-styles";
 import { errorMessage } from "@/lib/api";
+import { currentFormatLocale } from "@/lib/format";
 import { savePostingSlots, type PostingSlots } from "@/lib/publishing";
 import {
   MAX_SLOTS_PER_DAY,
-  WEEKDAY_LABELS,
+  WEEKDAYS,
   addSlot,
   copyDayToAll,
   isSlotTime,
@@ -17,7 +19,14 @@ import {
   slotTimeLabel,
   slotsSummary,
   type Slot,
+  weekdayName,
 } from "@/lib/schedule-rules";
+
+/** "Monday", "Lundi": Intl's name, with a capital for a row label. */
+const dayLabel = (weekday: number, locale: string) => {
+  const name = weekdayName(weekday, locale);
+  return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
+};
 
 /** The creator's own time zone, as their browser knows it. */
 const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -36,6 +45,10 @@ export function PostingTimes({
   onSaved: (saved: PostingSlots) => void;
   onClose: () => void;
 }) {
+  const m = useMessages();
+  const words = m.schedule;
+  const w = words.times;
+  const locale = currentFormatLocale();
   const id = useId();
   const [slots, setSlots] = useState<Slot[]>(current.slots);
   const [drafts, setDrafts] = useState<Record<number, string>>({});
@@ -59,29 +72,32 @@ export function PostingTimes({
   return (
     <div className="space-y-4">
       <p className="text-small text-muted">
-        Times are in your time zone <span className="text-foreground">({zone})</span>.{" "}
-        {movedZone ? `They were saved for ${current.timezone}; saving moves them to ${zone}. ` : ""}
-        PeakSift offers the next free one when you schedule a Short — it never posts on its own.
+        {w.zone}
+        <span className="text-foreground">({zone})</span>.{" "}
+        {movedZone && current.timezone ? w.movedZone(current.timezone, zone) : ""}
+        {w.offers}
       </p>
 
       <ul className="space-y-2">
-        {WEEKDAY_LABELS.map((label, weekday) => {
+        {WEEKDAYS.map((weekday) => {
+          const label = dayLabel(weekday, locale);
+          const name = weekdayName(weekday, locale);
           const day = slots.filter((slot) => slot.weekday === weekday);
           const draft = drafts[weekday] ?? "19:00";
           const full = day.length >= MAX_SLOTS_PER_DAY;
           return (
-            <li key={label} className="rounded-block border border-border bg-surface-2/60 px-3 py-2.5">
+            <li key={weekday} className="rounded-block border border-border bg-surface-2/60 px-3 py-2.5">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <span className="w-24 shrink-0 text-sm font-medium text-foreground">{label}</span>
-                <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5" aria-label={`${label} posting times`}>
-                  {day.length === 0 ? <li className="text-small text-subtle">No posts</li> : null}
+                <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5" aria-label={w.dayTimes(name)}>
+                  {day.length === 0 ? <li className="text-small text-subtle">{w.noPosts}</li> : null}
                   {day.map((slot) => (
                     <li key={slot.time}>
-                      <span className="inline-flex min-h-8 items-center gap-1 rounded-full border border-accent/35 bg-accent/10 pr-1 pl-2.5 text-small font-medium text-accent-soft">
-                        {slotTimeLabel(slot.time)}
+                      <span className="inline-flex min-h-8 items-center gap-1 rounded-full border border-accent/35 bg-accent/10 pe-1 ps-2.5 text-small font-medium text-accent-soft">
+                        {slotTimeLabel(slot.time, locale)}
                         <button
                           type="button"
-                          aria-label={`Remove ${label} ${slotTimeLabel(slot.time)}`}
+                          aria-label={w.remove(name, slotTimeLabel(slot.time, locale))}
                           onClick={() => setSlots((previous) => removeSlot(previous, slot))}
                           className="flex size-6 items-center justify-center rounded-full hover:bg-accent/20 focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:size-9"
                         >
@@ -93,7 +109,7 @@ export function PostingTimes({
                 </ul>
                 <div className="flex items-center gap-1.5">
                   <label htmlFor={`${id}-${weekday}`} className="sr-only">
-                    New posting time on {label}
+                    {w.newTime(name)}
                   </label>
                   <input
                     id={`${id}-${weekday}`}
@@ -110,7 +126,7 @@ export function PostingTimes({
                     onClick={() => setSlots((previous) => addSlot(previous, { weekday, time: draft }))}
                   >
                     <Plus aria-hidden="true" />
-                    Add
+                    {w.add}
                   </Button>
                 </div>
               </div>
@@ -121,7 +137,7 @@ export function PostingTimes({
                   className="mt-1.5 inline-flex min-h-8 items-center gap-1.5 rounded text-caption text-muted underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-coarse:min-h-11"
                 >
                   <Copy aria-hidden="true" className="size-3.5" />
-                  Use {label}&apos;s times every day
+                  {w.copyDay(name)}
                 </button>
               ) : null}
             </li>
@@ -132,14 +148,14 @@ export function PostingTimes({
       <FormError>{error}</FormError>
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-small text-muted" aria-live="polite">
-          {slotsSummary(slots)}
+          {slotsSummary(slots, words)}
         </p>
         <div className="flex gap-2">
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
+            {m.common.cancel}
           </Button>
           <Button onClick={save} disabled={busy}>
-            {busy ? "Saving…" : "Save posting times"}
+            {busy ? m.common.saving : w.save}
           </Button>
         </div>
       </div>

@@ -3,17 +3,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   asSentence,
-  bestSceneLabel,
   isPreparing,
-  matchedTo,
-  matchReason,
+  matchedBy,
+  sceneClock,
   sceneOffset,
   searchNote,
   canSearchByContent,
-  searchStateLabel,
+  searchStateKind,
   splitByStrength,
   searchText,
-  STRENGTH_LABEL,
 } from "./visual-search.ts";
 
 describe("visual search rules", () => {
@@ -21,15 +19,6 @@ describe("visual search rules", () => {
     assert.equal(searchText("  rocket   launch \n"), "rocket launch");
     assert.equal(searchText("   "), "");
     assert.equal(searchText("x".repeat(250)).length, 100);
-  });
-
-  it("labels strength tiers and reasons without numbers", () => {
-    assert.equal(STRENGTH_LABEL.strong, "Strong match");
-    assert.equal(STRENGTH_LABEL.possible, "Possible match");
-    assert.equal(matchReason({ method: "visual" }), "Matched by what it shows");
-    assert.equal(matchReason({ method: "metadata" }), "Matched by its name, description or tags");
-    assert.equal(matchReason({ method: "visual_and_metadata" }), "Matched by what it shows and its details");
-    for (const text of Object.values(STRENGTH_LABEL)) assert.doesNotMatch(text, /\d|%/);
   });
 
   it("knows which states are still preparing", () => {
@@ -40,15 +29,9 @@ describe("visual search rules", () => {
   it("explains when visual search did not take part", () => {
     assert.equal(searchNote(null), null);
     assert.equal(searchNote({ visual_search_used: true, assets_preparing: 0 }), null);
-    assert.equal(
-      searchNote({ visual_search_used: true, assets_preparing: 1 }),
-      "Visual search is still preparing for 1 visual. Names, descriptions and tags already work.",
-    );
-    assert.match(searchNote({ visual_search_used: false, assets_preparing: 3 }) ?? "", /preparing for 3 visuals/);
-    assert.equal(
-      searchNote({ visual_search_used: false, assets_preparing: 0 }),
-      "Searching names, descriptions and tags only right now.",
-    );
+    assert.deepEqual(searchNote({ visual_search_used: true, assets_preparing: 1 }), { kind: "preparing", count: 1 });
+    assert.deepEqual(searchNote({ visual_search_used: false, assets_preparing: 3 }), { kind: "preparing", count: 3 });
+    assert.deepEqual(searchNote({ visual_search_used: false, assets_preparing: 0 }), { kind: "metadataOnly" });
   });
 
   it("starts a video element at its matched scene, never past the end (as the server does)", () => {
@@ -63,21 +46,22 @@ describe("visual search rules", () => {
   });
 
   it("says how a suggestion's asset matched", () => {
-    assert.equal(matchedTo("visual", "bridge joint"), "Matched visually to “bridge joint”");
-    assert.equal(matchedTo("visual_and_metadata", "bridge joint"), "Matched visually to “bridge joint”");
-    assert.equal(matchedTo("metadata", "bridge joint"), "Matched by its name or tags");
+    assert.equal(matchedBy("visual"), "visual");
+    assert.equal(matchedBy("visual_and_metadata"), "visual");
+    assert.equal(matchedBy("metadata"), "metadata");
   });
 
   it("labels each asset's visual-search state plainly, with real progress", () => {
     const status = (state: string, done: number | null = null, total: number | null = null) =>
-      ({ state, frames_done: done, frames_total: total }) as Parameters<typeof searchStateLabel>[0];
-    assert.equal(searchStateLabel(status("ready")), "Visual search ready");
-    assert.equal(searchStateLabel(status("failed")), "Visual search unavailable");
-    assert.equal(searchStateLabel(status("indexing", 2, 8)), "Preparing visual search (2 of 8 frames)");
-    assert.equal(searchStateLabel(status("indexing")), "Preparing visual search");
-    for (const state of ["queued", "not_indexed", "stale"]) assert.equal(searchStateLabel(status(state)), "Preparing visual search");
-    assert.equal(searchStateLabel(status("unavailable")), null);
-    assert.equal(searchStateLabel(null), null);
+      ({ state, frames_done: done, frames_total: total }) as Parameters<typeof searchStateKind>[0];
+    const preparing = { kind: "preparing", done: null, total: null };
+    assert.deepEqual(searchStateKind(status("ready")), { kind: "ready" });
+    assert.deepEqual(searchStateKind(status("failed")), { kind: "failed" });
+    assert.deepEqual(searchStateKind(status("indexing", 2, 8)), { kind: "preparing", done: 2, total: 8 });
+    assert.deepEqual(searchStateKind(status("indexing")), preparing);
+    for (const state of ["queued", "not_indexed", "stale"]) assert.deepEqual(searchStateKind(status(state)), preparing);
+    assert.equal(searchStateKind(status("unavailable")), null);
+    assert.equal(searchStateKind(null), null);
   });
 
   it("ends server messages as sentences", () => {
@@ -86,12 +70,12 @@ describe("visual search rules", () => {
     assert.equal(asSentence("Already a sentence."), "Already a sentence.");
   });
 
-  it("labels a video's best scene", () => {
-    assert.equal(bestSceneLabel(8.4), "Best at 0:08");
-    assert.equal(bestSceneLabel(65.9), "Best at 1:05");
-    assert.equal(bestSceneLabel(null), null);
-    assert.equal(bestSceneLabel(Number.NaN), null);
-    assert.equal(bestSceneLabel(-1), null);
+  it("gives a video's best scene as a clock time", () => {
+    assert.equal(sceneClock(8.4), "0:08");
+    assert.equal(sceneClock(65.9), "1:05");
+    assert.equal(sceneClock(null), null);
+    assert.equal(sceneClock(Number.NaN), null);
+    assert.equal(sceneClock(-1), null);
   });
 
   it("splits results into best matches and more results, keeping order", () => {

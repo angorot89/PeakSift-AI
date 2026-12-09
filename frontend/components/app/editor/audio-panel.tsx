@@ -1,5 +1,6 @@
 "use client";
 
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Switch } from "@/components/ui/switch";
 import { revealInPanel } from "@/lib/reveal";
 import { useEffect, useId, useState, type ReactNode } from "react";
@@ -15,7 +16,7 @@ import { ApiError } from "@/lib/api";
 import {
   DEFAULT_MUSIC,
   DEFAULT_SFX_GAIN_DB,
-  DUCKING_LABELS,
+  DUCKING_STRENGTHS,
   formatClock,
   formatDb,
   MAX_SFX_CUES,
@@ -24,7 +25,6 @@ import {
   SFX_GAIN_DB,
   SOURCE_GAIN_DB,
   type AudioRequest,
-  type DuckingStrength,
 } from "@/lib/audio-mix";
 import {
   AUDIO_ACCEPT,
@@ -38,8 +38,8 @@ import {
 import { useAssetListening } from "@/lib/use-audio-preview";
 
 const FADE_CHOICES = [0, 0.5, 1, 2, 3, 5];
-// Measured music dips with a typical speech level (see docs/audio-sound-design.md).
-const DUCKING_DEPTH: Record<Exclude<DuckingStrength, "off">, string> = { light: "about 7 dB", medium: "about 13 dB", strong: "about 19 dB" };
+// Measured music dips with a typical speech level (see docs/audio-sound-design.md): the
+// catalog's `assets.audio.depth`.
 
 const inputClasses =
   "h-9 rounded-control border border-border bg-surface-2 px-2.5 text-sm text-foreground tabular focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-accent/40";
@@ -94,7 +94,8 @@ function LevelSlider({ label, value, min, max, step, onChange, hint }: { label: 
 function UploadButton({ kind, projectId, onUploaded }: { kind: AudioKind; projectId: string; onUploaded: (asset: AudioAsset) => void }) {
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const label = kind === "music" ? "Upload music" : "Upload sound effect";
+  const words = useMessages().assets;
+  const label = kind === "music" ? words.audio.uploadMusic : words.audio.uploadEffect;
   async function upload(file: File | undefined) {
     if (!file) return;
     setError(null);
@@ -102,7 +103,7 @@ function UploadButton({ kind, projectId, onUploaded }: { kind: AudioKind; projec
     try {
       onUploaded(await uploadAudio(projectId, file, kind, setProgress));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "The upload failed. Try again.");
+      setError(err instanceof ApiError ? err.message : words.audio.uploadFailed);
     } finally {
       setProgress(null);
     }
@@ -115,7 +116,7 @@ function UploadButton({ kind, projectId, onUploaded }: { kind: AudioKind; projec
         }`}
       >
         <Upload aria-hidden="true" className="size-3.5" />
-        {progress !== null ? "Uploading…" : label}
+        {progress !== null ? words.uploading : label}
         <input
           type="file"
           accept={AUDIO_ACCEPT}
@@ -127,8 +128,8 @@ function UploadButton({ kind, projectId, onUploaded }: { kind: AudioKind; projec
           }}
         />
       </label>
-      {progress !== null ? <ProgressBar value={progress} label={`${label} progress`} /> : null}
-      {error ? <InlineAlert title="That file couldn't be added">{error}</InlineAlert> : null}
+      {progress !== null ? <ProgressBar value={progress} label={words.audio.uploadProgress(label)} /> : null}
+      {error ? <InlineAlert title={words.fileNotAdded}>{error}</InlineAlert> : null}
     </div>
   );
 }
@@ -157,6 +158,8 @@ export function AudioPanel({
   /** The sound effect selected on the timeline (highlighted and scrolled into view). */
   selectedCue?: number | null;
 }) {
+  const m = useMessages();
+  const words = m.assets.audio;
   const id = useId();
   const toShort = useShortTime(); // Tighten: sounds are placed on the Short's timeline
   const listening = useAssetListening();
@@ -196,40 +199,41 @@ export function AudioPanel({
   const musicSpan = (() => {
     if (!value.music || !chosen || !timeline) return null;
     const start = value.music.source_start_seconds;
-    if (timeline.needsLoop) return `Plays from ${formatClock(start)}, then repeats from the start to fill the short`;
-    if (timeline.plays < duration) return `Plays ${formatClock(start)}–${formatClock(start + timeline.plays)} of the track, then ends at ${formatClock(timeline.plays)}`;
-    return `Plays ${formatClock(start)}–${formatClock(start + timeline.plays)} of the track`;
+    if (timeline.needsLoop) return words.loops(formatClock(start));
+    if (timeline.plays < duration)
+      return words.playsThenEnds(formatClock(start), formatClock(start + timeline.plays), formatClock(timeline.plays));
+    return words.plays(formatClock(start), formatClock(start + timeline.plays));
   })();
   const ducking = value.music?.ducking ?? "off";
-  const effectLimitHint = limits ? `Effects up to ${limits.sfx_max_duration_seconds} s` : undefined;
+  const effectLimitHint = limits ? words.effectLimit(limits.sfx_max_duration_seconds) : undefined;
 
   return (
     <section aria-labelledby={`${id}-heading`} className="space-y-5">
       <div className="space-y-1">
         <h3 id={`${id}-heading`} className="flex items-center gap-1.5 text-title text-foreground">
           <Volume2 aria-hidden="true" className="size-4 text-accent-soft" />
-          Audio
+          {words.title}
         </h3>
         <p className="flex items-start gap-1.5 text-xs text-subtle">
           <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-          Use the PeakSift library, or upload audio you own or have permission to use.
+          {words.intro}
         </p>
       </div>
 
       <LevelSlider
-        label="Original audio"
+        label={words.original}
         value={value.source_gain_db}
         min={SOURCE_GAIN_DB.min}
         max={SOURCE_GAIN_DB.max}
         step={0.5}
         onChange={(v) => set({ source_gain_db: v })}
-        hint={value.source_gain_db > 0 ? "Boosts are heard in the render; the preview plays at most the original level." : "The clip's own sound. 0 dB keeps it as recorded."}
+        hint={value.source_gain_db > 0 ? words.boostHint : words.originalHint}
       />
 
-      <ControlGroup legend="Background music" hint={chosen ? formatAudioDuration(chosen.duration_seconds) : undefined}>
+      <ControlGroup legend={words.music} hint={chosen ? formatAudioDuration(chosen.duration_seconds) : undefined}>
         <div className="space-y-2">
-          <OptionCard name={`${id}-music`} value="none" label="No music" checked={!value.music} onChange={() => set({ music: null })} className="flex-row items-center justify-between px-3 py-2.5" badge={false}>
-            <span className="text-small font-medium text-foreground">No music</span>
+          <OptionCard name={`${id}-music`} value="none" label={words.noMusic} checked={!value.music} onChange={() => set({ music: null })} className="flex-row items-center justify-between px-3 py-2.5" badge={false}>
+            <span className="text-small font-medium text-foreground">{words.noMusic}</span>
             <InlineCheck on={!value.music} />
           </OptionCard>
           {music.map((asset) => {
@@ -248,7 +252,7 @@ export function AudioPanel({
                   <Music2 aria-hidden="true" className="size-4 shrink-0 text-muted" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-small font-medium text-foreground">{asset.display_name}</span>
-                    <span className="tabular block text-caption text-subtle">Music · {formatAudioDuration(asset.duration_seconds)}</span>
+                    <span className="tabular block text-caption text-subtle">{words.musicItem(formatAudioDuration(asset.duration_seconds))}</span>
                   </span>
                   <span className="hidden h-6 w-20 shrink-0 text-muted min-[400px]:block">{waveforms[asset.id] ? <Waveform peaks={waveforms[asset.id]} /> : null}</span>
                   <InlineCheck on={on} />
@@ -256,7 +260,7 @@ export function AudioPanel({
                 <button
                   type="button"
                   onClick={() => listen(asset)}
-                  aria-label={`${playing === asset.id ? "Stop" : "Listen to"} ${asset.display_name}`}
+                  aria-label={playing === asset.id ? m.assets.stop(asset.display_name) : m.assets.listen(asset.display_name)}
                   aria-pressed={playing === asset.id}
                   className="inline-flex w-10 shrink-0 items-center justify-center rounded-block border border-border bg-surface-2 text-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
                 >
@@ -265,18 +269,18 @@ export function AudioPanel({
               </div>
             );
           })}
-          {assets === null ? <p className="text-xs text-subtle">Loading your audio…</p> : null}
+          {assets === null ? <p className="text-xs text-subtle">{words.loading}</p> : null}
         </div>
         <UploadButton kind="music" projectId={projectId} onUploaded={onUploaded} />
       </ControlGroup>
 
       {value.music && chosen ? (
         <div className="animate-fade-in space-y-4 rounded-block border border-border bg-surface-2/50 p-3.5">
-          <LevelSlider label="Music volume" value={value.music.gain_db} min={MUSIC_GAIN_DB.min} max={MUSIC_GAIN_DB.max} step={1} onChange={(v) => setMusic({ gain_db: v })} />
+          <LevelSlider label={words.musicVolume} value={value.music.gain_db} min={MUSIC_GAIN_DB.min} max={MUSIC_GAIN_DB.max} step={1} onChange={(v) => setMusic({ gain_db: v })} />
           <div className="space-y-1.5">
             <label htmlFor={`${id}-start`} className="flex items-baseline justify-between text-sm font-medium text-foreground">
-              Start from
-              <span className="tabular text-xs text-subtle">of {formatAudioDuration(chosen.duration_seconds)}</span>
+              {words.startFrom}
+              <span className="tabular text-xs text-subtle">{words.ofLength(formatAudioDuration(chosen.duration_seconds))}</span>
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -291,7 +295,7 @@ export function AudioPanel({
                 aria-describedby={`${id}-start-hint`}
                 className={`${inputClasses} w-24`}
               />
-              <span className="text-xs text-subtle">seconds</span>
+              <span className="text-xs text-subtle">{words.seconds}</span>
             </div>
             <div className="relative h-7 text-muted">
               {waveforms[chosen.id] ? <Waveform peaks={waveforms[chosen.id]} /> : null}
@@ -305,15 +309,15 @@ export function AudioPanel({
               {musicSpan}
             </p>
           </div>
-          <SwitchRow label="Loop to fit" hint="Repeat the track if it ends before the short" checked={value.music.loop} onChange={(v) => setMusic({ loop: v })} />
+          <SwitchRow label={words.loop} hint={words.loopHint} checked={value.music.loop} onChange={(v) => setMusic({ loop: v })} />
           <div className="grid grid-cols-2 gap-3">
             {(["fade_in_seconds", "fade_out_seconds"] as const).map((key) => (
               <label key={key} className="block space-y-1.5">
-                <span className="text-sm font-medium text-foreground">{key === "fade_in_seconds" ? "Fade in" : "Fade out"}</span>
+                <span className="text-sm font-medium text-foreground">{key === "fade_in_seconds" ? words.fadeIn : words.fadeOut}</span>
                 <select value={value.music![key]} onChange={(e) => setMusic({ [key]: Number(e.target.value) })} className={selectClasses}>
                   {FADE_CHOICES.map((s) => (
                     <option key={s} value={s}>
-                      {s === 0 ? "None" : `${s} s`}
+                      {s === 0 ? words.none : `${s} s`}
                     </option>
                   ))}
                 </select>
@@ -323,45 +327,44 @@ export function AudioPanel({
           <div className="space-y-2.5">
             <SwitchRow
               icon={<Waves aria-hidden="true" className="size-3.5 text-accent-soft" />}
-              label="Automatic ducking"
-              hint="Lower the music while the clip's own audio plays"
+              label={words.ducking}
+              hint={words.duckingHint}
               checked={ducking !== "off"}
               onChange={(on) => setMusic({ ducking: on ? "medium" : "off" })}
             />
             {ducking !== "off" ? (
               <div className="animate-fade-in space-y-2">
-                <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Ducking strength">
-                  {(Object.keys(DUCKING_LABELS) as (keyof typeof DUCKING_LABELS)[]).map((strength) => (
+                <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={words.duckingStrength}>
+                  {DUCKING_STRENGTHS.map((strength) => (
                     <OptionCard
                       key={strength}
                       name={`${id}-ducking`}
                       value={strength}
-                      label={`${DUCKING_LABELS[strength]} ducking`}
+                      label={words.strengthLabel(words.strengths[strength])}
                       checked={ducking === strength}
                       onChange={() => setMusic({ ducking: strength })}
                       className="flex-row items-center justify-center gap-1.5 px-2 py-2"
                       badge={false}
                     >
-                      <span className="text-small font-medium text-foreground">{DUCKING_LABELS[strength]}</span>
+                      <span className="text-small font-medium text-foreground">{words.strengths[strength]}</span>
                       <InlineCheck on={ducking === strength} />
                     </OptionCard>
                   ))}
                 </div>
                 <p role="status" className="text-caption text-subtle">
-                  <span className="font-medium text-muted">Ducking: {DUCKING_LABELS[ducking]}.</span> Music dips by {DUCKING_DEPTH[ducking]} while the clip&apos;s audio
-                  is active (it follows overall loudness, not a separated voice).
+                  <span className="font-medium text-muted">{words.duckingOn(words.strengths[ducking])}</span> {words.duckingOnText(words.depth[ducking])}
                 </p>
               </div>
             ) : (
               <p role="status" className="text-caption text-subtle">
-                <span className="font-medium text-muted">Ducking off.</span> Music stays at its volume.
+                <span className="font-medium text-muted">{words.duckingOff}</span> {words.duckingOffText}
               </p>
             )}
           </div>
         </div>
       ) : null}
 
-      <ControlGroup legend="Sound effects" hint={`${value.sfx.length}/${MAX_SFX_CUES}`}>
+      <ControlGroup legend={words.effects} hint={`${value.sfx.length}/${MAX_SFX_CUES}`}>
         {value.sfx.length ? (
           <ol className="space-y-2">
             {value.sfx.map((cue, index) => {
@@ -379,20 +382,20 @@ export function AudioPanel({
                       {index + 1}
                     </span>
                     <label className="min-w-0 flex-1">
-                      <span className="sr-only">Sound effect {index + 1}</span>
+                      <span className="sr-only">{words.effect(index + 1)}</span>
                       <select value={cue.asset_id} onChange={(e) => setCue(index, { asset_id: e.target.value })} className={`${selectClasses} h-9`}>
                         {effects.map((effect) => (
                           <option key={effect.id} value={effect.id}>
                             {effect.display_name}
                           </option>
                         ))}
-                        {!asset ? <option value={cue.asset_id}>Unavailable effect</option> : null}
+                        {!asset ? <option value={cue.asset_id}>{words.unavailableEffect}</option> : null}
                       </select>
                     </label>
                     <button
                       type="button"
                       onClick={() => set({ sfx: value.sfx.filter((_, i) => i !== index) })}
-                      aria-label={`Remove sound effect ${index + 1}`}
+                      aria-label={words.removeEffect(index + 1)}
                       className="inline-flex size-9 shrink-0 items-center justify-center rounded-control text-muted transition-colors hover:bg-surface-3 hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:size-11"
                     >
                       <Trash2 aria-hidden="true" className="size-4" />
@@ -400,7 +403,7 @@ export function AudioPanel({
                   </div>
                   <div className="grid grid-cols-1 items-center gap-3 min-[400px]:grid-cols-[auto_1fr]">
                     <label className="flex items-center gap-1.5 text-xs text-muted">
-                      At
+                      {words.at}
                       <input
                         type="number"
                         inputMode="decimal"
@@ -409,19 +412,19 @@ export function AudioPanel({
                         step={0.1}
                         value={cue.at_seconds}
                         onChange={(e) => setCue(index, { at_seconds: Math.min(Math.max(0, Number(e.target.value) || 0), duration) })}
-                        aria-label={`Sound effect ${index + 1} time in seconds`}
+                        aria-label={words.effectTime(index + 1)}
                         className={`${inputClasses} w-20`}
                       />
                       s
                     </label>
-                    <LevelSlider label="Volume" value={cue.gain_db} min={SFX_GAIN_DB.min} max={SFX_GAIN_DB.max} step={1} onChange={(v) => setCue(index, { gain_db: v })} />
+                    <LevelSlider label={words.volume} value={cue.gain_db} min={SFX_GAIN_DB.min} max={SFX_GAIN_DB.max} step={1} onChange={(v) => setCue(index, { gain_db: v })} />
                   </div>
                 </li>
               );
             })}
           </ol>
         ) : (
-          <p className="text-xs text-subtle">No sound effects. Add one at the preview&apos;s current time.</p>
+          <p className="text-xs text-subtle">{words.noEffects}</p>
         )}
         <div className="flex flex-wrap items-start gap-2">
           <button
@@ -438,11 +441,11 @@ export function AudioPanel({
             className="inline-flex h-9 items-center gap-1.5 rounded-control border border-border-strong bg-surface-2 px-3 text-small font-medium text-foreground transition-colors hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 pointer-coarse:h-11"
           >
             <Plus aria-hidden="true" className="size-3.5" />
-            Add sound effect
+            {words.addEffect}
           </button>
           <UploadButton kind="sfx" projectId={projectId} onUploaded={onUploaded} />
         </div>
-        {!effects.length ? <p className="text-caption text-subtle">Upload a short sound to place it. {effectLimitHint}</p> : null}
+        {!effects.length ? <p className="text-caption text-subtle">{words.uploadShort} {effectLimitHint}</p> : null}
       </ControlGroup>
 
       {/* Library music becomes the Short's music; a library effect lands at the playhead. */}
@@ -455,15 +458,12 @@ export function AudioPanel({
       />
 
       <SwitchRow
-        label="Normalize final mix"
-        hint="Even loudness for social video (PeakSift target −14 LUFS) and no clipping"
+        label={words.normalize}
+        hint={words.normalizeHint}
         checked={value.normalize}
         onChange={(v) => set({ normalize: v })}
       />
-      <p className="text-caption text-subtle">
-        The preview plays your music and effects with the video. Ducking and loudness normalization are applied in the render, which is the final
-        result.
-      </p>
+      <p className="text-caption text-subtle">{words.previewNote}</p>
     </section>
   );
 }

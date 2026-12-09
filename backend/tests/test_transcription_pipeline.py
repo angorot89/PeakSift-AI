@@ -187,6 +187,29 @@ def test_previous_chunk_text_is_passed_as_prompt_only(
     assert [r.audio_path.name for r in provider.requests] == ["0000.mp3", "0001.mp3", "0002.mp3"]
 
 
+@pytest.mark.parametrize(
+    ("chosen", "hint"),
+    [("darija", "ar"), ("arabic", "ar"), ("french", "fr"), ("english", "en"),
+     ("mixed", None), ("auto", None)],
+)  # fmt: skip
+def test_the_projects_chosen_language_steers_recognition_from_the_start(
+    monkeypatch, db_session, storage, transcription, chosen, hint
+):
+    FakeMedia(monkeypatch, storage)
+    transcription.video.project.content_language = chosen
+    db_session.commit()
+    provider = FakeProvider()  # it reports English
+
+    result = run(transcription, db_session, provider, storage)
+
+    hints = [r.language_hint for r in provider.requests]
+    if hint:
+        assert hints == [hint] * 3 and result.language == hint
+        assert result.language_probability is None  # chosen, not detected
+    else:
+        assert hints == [None, "en", "en"] and result.language == "en"
+
+
 def test_progress_is_monotonic_and_real(monkeypatch, db_session, storage, transcription):
     FakeMedia(monkeypatch, storage, duration=4850.0, chunks=(600,) * 8 + (50,))
     transcription.video.duration_seconds = 4850.0  # a consistent long video for 9 chunks

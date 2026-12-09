@@ -6,10 +6,13 @@
 // curated Morocco formats, hook ideas from the clip's own words. Nothing is called "trending":
 // PeakSift has no trend source, and no figures, places or sounds are invented.
 
+import { morocco as englishMorocco } from "./i18n/en/morocco.ts";
+
 export type MoroccoSectionKey = "darija_hooks" | "local_templates" | "local_assets" | "local_sounds" | "ask";
 
 export type MoroccoSection = {
   key: MoroccoSectionKey;
+  /** In English; screens read the words from the catalog (`morocco.sections[key]`). */
   title: string;
   /** What it does today, in creator words. */
   promise: string;
@@ -18,52 +21,26 @@ export type MoroccoSection = {
   cta: string;
 };
 
-export const MOROCCO_SECTIONS: MoroccoSection[] = [
-  {
-    key: "darija_hooks",
-    title: "Darija hooks",
-    promise: "Opening lines from your clip's own words, in Arabic script or Latin letters — never Darija you didn't say.",
-    href: "/projects",
-    cta: "Open a Short's editor → Opening → Hook ideas",
-  },
-  {
-    key: "local_templates",
-    title: "Morocco content styles",
-    promise: "Curated formats like Vox Pop, Darija Reaction and Food & Place Review, built from settings PeakSift already has.",
-    href: "/morocco/kit?tab=templates",
-    cta: "Explore the formats",
-  },
-  {
-    key: "local_assets",
-    title: "Local visuals",
-    promise: "Your own Moroccan images and B-roll come first when they match a moment — with Global alternatives right after.",
-    href: "/morocco/kit?tab=visuals",
-    cta: "See your Moroccan visuals",
-  },
-  {
-    key: "local_sounds",
-    title: "Local sounds",
-    promise: "Café, street and market ambience, transitions and reactions you made, own or licensed.",
-    href: "/morocco/kit?tab=sounds",
-    cta: "See your Moroccan sounds",
-  },
-  {
-    key: "ask",
-    title: "Ask PeakSift in Morocco Mode",
-    promise: "“Do I have a Moroccan visual for this?”, “Which Morocco template fits this clip?”, “Can I keep this in French?”",
-    href: "/projects",
-    cta: "Ask from any project",
-  },
-];
+const SECTION_HREFS: Record<MoroccoSectionKey, string> = {
+  darija_hooks: "/projects",
+  local_templates: "/morocco/kit?tab=templates",
+  local_assets: "/morocco/kit?tab=visuals",
+  local_sounds: "/morocco/kit?tab=sounds",
+  ask: "/projects",
+};
+
+export const MOROCCO_SECTIONS: MoroccoSection[] = (Object.keys(SECTION_HREFS) as MoroccoSectionKey[]).map((key) => ({
+  key,
+  ...englishMorocco.sections[key],
+  href: SECTION_HREFS[key],
+}));
 
 export type KitTab = "visuals" | "sounds" | "hooks" | "templates";
 
-export const KIT_TABS: { key: KitTab; label: string }[] = [
-  { key: "visuals", label: "Visuals" },
-  { key: "sounds", label: "Sounds" },
-  { key: "hooks", label: "Hooks" },
-  { key: "templates", label: "Templates" },
-];
+export const KIT_TABS: { key: KitTab; label: string }[] = (["visuals", "sounds", "hooks", "templates"] as const).map((key) => ({
+  key,
+  label: englishMorocco.kitTabs[key],
+}));
 
 export const kitTab = (value: string | null): KitTab => KIT_TABS.find((t) => t.key === value)?.key ?? "visuals";
 
@@ -105,13 +82,40 @@ export function localFirst<T extends { local: boolean }>(items: T[]): T[] {
 
 /** Where the mode switch leads, and the default market it saves. */
 export const MODES = [
-  { key: "global", market: "global", href: "/home", label: "Global" },
-  { key: "morocco", market: "ma", href: "/morocco", label: "Morocco Mode" },
+  { key: "global", market: "global", href: "/home", label: englishMorocco.modes.global },
+  { key: "morocco", market: "ma", href: "/morocco", label: englishMorocco.modes.morocco },
 ] as const;
 
 /** The mode a creator's saved default market stands for (new projects start in it). */
 export const defaultMode = (market: string | null | undefined): (typeof MODES)[number]["key"] =>
   MODES.find((mode) => mode.market === market)?.key ?? "global";
 
-export const defaultModeLabel = (key: (typeof MODES)[number]["key"]): string =>
-  MODES.find((mode) => mode.key === key)!.label;
+export const defaultModeLabel = (key: (typeof MODES)[number]["key"], words: Record<(typeof MODES)[number]["key"], string> = englishMorocco.modes): string =>
+  words[key];
+
+/** The words for markets, languages and asset labels (the interface catalog's `morocco`). */
+export type VocabularyWords = Pick<typeof englishMorocco, "markets" | "languages" | "languageNames" | "detected">;
+
+/** A market's name in the interface language ("Morocco"); the server's name for any other. */
+export const marketName = (code: string, fallback: string, words: VocabularyWords = englishMorocco): string =>
+  words.markets[code] ?? fallback;
+
+/** A content language's name ("Darija (Moroccan Arabic)"); the server's label for any other. */
+export const languageName = (code: string, fallback: string, words: VocabularyWords = englishMorocco): string =>
+  words.languages[code] ?? fallback;
+
+/** The hedged detection in words ("Likely Darija", "Possibly mixed (Darija, French)"), never
+ * certain; the server's own label when a language is not known here. */
+export function detectedLabel(
+  detected: { language: string; confidence: "likely" | "possible"; languages: string[]; label: string },
+  words: VocabularyWords = englishMorocco,
+): string {
+  const likely = detected.confidence === "likely";
+  if (detected.language === "mixed") {
+    const names = detected.languages.map((code) => words.languageNames[code] ?? code).join(", ");
+    return likely ? words.detected.likelyMixed(names) : words.detected.possiblyMixed(names);
+  }
+  const name = words.languageNames[detected.language];
+  if (!name) return detected.label;
+  return likely ? words.detected.likely(name) : words.detected.possibly(name);
+}

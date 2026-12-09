@@ -1,5 +1,7 @@
 "use client";
 
+import { useMessages } from "@/components/i18n/i18n-provider";
+
 /**
  * An on/off switch. The visible track is 24 × 44 px; on touch screens the button around it grows
  * to a 44 × 56 px target (the track stays centred), so it is easy to hit without looking bigger.
@@ -20,6 +22,7 @@ export function Switch({
   label?: string;
   disabled?: boolean;
 }) {
+  const words = useMessages().ui.switch;
   return (
     <button
       type="button"
@@ -32,7 +35,7 @@ export function Switch({
       onClick={() => onChange(!checked)}
       className="group/switch relative inline-flex shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:h-11 pointer-coarse:w-14"
     >
-      <span className="sr-only">{checked ? "On" : "Off"}</span>
+      <span className="sr-only">{checked ? words.on : words.off}</span>
       <span
         aria-hidden="true"
         className={`relative inline-flex h-6 w-11 items-center rounded-full border transition-colors duration-150 ${

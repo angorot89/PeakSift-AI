@@ -1,4 +1,10 @@
-/** Types and pure rules for publishing (no imports: unit-tested with node --test). */
+/** Types and pure rules for publishing (unit-tested with node --test). Words come from the
+ * `publishing` catalog of the interface language. */
+
+import { publishing as ENGLISH } from "./i18n/en/publishing.ts";
+
+/** The `publishing` catalog of the interface language (`useMessages().publishing`). */
+export type PublishingWords = typeof ENGLISH;
 
 export type Privacy = "private" | "unlisted" | "public";
 export type PublishStatus =
@@ -113,22 +119,22 @@ export type FieldProblems = Partial<Record<"title" | "description" | "tags", str
 
 const ANGLE = /[<>]/;
 
-export function metadataProblems(metadata: PublishMetadata): FieldProblems {
+export function metadataProblems(metadata: PublishMetadata, words: PublishingWords): FieldProblems {
+  const w = words.youtube.problems;
   const problems: FieldProblems = {};
   const title = metadata.title.trim();
-  if (!title) problems.title = "Add a title";
-  else if (characters(title) > TITLE_MAX) problems.title = `${characters(title)} / ${TITLE_MAX} characters`;
-  else if (ANGLE.test(title)) problems.title = "YouTube does not accept < or >";
+  if (!title) problems.title = w.addTitle;
+  else if (characters(title) > TITLE_MAX) problems.title = w.tooLong(characters(title), TITLE_MAX);
+  else if (ANGLE.test(title)) problems.title = w.angles;
   const description = metadata.description.trim();
-  if (bytes(description) > DESCRIPTION_MAX_BYTES)
-    problems.description = `${bytes(description)} / ${DESCRIPTION_MAX_BYTES} bytes`;
-  else if (ANGLE.test(description)) problems.description = "YouTube does not accept < or >";
+  if (bytes(description) > DESCRIPTION_MAX_BYTES) problems.description = w.tooManyBytes(bytes(description), DESCRIPTION_MAX_BYTES);
+  else if (ANGLE.test(description)) problems.description = w.angles;
   const tags = metadata.tags;
   const unique = new Set(tags.map((tag) => tag.toLocaleLowerCase()));
-  if (tags.length > TAG_COUNT_MAX) problems.tags = `Use at most ${TAG_COUNT_MAX} tags`;
-  else if (unique.size !== tags.length) problems.tags = "Each tag can appear only once";
-  else if (tags.some((tag) => ANGLE.test(tag))) problems.tags = "YouTube does not accept < or >";
-  else if (tagsLength(tags) > TAGS_MAX) problems.tags = `${tagsLength(tags)} / ${TAGS_MAX} characters`;
+  if (tags.length > TAG_COUNT_MAX) problems.tags = w.tooManyTags(TAG_COUNT_MAX);
+  else if (unique.size !== tags.length) problems.tags = w.duplicateTag;
+  else if (tags.some((tag) => ANGLE.test(tag))) problems.tags = w.angles;
+  else if (tagsLength(tags) > TAGS_MAX) problems.tags = w.tooLong(tagsLength(tags), TAGS_MAX);
   return problems;
 }
 
@@ -146,38 +152,34 @@ export function isFollowing(job: PublishJob): boolean {
   return job.awaiting_processing;
 }
 
-export function stageLabel(job: PublishJob): string {
+export function stageLabel(job: PublishJob, words: PublishingWords): string {
+  const w = words.youtube.stage;
   switch (job.status) {
     case "scheduled":
-      return "Scheduled";
+      return w.scheduled;
     case "queued":
-      return job.is_stale ? "Stalled" : "Waiting to start";
+      return job.is_stale ? words.stalled : w.waiting;
     case "preparing":
-      return job.is_stale ? "Stalled" : "Preparing the upload";
+      return job.is_stale ? words.stalled : w.preparing;
     case "uploading": {
-      if (job.is_stale) return "Stalled";
-      return `Uploading to YouTube · ${job.progress_percent}%`;
+      if (job.is_stale) return words.stalled;
+      return w.uploading(job.progress_percent);
     }
     case "uploaded":
-      if (job.awaiting_processing) return "Uploaded · checking processing";
-      return job.simulated ? "Uploaded (simulated)" : "Uploaded to YouTube";
+      if (job.awaiting_processing) return w.checking;
+      return job.simulated ? w.uploadedSimulated : w.uploaded;
     case "processing":
-      return "YouTube is processing the video";
+      return w.processing;
     case "published":
-      return job.simulated ? "Published (simulated)" : "Published on YouTube";
+      return job.simulated ? w.publishedSimulated : w.published;
     case "failed":
-      return "Not uploaded";
+      return w.failed;
     case "provider_failed":
-      return "YouTube could not publish it";
+      return w.providerFailed;
   }
 }
 
-const PRIVACY_LABELS: Record<Privacy, string> = {
-  private: "Private",
-  unlisted: "Unlisted",
-  public: "Public",
-};
-export const privacyLabel = (privacy: Privacy) => PRIVACY_LABELS[privacy];
+export const privacyLabel = (privacy: Privacy, words: PublishingWords) => words.youtube.privacy[privacy];
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const RETURN_PATHS = [/^\/shorts\/review$/, new RegExp(`^/shorts/${UUID}$`, "i"), new RegExp(`^/projects/${UUID}/clips/${UUID}(\\?edit=${UUID})?$`, "i")];
@@ -189,20 +191,22 @@ export function safeReturnPath(path: string | null | undefined): string | null {
   return RETURN_PATHS.some((pattern) => pattern.test(path)) ? path : null;
 }
 
-/** What the /settings page shows after Google sends the browser back. */
-export function connectionOutcome(params: URLSearchParams): { ok: boolean; message: string } | null {
+/** What the /settings page shows after Google sends the browser back (English unless the
+ * interface language's `publishing` catalog is passed). */
+export function connectionOutcome(params: URLSearchParams, words: PublishingWords = ENGLISH): { ok: boolean; message: string } | null {
+  const w = words.youtube.outcome;
   const outcome = params.get("youtube");
-  if (outcome === "connected") return { ok: true, message: "Your YouTube account is connected." };
+  if (outcome === "connected") return { ok: true, message: w.connected };
   if (outcome !== "error") return null;
   const reasons: Record<string, string> = {
-    denied: "You declined access on Google's consent screen, so nothing was connected.",
-    invalid_state: "That connection link was not valid for this account. Start again from here.",
-    expired: "The connection took too long. Start again from here.",
-    signin_required: "Sign in to PeakSift, then connect again.",
-    missing_refresh_token: "Google did not grant lasting access. Remove PeakSift from your Google account's third-party access, then connect again.",
-    insufficient_scope: "Upload access was not granted. Connect again and allow uploading videos.",
-    exchange_failed: "Google could not complete the connection. Try again.",
-    disabled: "YouTube publishing is not enabled on this server.",
+    denied: w.denied,
+    invalid_state: words.outcome.invalidState,
+    expired: words.outcome.expired,
+    signin_required: words.outcome.signinRequired,
+    missing_refresh_token: w.missingRefreshToken,
+    insufficient_scope: w.insufficientScope,
+    exchange_failed: w.exchangeFailed,
+    disabled: w.disabled,
   };
-  return { ok: false, message: reasons[params.get("reason") ?? ""] ?? "The connection did not complete. Try again." };
+  return { ok: false, message: reasons[params.get("reason") ?? ""] ?? words.outcome.incomplete };
 }

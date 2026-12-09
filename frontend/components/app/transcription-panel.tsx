@@ -6,12 +6,15 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/app/states";
 import { StatusBadge } from "@/components/app/status-badge";
 import { TranscriptViewer } from "@/components/app/transcript-viewer";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { Panel } from "@/components/ui/panel";
 import { WorkingState } from "@/components/ui/progress";
 import { ApiError, errorMessage } from "@/lib/api";
+import { currentFormatLocale } from "@/lib/format";
+import type { Messages } from "@/lib/i18n/messages";
 import {
   getTranscription,
   isActive,
@@ -29,23 +32,14 @@ type Props = {
   onTranscriptionChange?: (transcription: Transcription | null, loaded: boolean) => void;
 };
 
-function statusCopy(transcription: Transcription): string {
-  switch (transcription.status) {
-    case "queued":
-      return "Waiting to start";
-    case "extracting_audio":
-      return "Preparing audio";
-    case "transcribing":
-      return "Transcribing";
-    case "completed":
-      return "Transcript ready";
-    case "failed":
-      return "Transcription failed";
-  }
+function statusCopy(words: Messages["project"]["transcription"], transcription: Transcription): string {
+  return words.statuses[transcription.status];
 }
 
 /** Start / status / retry / transcript for a ready video. Polls while a job is active. */
 export function TranscriptionPanel({ projectId, videoId, onTranscriptionChange }: Props) {
+  const m = useMessages();
+  const words = m.project.transcription;
   const { setUser } = useAuth();
   const [transcription, setTranscription] = useState<Transcription | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -122,20 +116,20 @@ export function TranscriptionPanel({ projectId, videoId, onTranscriptionChange }
 
   let body: ReactNode;
   if (!loaded) {
-    body = <LoadingState label="Checking the transcript…" />;
+    body = <LoadingState label={words.checking} />;
   } else if (loadError) {
-    body = <ErrorState title="Transcript status unavailable" message={loadError} onRetry={() => void refresh()} />;
+    body = <ErrorState title={words.unavailable} message={loadError} onRetry={() => void refresh()} />;
   } else if (transcription === null) {
     body = (
       <EmptyState
         compact
         icon={FileText}
-        title="No transcript yet"
-        description="Transcribe the source video before PeakSift can analyze moments. It runs in the background."
+        title={words.emptyTitle}
+        description={words.emptyText}
         action={
           <Button onClick={() => run(() => startTranscription(projectId, videoId))} disabled={busy}>
             <FileText aria-hidden="true" />
-            {busy ? "Starting…" : "Transcribe video"}
+            {busy ? words.starting : words.start}
           </Button>
         }
       />
@@ -144,36 +138,36 @@ export function TranscriptionPanel({ projectId, videoId, onTranscriptionChange }
     body = (
       <InlineAlert
         tone="warning"
-        title="Transcription stalled"
+        title={words.stalled}
         action={
           <Button variant="secondary" size="sm" onClick={() => run(() => retryTranscription(projectId, videoId))} disabled={busy}>
-            {busy ? "Restarting…" : "Retry transcription"}
+            {busy ? words.restarting : words.retry}
           </Button>
         }
       >
-        The work stopped responding. Start it again to continue.
+        {words.stalledText}
       </InlineAlert>
     );
   } else if (isActive(transcription.status)) {
     body = (
       <WorkingState
-        label={statusCopy(transcription)}
+        label={statusCopy(words, transcription)}
         progress={transcription.status === "transcribing" ? transcription.progress_percent : null}
-        progressLabel="Transcription progress"
-        detail="Long recordings can take a while. You can leave this page; it keeps running."
+        progressLabel={words.progress}
+        detail={words.workingText}
       />
     );
   } else if (transcription.status === "failed") {
     body = (
       <InlineAlert
-        title="Transcription failed"
+        title={words.statuses.failed}
         action={
           <Button variant="secondary" size="sm" onClick={() => run(() => retryTranscription(projectId, videoId))} disabled={busy}>
-            {busy ? "Retrying…" : "Retry transcription"}
+            {busy ? words.retrying : words.retry}
           </Button>
         }
       >
-        {transcription.error_message ?? "The speech could not be transcribed."}
+        {transcription.error_message ?? words.failedText}
       </InlineAlert>
     );
   } else {
@@ -182,23 +176,20 @@ export function TranscriptionPanel({ projectId, videoId, onTranscriptionChange }
         projectId={projectId}
         videoId={videoId}
         total={transcription.segment_count}
-        footnote={`Transcribed with ${transcription.provider} · ${transcription.model}`}
+        footnote={words.footnote(transcription.provider, transcription.model)}
       />
     );
   }
 
   const description =
     transcription?.status === "completed"
-      ? `${transcription.segment_count} segment${transcription.segment_count === 1 ? "" : "s"}${
-          transcription.language ? ` · ${languageName(transcription.language)}` : ""
-        }`
-      : "A timestamped transcript of everything said in the video.";
+      ? `${words.segments(transcription.segment_count)}${transcription.language ? ` · ${languageName(transcription.language)}` : ""}`
+      : words.description;
 
   return (
     <Panel
       id="transcript"
-     
-      title="Transcript"
+      title={words.title}
       description={description}
       status={transcription ? <StatusBadge status={transcription.status} stale={isActive(transcription.status) && transcription.is_stale} /> : undefined}
     >
@@ -212,11 +203,10 @@ export function TranscriptionPanel({ projectId, videoId, onTranscriptionChange }
   );
 }
 
-const languageNames = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "language" }) : null;
-
 function languageName(code: string): string {
   try {
-    return languageNames?.of(code) ?? code;
+    const names = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames([currentFormatLocale()], { type: "language" }) : null;
+    return names?.of(code) ?? code;
   } catch {
     return code;
   }

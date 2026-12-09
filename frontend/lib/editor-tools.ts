@@ -2,15 +2,16 @@
 
 export type ToolKey = "style" | "tighten" | "captions" | "opening" | "visuals" | "effects" | "sound" | "brand";
 
-export const TOOLS: { key: ToolKey; label: string }[] = [
-  { key: "style", label: "Style" },
-  { key: "tighten", label: "Tighten" },
-  { key: "captions", label: "Captions" },
-  { key: "opening", label: "Opening" },
-  { key: "visuals", label: "Visuals" },
-  { key: "effects", label: "Effects" },
-  { key: "sound", label: "Sound" },
-  { key: "brand", label: "Brand" },
+/** The tool groups in order (the editor words them from the catalog, `editor.tools`). */
+export const TOOLS: { key: ToolKey }[] = [
+  { key: "style" },
+  { key: "tighten" },
+  { key: "captions" },
+  { key: "opening" },
+  { key: "visuals" },
+  { key: "effects" },
+  { key: "sound" },
+  { key: "brand" },
 ];
 
 /** Auto Edit's section names, as used in `?tool=` links from its review. */

@@ -19,12 +19,13 @@ export function teaserAt(start: number, length: number, clipSeconds: number): Te
 }
 
 /** Why the teaser cannot render (the server's rules), or null. */
-export function teaserProblem(t: Teaser | null, clipSeconds: number): string | null {
+export type TeaserProblem = "endBeforeStart" | "length" | "pastClip";
+export function teaserProblem(t: Teaser | null, clipSeconds: number): TeaserProblem | null {
   if (!t) return null;
   const length = t.end - t.start;
-  if (t.start < 0 || length <= 0) return "The teaser must end after it starts.";
-  if (length < MIN_TEASER_SECONDS - 1e-6 || length > MAX_TEASER_SECONDS + 1e-6) return "A teaser lasts 1 to 5 seconds.";
-  if (t.end > clipSeconds + 0.05) return "The teaser ends after the end of the clip.";
+  if (t.start < 0 || length <= 0) return "endBeforeStart";
+  if (length < MIN_TEASER_SECONDS - 1e-6 || length > MAX_TEASER_SECONDS + 1e-6) return "length";
+  if (t.end > clipSeconds + 0.05) return "pastClip";
   return null;
 }
 

@@ -64,36 +64,15 @@ export type PerformanceContext = { available: boolean; simulated: boolean; sampl
 export const ACTIVE_PLAN_STATUSES: PlanStatus[] = ["queued", "analyzing", "planning", "validating"];
 export const isPlanActive = (status: PlanStatus) => ACTIVE_PLAN_STATUSES.includes(status);
 
-// Creator words for the plan's sections (the editor's tools use the same names).
-export const SECTIONS: { key: SectionKey; title: string }[] = [
-  { key: "layout", title: "Framing" },
-  { key: "captions", title: "Captions" },
-  { key: "hook", title: "Opening" },
-  { key: "visuals", title: "Visuals" },
-  { key: "audio", title: "Sound" },
-];
-
-/**
- * What each recipe feels like, in three short traits that follow its real bounds (caption
- * presets, how many visuals, sound effects, music level) — not marketing.
- */
-export const RECIPE_TRAITS: Record<RecipeName, string[]> = {
-  clean: ["Balanced", "clean captions", "a few supporting visuals"],
-  punchy: ["Bold captions", "a sharp opening", "quick cutaways and sound effects"],
-  story: ["Calm captions", "meaningful cutaways", "music kept low"],
-  minimal: ["Speaker first", "minimal captions", "almost nothing added"],
-};
+// The plan's sections in display order (the component words them, as the editor's tools).
+export const SECTIONS: SectionKey[] = ["layout", "captions", "hook", "visuals", "audio"];
 
 export type StepState = "done" | "current" | "todo" | "failed";
-export type PlanStep = { label: string; state: StepState };
+// One step per stage the job really reports (queued/analyzing → planning → validating → ready).
+export type PlanStepKey = "understanding" | "choosing" | "checking" | "ready";
+export type PlanStep = { step: PlanStepKey; state: StepState };
 
-// One label per stage the job really reports (queued/analyzing → planning → validating → ready).
-export const STEP_LABELS = [
-  "Understanding the clip",
-  "Choosing framing, captions, visuals and sound",
-  "Checking every choice",
-  "Ready to review",
-];
+export const PLAN_STEPS: PlanStepKey[] = ["understanding", "choosing", "checking", "ready"];
 const STEP_INDEX: Record<PlanStatus, number> = {
   queued: 0,
   analyzing: 0,
@@ -107,52 +86,57 @@ const STEP_INDEX: Record<PlanStatus, number> = {
 /** Honest stages (the job reports stages, not a percentage of work). */
 export function planSteps(status: PlanStatus, failedAt = 0): PlanStep[] {
   const current = STEP_INDEX[status];
-  return STEP_LABELS.map((label, index) => {
-    if (status === "failed") return { label, state: index < failedAt ? "done" : index === failedAt ? "failed" : "todo" };
-    if (index < current || ((status === "ready" || status === "applied") && index === current)) return { label, state: "done" };
-    return { label, state: index === current ? "current" : "todo" };
+  return PLAN_STEPS.map((step, index) => {
+    if (status === "failed") return { step, state: index < failedAt ? "done" : index === failedAt ? "failed" : "todo" };
+    if (index < current || ((status === "ready" || status === "applied") && index === current)) return { step, state: "done" };
+    return { step, state: index === current ? "current" : "todo" };
   });
 }
 
-/** One line on who planned it, said honestly. */
-export function plannerNote(confidence: PlanConfidence | null): string | null {
+/** Who planned it, said honestly (the component words it). */
+export function plannerNote(confidence: PlanConfidence | null): "localAi" | "fallback" | "rules" | null {
   if (!confidence) return null;
-  if (confidence.planner === "local_ai") return "Planned by the local AI, then checked by PeakSift.";
-  if (confidence.fallback) return "The local AI was unavailable, so PeakSift planned this with its built-in rules.";
-  return "Planned with PeakSift's built-in rules.";
+  if (confidence.planner === "local_ai") return "localAi";
+  if (confidence.fallback) return "fallback";
+  return "rules";
 }
 
 /** The sections in display order, skipping any the plan does not explain. */
-export function planSections(plan: AutoEditPlan): { key: SectionKey; title: string; section: PlanSection }[] {
+export function planSections(plan: AutoEditPlan): { key: SectionKey; section: PlanSection }[] {
   const sections = plan.explanations?.sections ?? {};
-  return SECTIONS.flatMap(({ key, title }) => {
+  return SECTIONS.flatMap((key) => {
     const section = sections[key];
-    return section ? [{ key, title, section }] : [];
+    return section ? [{ key, section }] : [];
   });
 }
 
+/** One fact a plan was based on (the component words it). */
+export type BasedOnFact =
+  | { kind: "faceFraming" | "mixedFraming" | "centredFraming" | "wordTiming" | "transcriptTiming" }
+  | { kind: "brollSuggestions" | "matchingAssets"; count: number };
+
 /** What the plan was based on, for a short "Based on" line (only facts that are true). */
-export function basedOn(confidence: PlanConfidence | null): string[] {
+export function basedOn(confidence: PlanConfidence | null): BasedOnFact[] {
   if (!confidence) return [];
-  const facts: string[] = [];
-  const framing = { high: "face framing", mixed: "face framing (faces in part of the clip)", fallback: "centred framing (no clear face)" };
-  if (confidence.framing) facts.push(framing[confidence.framing]);
-  if (confidence.word_timing) facts.push("word timing");
-  else if (confidence.phrase_timing) facts.push("transcript timing");
-  if (confidence.broll_suggestions)
-    facts.push(`${confidence.broll_suggestions} B-roll suggestion${confidence.broll_suggestions === 1 ? "" : "s"}`);
-  if (confidence.matched_assets)
-    facts.push(`${confidence.matched_assets} matching asset${confidence.matched_assets === 1 ? "" : "s"}`);
+  const facts: BasedOnFact[] = [];
+  const framing = { high: "faceFraming", mixed: "mixedFraming", fallback: "centredFraming" } as const;
+  if (confidence.framing) facts.push({ kind: framing[confidence.framing] });
+  if (confidence.word_timing) facts.push({ kind: "wordTiming" });
+  else if (confidence.phrase_timing) facts.push({ kind: "transcriptTiming" });
+  if (confidence.broll_suggestions) facts.push({ kind: "brollSuggestions", count: confidence.broll_suggestions });
+  if (confidence.matched_assets) facts.push({ kind: "matchingAssets", count: confidence.matched_assets });
   return facts;
 }
 
 /** What is still missing that would let Auto Edit do more (offered, never started for you). */
-export function missingInputs(confidence: PlanConfidence | null): string[] {
+export type MissingInput = "framing" | "wordTiming" | "broll";
+
+export function missingInputs(confidence: PlanConfidence | null): MissingInput[] {
   if (!confidence) return [];
-  const missing: string[] = [];
-  if (!confidence.framing) missing.push("Analyze framing for Smart Reframe");
-  if (!confidence.word_timing) missing.push("Generate word sync for word-by-word captions");
-  if (!confidence.broll_suggestions) missing.push("Suggest B-roll to add matching visuals");
+  const missing: MissingInput[] = [];
+  if (!confidence.framing) missing.push("framing");
+  if (!confidence.word_timing) missing.push("wordTiming");
+  if (!confidence.broll_suggestions) missing.push("broll");
   return missing;
 }
 

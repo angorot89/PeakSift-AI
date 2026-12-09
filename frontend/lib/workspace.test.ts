@@ -52,20 +52,20 @@ describe("workflow stage", () => {
 describe("relative time", () => {
   const now = new Date("2026-10-22T12:00:00Z");
   it("reads naturally", () => {
-    assert.equal(relativeTime("2026-10-22T11:59:30Z", now), "just now");
-    assert.equal(relativeTime("2026-10-22T11:15:00Z", now), "45 min ago");
-    assert.equal(relativeTime("2026-10-22T07:00:00Z", now), "5 h ago");
-    assert.equal(relativeTime("2026-10-21T08:00:00Z", now), "yesterday");
-    assert.equal(relativeTime("2026-10-18T12:00:00Z", now), "4 days ago");
-    assert.equal(relativeTime("2026-09-01T12:00:00Z", now), "Sep 1");
+    assert.deepEqual(relativeTime("2026-10-22T11:59:30Z", now), { kind: "justNow" });
+    assert.deepEqual(relativeTime("2026-10-22T11:15:00Z", now), { kind: "minutes", n: 45 });
+    assert.deepEqual(relativeTime("2026-10-22T07:00:00Z", now), { kind: "hours", n: 5 });
+    assert.deepEqual(relativeTime("2026-10-21T08:00:00Z", now), { kind: "yesterday" });
+    assert.deepEqual(relativeTime("2026-10-18T12:00:00Z", now), { kind: "days", n: 4 });
+    assert.deepEqual(relativeTime("2026-09-01T12:00:00Z", now), { kind: "date", iso: "2026-09-01T12:00:00Z" });
   });
 });
 
 describe("moment labels and times", () => {
   it("names the ranking in creator words, grounded in rank and editorial score", () => {
-    assert.equal(momentLabel(1, 40), "Top pick");
-    assert.equal(momentLabel(2, 80), "Strong moment");
-    assert.equal(momentLabel(3, 60), "Worth reviewing");
+    assert.equal(momentLabel(1, 40), "topPick");
+    assert.equal(momentLabel(2, 80), "strongMoment");
+    assert.equal(momentLabel(3, 60), "worthReviewing");
   });
   it("formats clip times like a player", () => {
     assert.equal(clock(112), "1:52");
@@ -76,18 +76,18 @@ describe("moment labels and times", () => {
 
 describe("short labels", () => {
   it("tells versions of one clip apart in plain words", () => {
-    assert.equal(shortLabel({ layout: "blur_background", captions_enabled: true, caption_style: "minimal" }), "Blur background · Minimal captions");
-    assert.equal(shortLabel({ layout: "smart_reframe", captions_enabled: false, caption_style: null }), "Smart reframe · No captions");
-    assert.equal(shortLabel({ layout: "split", captions_enabled: true, caption_style: "pop" }), "Split facecam · Pop captions");
-    assert.equal(shortLabel({ layout: "facecam", captions_enabled: false, caption_style: null }), "Facecam corner · No captions");
+    assert.deepEqual(shortLabel({ layout: "blur_background", captions_enabled: true, caption_style: "minimal" }), { layout: "blur_background", captions: "Minimal" });
+    assert.deepEqual(shortLabel({ layout: "smart_reframe", captions_enabled: false, caption_style: null }), { layout: "smart_reframe", captions: null });
+    assert.deepEqual(shortLabel({ layout: "split", captions_enabled: true, caption_style: "pop" }), { layout: "split", captions: "Pop" });
+    assert.deepEqual(shortLabel({ layout: "facecam", captions_enabled: false, caption_style: null }), { layout: "facecam", captions: null });
   });
 
   it("numbers versions only when a clip has more than one", () => {
-    assert.deepEqual(versionTag({ number: 11, count: 11 }), { short: "v11", full: "version 11 of 11" });
+    assert.deepEqual(versionTag({ number: 11, count: 11 }), { number: 11, count: 11 });
     assert.equal(versionTag({ number: 1, count: 1 }), null);
     assert.equal(versionTag(null), null);
     assert.equal(versionTag(undefined), null);
-    assert.equal(shortLabel({ layout: "new_layout", captions_enabled: true, caption_style: null }), "Vertical · Captions");
+    assert.deepEqual(shortLabel({ layout: "new_layout", captions_enabled: true, caption_style: null }), { layout: "vertical", captions: "" });
   });
 });
 
@@ -115,7 +115,8 @@ describe("workflow steps", () => {
       "done", "working", "upcoming", "upcoming", "upcoming",
     ]);
     assert.deepEqual(states(project(detected(4))), ["done", "done", "done", "current", "upcoming"]);
-    assert.equal(workflowSteps(project(detected(4)))[2].detail, "4 moments");
+    assert.equal(workflowSteps(project(detected(4)))[2].detail, "moments");
+    assert.equal(workflowSteps(project(detected(4)))[2].count, 4);
   });
   it("flags problems instead of hiding them", () => {
     assert.equal(workflowSteps(project(detected(0)))[2].state, "attention");

@@ -1,16 +1,20 @@
-import { visualsFromConfiguration, visualsKey, visualsSummary, type VisualElementRequest } from "@/lib/visual-elements";
+import { visualsFromConfiguration, visualsKey, type VisualElementRequest } from "@/lib/visual-elements";
 import { API_URL, apiFetch, postJson } from "@/lib/api";
-import { audioFromConfiguration, audioSummary, normalizeAudio, sameAudio, type AudioRequest } from "@/lib/audio-mix";
+import { audioFromConfiguration, audioParts, normalizeAudio, sameAudio, type AudioRequest } from "@/lib/audio-mix";
 import type { CaptionTiming, DynamicPreset, HookPosition, HookStyle } from "@/lib/captions";
 import { censorFromConfiguration, censorKey, type CensorSound } from "@/lib/censor";
-import { effectsFromConfiguration, effectsKey, effectsSummary, type EffectRequest } from "@/lib/effects";
+import { effectsFromConfiguration, effectsKey, type EffectRequest } from "@/lib/effects";
 import { regionsFromConfiguration, regionsKey, type Regions } from "@/lib/facecam";
 import { correctionsFromConfiguration, correctionsKey } from "@/lib/corrections";
-import { lookFromConfiguration, lookKey, lookSummary, type LookRequest } from "@/lib/caption-look";
+import { lookFromConfiguration, lookKey, lookParts, type LookRequest } from "@/lib/caption-look";
 import { handleFromConfiguration, handleKey, type HandleCorner, type HandleTiming } from "@/lib/handle";
 import { teaserFromConfiguration, teaserKey } from "@/lib/teaser";
 import { cutsFromConfiguration, cutsKey, type Range } from "@/lib/cuts";
+import type { Messages } from "@/lib/i18n/en";
 import { stageRanks } from "@/lib/status-sync";
+
+/** The editor's words (`useMessages().editor`), for the summaries below. */
+type EditorWords = Messages["editor"];
 
 export type EditStatus = "queued" | "rendering" | "validating" | "ready" | "failed";
 export type Layout = "center_crop" | "blur_background" | "fit" | "smart_reframe" | "manual_crop" | "split" | "facecam";
@@ -185,40 +189,46 @@ export const isEditActive = (status: EditStatus) => ACTIVE_EDIT_STATUSES.include
 /** Status order within one render attempt (see lib/status-sync.ts). */
 export const EDIT_STAGES = stageRanks(ACTIVE_EDIT_STATUSES, ["ready", "failed"]);
 
-/** Honest stage copy; the percentage is the backend's stage progress, never animated. */
-export function editStageLabel(edit: ClipEdit): string {
-  switch (edit.status) {
-    case "queued":
-      return "Waiting to start";
-    case "rendering":
-      return "Rendering…";
-    case "validating":
-      return "Validating…";
-    case "ready":
-      return "Ready";
-    case "failed":
-      return "Render failed";
-  }
-}
-
 type Described = Pick<
   ClipEdit,
   "layout" | "captions_enabled" | "caption_style" | "caption_position" | "caption_timing" | "hook_enabled"
 > &
   Partial<Pick<ClipEdit, "configuration">>;
 
+/** A layout's name in the editor's words. */
+export const layoutName = (layout: Layout, words: EditorWords) =>
+  layout === "manual_crop" ? words.summary.manualCrop : (words.layouts[layout]?.label ?? layout);
+
+/** "Music · 2 sound effects", "Normalized audio" or "Original audio −3 dB"; null without audio. */
+export function audioSummaryIn(audio: AudioRequest | null | undefined, words: EditorWords): string | null {
+  const w = words.summary;
+  const parts = audioParts(audio);
+  if (!parts) return null;
+  return parts
+    .map((part) =>
+      part.kind === "soundEffects" ? w.soundEffects(part.count) : part.kind === "originalAudio" ? w.originalAudio(part.level) : w[part.kind],
+    )
+    .join(" · ");
+}
+
+/** "Large captions · Big words" for these caption extras ("" for the default look). */
+export const lookSummaryIn = (look: ReturnType<typeof lookFromConfiguration>, words: EditorWords) =>
+  lookParts(look).map((part) => words.summary[part]).join(" · ");
+
 /** "Smart reframe · Focus captions · Bottom · Hook · Music" — enough to tell variants apart. */
-export function describeEdit(edit: Described) {
-  const audio = audioSummary(audioFromConfiguration(edit.configuration));
-  const visuals = visualsSummary(visualsFromConfiguration(edit.configuration).length);
-  const tightened = cutsFromConfiguration(edit.configuration).length ? " · Tightened" : "";
-  const censored = censorFromConfiguration(edit.configuration).words.length ? " · Censored" : "";
-  const fixed = correctionsFromConfiguration(edit.configuration).trackId ? " · Words fixed" : "";
-  const teased = teaserFromConfiguration(edit.configuration) ? " · Teaser" : "";
-  const look = edit.captions_enabled ? lookSummary(lookFromConfiguration(edit.configuration)) : "";
+export function describeEdit(edit: Described, words: EditorWords) {
+  const w = words.summary;
+  const audio = audioSummaryIn(audioFromConfiguration(edit.configuration), words);
+  const visualCount = visualsFromConfiguration(edit.configuration).length;
+  const visuals = visualCount ? w.visuals(visualCount) : null;
+  const tightened = cutsFromConfiguration(edit.configuration).length ? ` · ${w.tightened}` : "";
+  const censored = censorFromConfiguration(edit.configuration).words.length ? ` · ${w.censored}` : "";
+  const fixed = correctionsFromConfiguration(edit.configuration).trackId ? ` · ${w.wordsFixed}` : "";
+  const teased = teaserFromConfiguration(edit.configuration) ? ` · ${w.teaser}` : "";
+  const look = edit.captions_enabled ? lookSummaryIn(lookFromConfiguration(edit.configuration), words) : "";
   const effectCount = effectsFromConfiguration(edit.configuration).length;
-  const effects = effectCount ? ` · ${effectsSummary(effectCount)}` : "";
-  return `${layoutLabel(edit.layout)} · ${captionSummary(edit)}${audio ? ` · ${audio}` : ""}${visuals ? ` · ${visuals}` : ""}${look ? ` · ${look}` : ""}${tightened}${censored}${fixed}${teased}${effects}`;
+  const effects = effectCount ? ` · ${w.effects(effectCount)}` : "";
+  return `${layoutName(edit.layout, words)} · ${captionSummary(edit, words)}${audio ? ` · ${audio}` : ""}${visuals ? ` · ${visuals}` : ""}${look ? ` · ${look}` : ""}${tightened}${censored}${fixed}${teased}${effects}`;
 }
 
 const round3 = (value: number | null | undefined) => (value == null ? null : Math.round(value * 1000) / 1000);
@@ -277,51 +287,67 @@ export function sameSettings(edit: ClipEdit, request: EditRequest) {
 export function captionSummary(
   edit: Pick<ClipEdit, "captions_enabled" | "caption_style" | "caption_position"> &
     Partial<Pick<ClipEdit, "caption_timing" | "hook_enabled">>,
+  words: EditorWords,
 ) {
+  const w = words.summary;
+  // Caption style names are names (as the server's presets label them); the rest is worded.
   const captions =
     edit.captions_enabled && edit.caption_style && edit.caption_position
-      ? `${styleLabel(edit.caption_style)} captions${edit.caption_timing === "phrase_fallback" ? " (phrase timed)" : ""} · ${positionLabel(edit.caption_position)}`
-      : "No captions";
-  return edit.hook_enabled ? `${captions} · Hook` : captions;
+      ? `${w.captions(styleLabel(edit.caption_style))}${edit.caption_timing === "phrase_fallback" ? w.phraseTimed : ""} · ${words.positions[edit.caption_position] ?? edit.caption_position}`
+      : w.noCaptions;
+  return edit.hook_enabled ? `${captions} · ${w.hook}` : captions;
 }
 
-/** Creator-facing explanation of a failed render; infrastructure details stay server-side. */
-export function friendlyEditError(edit: Pick<ClipEdit, "error_code">): string {
+/** Why a render failed, as a kind the editor words; infrastructure details stay server-side. */
+export type EditErrorKind =
+  | "unavailable"
+  | "transcript"
+  | "sourceUnreadable"
+  | "timeout"
+  | "storage"
+  | "wordsUnusable"
+  | "framingUnusable"
+  | "queue"
+  | "audioMissing"
+  | "audioMix"
+  | "audioClipped"
+  | "other";
+export function editErrorKind(edit: Pick<ClipEdit, "error_code">): EditErrorKind {
   switch (edit.error_code) {
     case "ffmpeg_missing":
     case "captions_unavailable":
     case "caption_font_unavailable":
-      return "The video renderer isn't available right now. Try again in a little while.";
+      return "unavailable";
     case "transcript_unavailable":
-      return "Captions need a completed transcript for this video.";
+      return "transcript";
     case "clip_missing":
     case "clip_not_ready":
     case "source_missing":
     case "source_unreadable":
-      return "The source clip couldn't be read. Regenerate the clip, then try again.";
+      return "sourceUnreadable";
     case "render_timeout":
     case "time_limit":
-      return "Rendering took too long. Try again.";
+      return "timeout";
     case "storage_failure":
     case "artifact_missing":
-      return "The finished short couldn't be saved. Try again.";
+      return "storage";
     case "caption_track_unavailable":
     case "caption_track_invalid":
-      return "The word timing for these captions is no longer usable. Generate word sync again, or use phrase timing.";
+      return "wordsUnusable";
     case "reframe_unavailable":
     case "invalid_path":
-      return "The smart framing for this clip is no longer usable. Analyze the framing again, or set a focal point.";
+      return "framingUnusable";
     case "queue_unavailable":
-      return "The rendering queue is busy or offline. Try again in a moment.";
+      return "queue";
     case "audio_asset_unavailable":
-      return "A selected music track or sound effect is no longer available. Choose it again, then render.";
+      return "audioMissing";
     case "audio_mix_failed":
     case "loudness_failed":
-      return "The audio couldn't be mixed. Try again, or try another music file.";
+      return "audioMix";
     case "audio_clipped":
-      return "The finished audio would clip. Lower the music or effect volume, or turn on normalization.";
+      return "audioClipped";
     default:
-      return "Something went wrong while rendering. Try again.";
+      return "other";
   }
 }
 

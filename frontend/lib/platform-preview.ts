@@ -54,16 +54,17 @@ export const PLATFORM_CHOICES: { value: PlatformChoice; label: string }[] = [
 
 const overlaps = (a: Zone, b: Zone) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
-/** Which of the app's parts a box of the frame sits under ("the buttons", "the description"). */
-export function coveredBy(platform: Platform, box: Zone): string[] {
+/** One of the app's parts: the top bar, the buttons, the description, the navigation bar. */
+export type PlatformPart = "top" | "rail" | "text" | "nav";
+
+/** Which of the app's parts a box of the frame sits under (the editor words them). */
+export function coveredBy(platform: Platform, box: Zone): PlatformPart[] {
   const layout = PLATFORMS[platform];
-  const parts: [Zone | null, string][] = [
-    [layout.top, "the top bar"],
-    [layout.rail, "the buttons"],
-    [layout.text, "the description"],
-    [layout.nav, "the navigation bar"],
-  ];
-  return parts.filter(([zone]) => zone && overlaps(zone, box)).map(([, name]) => name);
+  const parts: PlatformPart[] = ["top", "rail", "text", "nav"];
+  return parts.filter((part) => {
+    const zone = layout[part];
+    return zone && overlaps(zone, box);
+  });
 }
 
 type Placement = { alignment: number; margin_v: number; margin_h: number };
@@ -93,8 +94,8 @@ export function textBand(
   return { x0, y0: 0.5 - height / 2, x1, y1: 0.5 + height / 2 };
 }
 
-/** "the buttons and the description" */
-export function joinParts(parts: string[]): string {
+/** "the buttons and the description", with the language's `and`. */
+export function joinParts(parts: string[], and: (first: string, last: string) => string): string {
   if (parts.length <= 1) return parts[0] ?? "";
-  return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  return and(parts.slice(0, -1).join(", "), parts[parts.length - 1]);
 }

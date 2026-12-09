@@ -34,11 +34,11 @@ export type ShortSummary = {
   version?: { number: number; count: number } | null;
 };
 
-/** "v11" on a tile, and "version 11 of 11" for screen readers — only when the clip has more than
- * one version (a lone Short needs no number). */
-export function versionTag(version: ShortSummary["version"]): { short: string; full: string } | null {
+/** A version's number ("v11" on a tile, "version 11 of 11" for screen readers) — only when the
+ * clip has more than one version (a lone Short needs no number). */
+export function versionTag(version: ShortSummary["version"]): { number: number; count: number } | null {
   if (!version || version.count < 2) return null;
-  return { short: `v${version.number}`, full: `version ${version.number} of ${version.count}` };
+  return { number: version.number, count: version.count };
 }
 export type ProjectSummary = {
   id: string;
@@ -98,26 +98,35 @@ export function projectStage(p: ProjectSummary): number {
   return 0;
 }
 
-/** "just now", "5 min ago", "3 h ago", "yesterday", "4 days ago", then the date. */
-export function relativeTime(iso: string, now: Date = new Date()): string {
+export type RelativeTime =
+  | { kind: "justNow" }
+  | { kind: "minutes"; n: number }
+  | { kind: "hours"; n: number }
+  | { kind: "yesterday" }
+  | { kind: "days"; n: number }
+  | { kind: "date"; iso: string };
+
+/** Just now, minutes ago, hours ago, yesterday, days ago, then the date (worded by the screen). */
+export function relativeTime(iso: string, now: Date = new Date()): RelativeTime {
   const seconds = Math.max(0, (now.getTime() - new Date(iso).getTime()) / 1000);
-  if (seconds < 60) return "just now";
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)} h ago`;
+  if (seconds < 60) return { kind: "justNow" };
+  if (seconds < 3600) return { kind: "minutes", n: Math.floor(seconds / 60) };
+  if (seconds < 86400) return { kind: "hours", n: Math.floor(seconds / 3600) };
   const days = Math.floor(seconds / 86400);
-  if (days === 1) return "yesterday";
-  if (days < 7) return `${days} days ago`;
-  return new Date(iso).toLocaleDateString("en", { month: "short", day: "numeric" });
+  if (days === 1) return { kind: "yesterday" };
+  if (days < 7) return { kind: "days", n: days };
+  return { kind: "date", iso };
 }
 
 /**
  * A creator-friendly word for a moment's place in the ranking, grounded in the run's own rank
  * and its 0–100 editorial score (never a prediction of views).
  */
-export function momentLabel(rank: number, score: number): "Top pick" | "Strong moment" | "Worth reviewing" {
-  if (rank === 1) return "Top pick";
-  if (score >= 75) return "Strong moment";
-  return "Worth reviewing";
+export type MomentLabel = "topPick" | "strongMoment" | "worthReviewing";
+export function momentLabel(rank: number, score: number): MomentLabel {
+  if (rank === 1) return "topPick";
+  if (score >= 75) return "strongMoment";
+  return "worthReviewing";
 }
 
 /** 112 → "1:52"; 3725 → "1:02:05". */
@@ -129,20 +138,23 @@ export function clock(seconds: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
-const LAYOUTS: Record<string, string> = {
-  smart_reframe: "Smart reframe", center_crop: "Center crop", blur_background: "Blur background",
-  fit: "Fit", manual_crop: "Focal point", split: "Split facecam", facecam: "Facecam corner",
-};
+const LAYOUTS = ["smart_reframe", "center_crop", "blur_background", "fit", "manual_crop", "split", "facecam"] as const;
+export type ShortLayout = (typeof LAYOUTS)[number] | "vertical";
 
-/** What tells two versions of one clip apart: "Blur background · Minimal captions". */
-export function shortLabel(short: Pick<ShortSummary, "layout" | "captions_enabled" | "caption_style">): string {
-  const layout = LAYOUTS[short.layout] ?? "Vertical";
-  if (!short.captions_enabled) return `${layout} · No captions`;
+/** What tells two versions of one clip apart (worded "Blur background · Minimal captions"): the
+ * layout (or "vertical" for one this screen does not know), and the caption style's name, "" for
+ * captions without a style, or null without captions. */
+export function shortLabel(short: Pick<ShortSummary, "layout" | "captions_enabled" | "caption_style">): {
+  layout: ShortLayout;
+  captions: string | null;
+} {
+  const layout = (LAYOUTS as readonly string[]).includes(short.layout) ? (short.layout as ShortLayout) : "vertical";
+  if (!short.captions_enabled) return { layout, captions: null };
   const style = short.caption_style ? short.caption_style.charAt(0).toUpperCase() + short.caption_style.slice(1) : "";
-  return `${layout} · ${style ? `${style} captions` : "Captions"}`;
+  return { layout, captions: style };
 }
 
-export type StartStep = { key: "upload" | "moments" | "short"; title: string; done: boolean };
+export type StartStep = { key: "upload" | "moments" | "short"; done: boolean };
 
 /** The first-run checklist on Home, from real progress only; complete once a Short is ready. */
 export function gettingStarted(home: Home): { steps: StartStep[]; complete: boolean } {
@@ -150,9 +162,9 @@ export function gettingStarted(home: Home): { steps: StartStep[]; complete: bool
   const moments = short || home.projects.some((p) => p.detection?.status === "completed" && p.detection.candidates > 0);
   const upload = moments || home.projects.some((p) => p.source !== null);
   const steps: StartStep[] = [
-    { key: "upload", title: "Upload a long video", done: upload },
-    { key: "moments", title: "Let PeakSift find the best moments", done: moments },
-    { key: "short", title: "Create your first Short", done: short },
+    { key: "upload", done: upload },
+    { key: "moments", done: moments },
+    { key: "short", done: short },
   ];
   return { steps, complete: short };
 }
@@ -186,15 +198,35 @@ export function continueVisual(key: string, project: ProjectSummary | undefined)
 }
 
 export type FlowState = "done" | "current" | "working" | "attention" | "upcoming";
+/** One short line under a step's title, from the project's real state (worded by the screen). */
+export type FlowDetail =
+  | "addVideo"
+  | "tryAnotherFile"
+  | "videoAdded"
+  | "preparingVideo"
+  | "transcriptReady"
+  | "needsAnotherTry"
+  | "transcribing"
+  | "getTheWords"
+  | "moments"
+  | "noneStoodOut"
+  | "findingMoments"
+  | "bestMoments"
+  | "shortsReady"
+  | "rendering"
+  | "renderNeedsAttention"
+  | "pickMoment"
+  | "onYouTube"
+  | "uploading"
+  | "uploadNeedsAttention"
+  | "polish";
 export type FlowStep = {
   key: "upload" | "transcribe" | "moments" | "short" | "publish";
-  title: string;
-  /** One short line under the title, from the project's real state. */
-  detail: string;
+  detail: FlowDetail;
+  /** The number a detail counts ("4 moments", "2 Shorts ready"). */
+  count?: number;
   state: FlowState;
 };
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /**
  * The project's workflow in creator words — Upload → Transcribe → Find moments → Create Short →
@@ -204,54 +236,54 @@ export function workflowSteps(p: ProjectSummary): FlowStep[] {
   const source = p.source;
   const sourceReady = source?.status === "ready";
   const upload: FlowStep = !source
-    ? { key: "upload", title: "Upload", detail: "Add a long video", state: "current" }
+    ? { key: "upload", detail: "addVideo", state: "current" }
     : source.status === "failed"
-      ? { key: "upload", title: "Upload", detail: "Try another file", state: "attention" }
+      ? { key: "upload", detail: "tryAnotherFile", state: "attention" }
       : sourceReady
-        ? { key: "upload", title: "Upload", detail: "Video added", state: "done" }
-        : { key: "upload", title: "Upload", detail: "Preparing the video…", state: "working" };
+        ? { key: "upload", detail: "videoAdded", state: "done" }
+        : { key: "upload", detail: "preparingVideo", state: "working" };
 
   const t = p.transcript?.status;
   const transcribe: FlowStep =
     t === "completed"
-      ? { key: "transcribe", title: "Transcribe", detail: "Transcript ready", state: "done" }
+      ? { key: "transcribe", detail: "transcriptReady", state: "done" }
       : t === "failed"
-        ? { key: "transcribe", title: "Transcribe", detail: "Needs another try", state: "attention" }
+        ? { key: "transcribe", detail: "needsAnotherTry", state: "attention" }
         : t
-          ? { key: "transcribe", title: "Transcribe", detail: "Transcribing…", state: "working" }
-          : { key: "transcribe", title: "Transcribe", detail: "Get the words", state: sourceReady ? "current" : "upcoming" };
+          ? { key: "transcribe", detail: "transcribing", state: "working" }
+          : { key: "transcribe", detail: "getTheWords", state: sourceReady ? "current" : "upcoming" };
 
   const d = p.detection;
   const moments: FlowStep =
     d?.status === "completed"
       ? d.candidates > 0
-        ? { key: "moments", title: "Find moments", detail: plural(d.candidates, "moment"), state: "done" }
-        : { key: "moments", title: "Find moments", detail: "None stood out", state: "attention" }
+        ? { key: "moments", detail: "moments", count: d.candidates, state: "done" }
+        : { key: "moments", detail: "noneStoodOut", state: "attention" }
       : d?.status === "failed"
-        ? { key: "moments", title: "Find moments", detail: "Needs another try", state: "attention" }
+        ? { key: "moments", detail: "needsAnotherTry", state: "attention" }
         : d
-          ? { key: "moments", title: "Find moments", detail: "Finding moments…", state: "working" }
-          : { key: "moments", title: "Find moments", detail: "Best moments, ranked", state: t === "completed" ? "current" : "upcoming" };
+          ? { key: "moments", detail: "findingMoments", state: "working" }
+          : { key: "moments", detail: "bestMoments", state: t === "completed" ? "current" : "upcoming" };
 
   const s = p.shorts;
   const short: FlowStep =
     s.ready > 0
-      ? { key: "short", title: "Create Short", detail: `${plural(s.ready, "Short")} ready`, state: "done" }
+      ? { key: "short", detail: "shortsReady", count: s.ready, state: "done" }
       : s.working > 0 || p.clips.working > 0
-        ? { key: "short", title: "Create Short", detail: "Rendering…", state: "working" }
+        ? { key: "short", detail: "rendering", state: "working" }
         : s.failed > 0
-          ? { key: "short", title: "Create Short", detail: "A render needs attention", state: "attention" }
-          : { key: "short", title: "Create Short", detail: "Pick a moment", state: moments.state === "done" ? "current" : "upcoming" };
+          ? { key: "short", detail: "renderNeedsAttention", state: "attention" }
+          : { key: "short", detail: "pickMoment", state: moments.state === "done" ? "current" : "upcoming" };
 
   const u = p.published;
   const publish: FlowStep =
     u.uploads > 0
-      ? { key: "publish", title: "Edit & publish", detail: "On YouTube", state: "done" }
+      ? { key: "publish", detail: "onYouTube", state: "done" }
       : u.working > 0
-        ? { key: "publish", title: "Edit & publish", detail: "Uploading…", state: "working" }
+        ? { key: "publish", detail: "uploading", state: "working" }
         : u.failed > 0
-          ? { key: "publish", title: "Edit & publish", detail: "An upload needs attention", state: "attention" }
-          : { key: "publish", title: "Edit & publish", detail: "Polish, publish or download", state: s.ready > 0 ? "current" : "upcoming" };
+          ? { key: "publish", detail: "uploadNeedsAttention", state: "attention" }
+          : { key: "publish", detail: "polish", state: s.ready > 0 ? "current" : "upcoming" };
 
   return [upload, transcribe, moments, short, publish];
 }

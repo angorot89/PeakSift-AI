@@ -48,8 +48,8 @@ describe("facecam boxes", () => {
     const split = defaultRegions("split", 1920, 1080);
     const inset = refit("facecam", split, 1920, 1080);
     assert.equal(regionsProblem("facecam", inset, 1920, 1080), null);
-    assert.match(regionsProblem("facecam", split, 1920, 1080) ?? "", /shape/);
-    assert.match(regionsProblem("split", { ...split, face: { ...split.face, x: 0.9 } }, 1920, 1080) ?? "", /inside/);
+    assert.equal(regionsProblem("facecam", split, 1920, 1080)?.kind, "shape");
+    assert.deepEqual(regionsProblem("split", { ...split, face: { ...split.face, x: 0.9 } }, 1920, 1080), { box: "face", kind: "outside" });
   });
 
   it("reads stored versions and compares them", () => {

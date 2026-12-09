@@ -13,6 +13,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useCopilot } from "@/components/app/copilot/copilot-provider";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
@@ -59,6 +60,8 @@ type Pending = { key: string; text: string; startedAt: number };
 
 /** Ask PeakSift: a side panel on large screens, a full-height sheet on phones. */
 export function CopilotPanel() {
+  const m = useMessages();
+  const words = m.copilot.panel;
   const { open, request, closeCopilot, takeQueued } = useCopilot();
   const desktop = useDesktop();
   const pathname = usePathname();
@@ -151,7 +154,7 @@ export function CopilotPanel() {
         setDraft((current) => current || question); // nothing typed is lost
         setError(
           failure instanceof ApiError && failure.status === 429
-            ? "You're asking quickly — wait a moment, then try again."
+            ? words.tooQuick
             : errorMessage(failure),
         );
       } finally {
@@ -160,7 +163,7 @@ export function CopilotPanel() {
         window.setTimeout(() => composer.current?.focus({ preventScroll: true }), 0);
       }
     },
-    [scope, pending],
+    [scope, pending, words],
   );
 
   // Escape closes the desktop panel wherever focus is (a clicked starter may have disappeared);
@@ -219,7 +222,7 @@ export function CopilotPanel() {
     try {
       await clearCopilotThread(scope.projectId);
       setThreads((all) => ({ ...all, [key]: [] }));
-      toast("Conversation cleared");
+      toast(words.cleared);
     } catch (failure) {
       setError(errorMessage(failure));
     }
@@ -232,7 +235,7 @@ export function CopilotPanel() {
     }
   }
 
-  const scopeLabel = context?.scope ?? scopes[key] ?? "Your workspace";
+  const scopeLabel = context?.scope ?? scopes[key] ?? words.yourWorkspace;
   const facts = context && context.scope === scopeLabel ? context.facts : [];
   const waiting = pending && pending.key === key ? pending : null;
   const body = (
@@ -241,22 +244,22 @@ export function CopilotPanel() {
         <p className="truncate text-sm font-medium text-foreground">{scopeLabel}</p>
         {facts.length ? <p className="mt-0.5 truncate text-caption text-subtle">{facts.join(" · ")}</p> : null}
         <p className="mt-2">
-          <StatusPill tone="success">Answers from your own data</StatusPill>
+          <StatusPill tone="success">{words.fromYourData}</StatusPill>
         </p>
       </div>
       {status && !status.available ? (
-        <InlineAlert tone="info" title="PeakSift's local assistant isn't available right now">
-          Everything else works as usual. Questions still get PeakSift&apos;s own next step.
+        <InlineAlert tone="info" title={words.unavailableTitle}>
+          {words.unavailableText}
         </InlineAlert>
       ) : null}
       {messages === undefined ? (
         <div role="status" className="flex items-center gap-2 text-sm text-muted">
-          <Spinner /> Loading the conversation…
+          <Spinner /> {words.loadingConversation}
         </div>
       ) : messages.length === 0 && !waiting ? (
         <Welcome page={scope.page} hasSource={context?.has_source ?? null} scope={scopeLabel} onAsk={(text) => void ask(text)} disabled={!!pending} />
       ) : (
-        <ol className="flex flex-col gap-4" aria-label="Conversation">
+        <ol className="flex flex-col gap-4" aria-label={words.conversation}>
           {(messages ?? []).map((message) => (
             <li key={message.id}>
               <Message
@@ -269,7 +272,7 @@ export function CopilotPanel() {
           ))}
           {waiting ? (
             <li>
-              <article aria-label="Your question" dir="auto" className="ml-auto max-w-[85%] rounded-card rounded-br-md bg-accent/15 px-3.5 py-2.5 text-sm text-foreground">
+              <article aria-label={words.yourQuestion} dir="auto" className="ms-auto max-w-[85%] rounded-card rounded-ee-md bg-accent/15 px-3.5 py-2.5 text-sm text-foreground">
                 {waiting.text}
               </article>
             </li>
@@ -277,7 +280,7 @@ export function CopilotPanel() {
         </ol>
       )}
       {waiting ? <Waiting startedAt={waiting.startedAt} /> : null}
-      {error ? <InlineAlert title="That didn't work">{error}</InlineAlert> : null}
+      {error ? <InlineAlert title={m.common.thatDidNotWork}>{error}</InlineAlert> : null}
       <div ref={end} />
     </div>
   );
@@ -285,8 +288,8 @@ export function CopilotPanel() {
   const composerBlock = (
     <div className="w-full space-y-2">
       {messages && messages.length > 0 && !pending ? (
-        <ul className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]" aria-label="Suggested questions">
-          {starters(scope.page, context?.has_source ?? null).map((text) => (
+        <ul className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]" aria-label={words.suggested}>
+          {starters(scope.page, context?.has_source ?? null, m.copilot.questions).map((text) => (
             <li key={text} className="shrink-0">
               <button
                 type="button"
@@ -306,9 +309,9 @@ export function CopilotPanel() {
       onKeyDown={onKeyDown}
       onSubmit={() => void ask(draft)}
       disabled={!!pending}
-      placeholder={scope.projectId ? "Ask about this project…" : "Ask about your projects and Shorts…"}
+      placeholder={scope.projectId ? words.askProject : words.askWorkspace}
     />
-      <p className="text-caption text-subtle">PeakSift can get things wrong — check before you publish.</p>
+      <p className="text-caption text-subtle">{words.mayBeWrong}</p>
     </div>
   );
 
@@ -316,27 +319,24 @@ export function CopilotPanel() {
     <Dialog
       open={confirmClear}
       onClose={() => setConfirmClear(false)}
-      title="Clear this conversation?"
+      title={words.clearTitle}
       footer={
         <>
           <Button variant="secondary" onClick={() => setConfirmClear(false)} data-autofocus>
-            Keep it
+            {words.keepIt}
           </Button>
           <Button variant="danger" onClick={() => void clear()}>
-            Clear conversation
+            {words.clearConversation}
           </Button>
         </>
       }
     >
-      <p className="text-sm text-muted">
-        The questions and answers about {scopeLabel} are deleted. Your project and everything in it stay
-        as they are.
-      </p>
+      <p className="text-sm text-muted">{words.clearText(scopeLabel)}</p>
     </Dialog>
   );
 
   const clearButton = messages && messages.length > 0 ? (
-    <IconButton aria-label="Clear conversation" size="sm" onClick={() => setConfirmClear(true)} disabled={!!pending}>
+    <IconButton aria-label={words.clearConversation} size="sm" onClick={() => setConfirmClear(true)} disabled={!!pending}>
       <RotateCcw aria-hidden="true" />
     </IconButton>
   ) : null;
@@ -347,7 +347,7 @@ export function CopilotPanel() {
         <Dialog
           open={open}
           onClose={closeCopilot}
-          title="Ask PeakSift"
+          title={words.title}
           placement="full"
           footer={composerBlock}
           headerActions={clearButton}
@@ -363,19 +363,19 @@ export function CopilotPanel() {
   return (
     <>
       <aside
-        aria-label="Ask PeakSift"
-        className="fixed inset-y-0 right-0 z-40 flex w-[min(28rem,100vw)] animate-sheet-right flex-col border-l border-border bg-surface shadow-raised"
+        aria-label={words.title}
+        className="fixed inset-y-0 end-0 z-40 flex w-[min(28rem,100vw)] animate-sheet-right flex-col border-s border-border bg-surface shadow-raised"
       >
         <div className="flex items-center gap-3 border-b border-border px-4 py-3">
           <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-block bg-surface-3 text-foreground">
             <Sparkles className="size-5" />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-section">Ask PeakSift</h2>
-            <p className="truncate text-caption text-subtle">Your project-aware assistant</p>
+            <h2 className="text-section">{words.title}</h2>
+            <p className="truncate text-caption text-subtle">{words.subtitle}</p>
           </div>
           {clearButton}
-          <IconButton aria-label="Close Ask PeakSift" size="sm" onClick={closeCopilot}>
+          <IconButton aria-label={words.close} size="sm" onClick={closeCopilot}>
             <X aria-hidden="true" />
           </IconButton>
         </div>
@@ -402,24 +402,23 @@ function Welcome({
   onAsk: (text: string) => void;
   disabled: boolean;
 }) {
+  const m = useMessages();
+  const words = m.copilot.panel;
   return (
     <div className="space-y-4">
       <div>
-        <p className="text-title">Ask about {scope}</p>
-        <p className="mt-1 text-sm text-pretty text-muted">
-          PeakSift answers from your own projects, moments, Shorts and analytics — not the internet. It suggests;
-          you decide and click.
-        </p>
+        <p className="text-title">{words.askAbout(scope)}</p>
+        <p className="mt-1 text-sm text-pretty text-muted">{words.welcomeText}</p>
       </div>
-      <p className="text-small font-medium text-subtle">Try asking</p>
-      <ul className="grid gap-2 sm:grid-cols-2" aria-label="Suggested questions">
-        {starters(page, hasSource).map((text) => (
+      <p className="text-small font-medium text-subtle">{words.tryAsking}</p>
+      <ul className="grid gap-2 sm:grid-cols-2" aria-label={words.suggested}>
+        {starters(page, hasSource, m.copilot.questions).map((text) => (
           <li key={text} className="min-w-0">
             <button
               type="button"
               disabled={disabled}
               onClick={() => onAsk(text)}
-              className="group flex min-h-14 w-full items-center gap-3 rounded-block border border-border bg-surface-2/70 px-3.5 py-2.5 text-left text-sm text-foreground transition-[border-color,background-color] hover:border-accent/40 hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+              className="group flex min-h-14 w-full items-center gap-3 rounded-block border border-border bg-surface-2/70 px-3.5 py-2.5 text-start text-sm text-foreground transition-[border-color,background-color] hover:border-accent/40 hover:bg-surface-3 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
             >
               <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-control bg-surface-3 text-foreground">
                 <Lightbulb className="size-4" />
@@ -435,6 +434,7 @@ function Welcome({
 }
 
 function Waiting({ startedAt }: { startedAt: number }) {
+  const words = useMessages().copilot.panel;
   const [now, setNow] = useState(startedAt);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 400);
@@ -443,7 +443,7 @@ function Waiting({ startedAt }: { startedAt: number }) {
   return (
     <p role="status" className="flex items-center gap-2 text-sm text-muted">
       <Spinner />
-      {waitingText(now - startedAt)}
+      {waitingText(now - startedAt, words)}
     </p>
   );
 }
@@ -459,28 +459,32 @@ function Message({
   actionErrors: Record<string, string>;
   onAction: (action: CopilotAction) => void;
 }) {
+  const m = useMessages();
+  const words = m.copilot.panel;
   if (message.role === "user") {
     return (
-      <article aria-label="Your question" className="ml-auto max-w-[85%] rounded-card rounded-br-md bg-accent/15 px-3.5 py-2.5 text-sm break-words whitespace-pre-wrap text-foreground">
+      <article aria-label={words.yourQuestion} className="ms-auto max-w-[85%] rounded-card rounded-ee-md bg-accent/15 px-3.5 py-2.5 text-sm break-words whitespace-pre-wrap text-foreground">
         {message.content}
       </article>
     );
   }
+  const recipes = m.brand.recipes as Record<string, string>;
+  const styleName = (style: string) => recipes[style] ?? `${style[0].toUpperCase()}${style.slice(1)}`;
   const inCards = new Set(message.cards.map((card) => card.action).filter((i): i is number => i !== null));
   const actions = message.actions.filter((action) => !inCards.has(action.index));
   return (
-    <article aria-label="PeakSift's answer" className="space-y-3">
+    <article aria-label={words.answer} className="space-y-3">
       <p dir="auto" className={`text-sm leading-relaxed break-words text-pretty ${message.status === "ok" ? "text-foreground" : "text-muted"}`}>
         {message.content}
       </p>
       {message.suggestion ? (
         <div className="rounded-block border border-accent/30 bg-accent/[0.06] px-3.5 py-2.5">
-          <p className="text-caption font-medium text-accent-soft">Suggestion</p>
+          <p className="text-caption font-medium text-accent-soft">{words.suggestion}</p>
           <p dir="auto" className="mt-0.5 text-sm text-pretty text-foreground">{message.suggestion}</p>
         </div>
       ) : null}
       {message.cards.length ? (
-        <ul className="space-y-2" aria-label="Short ideas">
+        <ul className="space-y-2" aria-label={words.shortIdeas}>
           {message.cards.map((card, index) => (
             <li key={`${card.time}-${index}`} className="rounded-block border border-border bg-surface-2/70 px-3.5 py-3.5 shadow-card">
               <p className="flex items-start gap-2.5 text-sm font-semibold text-foreground">
@@ -492,7 +496,7 @@ function Message({
               <p className="mt-2 flex flex-wrap gap-1.5">
                 {card.time ? <StatusPill tone="info">{card.time}</StatusPill> : null}
                 {card.angle ? <StatusPill tone="neutral">{card.angle}</StatusPill> : null}
-                {card.style ? <StatusPill tone="accent">{`Style: ${card.style[0].toUpperCase()}${card.style.slice(1)}`}</StatusPill> : null}
+                {card.style ? <StatusPill tone="accent">{words.style(styleName(card.style))}</StatusPill> : null}
               </p>
               {card.why ? <p dir="auto" className="mt-1 text-small text-pretty text-muted">{card.why}</p> : null}
               {card.note ? <p className="mt-1 text-small text-amber-200">{card.note}</p> : null}
@@ -507,7 +511,7 @@ function Message({
       ) : null}
       {message.references.length ? (
         <p className="flex flex-wrap items-center gap-1.5 text-caption text-subtle">
-          <span>Based on</span>
+          <span>{words.basedOn}</span>
           {message.references.map((ref) => (
             <span key={`${ref.kind}-${ref.label}`} className="max-w-full truncate rounded-full bg-surface-3 px-2 py-0.5 text-muted">
               {ref.label}
@@ -539,11 +543,12 @@ function ActionButton({
   error?: string;
   onAction: (action: CopilotAction) => void;
 }) {
+  const words = useMessages().copilot.panel;
   const busy = busyAction === `${message.id}:${action.index}`;
   return (
     <div className="max-w-full">
       <Button size="sm" variant="secondary" onClick={() => onAction(action)} disabled={busyAction !== null} className="max-w-full">
-        <span className="truncate">{busy ? "Opening…" : action.label}</span>
+        <span className="truncate">{busy ? words.opening : action.label}</span>
       </Button>
       {error ? <p role="alert" className="mt-1 text-small text-amber-200">{error}</p> : null}
     </div>
@@ -567,8 +572,9 @@ function Composer({
   disabled: boolean;
   placeholder: string;
 }) {
+  const words = useMessages().copilot.panel;
   const id = useId();
-  const note = lengthNote(value);
+  const note = lengthNote(value, words);
   const rows = Math.min(5, Math.max(1, value.split("\n").length));
   return (
     <form
@@ -579,7 +585,7 @@ function Composer({
       }}
     >
       <label htmlFor={id} className="sr-only">
-        Ask PeakSift
+        {words.title}
       </label>
       <div className="flex items-end gap-2 rounded-block border border-border-strong bg-surface-2 p-1.5 focus-within:border-accent/60">
         <textarea
@@ -597,7 +603,7 @@ function Composer({
         <IconButton
           type="submit"
           variant="secondary"
-          aria-label="Send question"
+          aria-label={words.send}
           disabled={disabled || !value.trim() || charCount(value) > QUESTION_MAX}
           className="shrink-0 disabled:bg-surface-3 disabled:text-subtle disabled:shadow-none"
         >
@@ -605,7 +611,7 @@ function Composer({
         </IconButton>
       </div>
       {note ? (
-        <p id={`${id}-note`} className={`mt-1 text-right text-caption ${value.length > QUESTION_MAX ? "text-amber-200" : "text-subtle"}`}>
+        <p id={`${id}-note`} className={`mt-1 text-end text-caption ${value.length > QUESTION_MAX ? "text-amber-200" : "text-subtle"}`}>
           {note}
         </p>
       ) : null}

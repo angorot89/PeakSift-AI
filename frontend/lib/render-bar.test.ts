@@ -17,13 +17,13 @@ const item = (id: string, over: Partial<RenderItem> = {}): RenderItem => ({
 
 describe("render bar", () => {
   it("words each real stage, with progress only when the pipeline reported it", () => {
-    assert.deepEqual(renderLine(item("a", { status: "queued" })), { text: "Waiting to start", tone: "working" });
-    assert.equal(renderLine(item("a")).text, "Rendering");
-    assert.equal(renderLine(item("a", { progress_percent: 42 })).text, "Rendering · 42%");
-    assert.equal(renderLine(item("a", { status: "validating" })).text, "Checking the video");
-    assert.deepEqual(renderLine(item("a", { stalled: true })), { text: "Stopped responding", tone: "problem" });
-    assert.deepEqual(renderLine(item("a", { status: "ready" })), { text: "Ready", tone: "done" });
-    assert.deepEqual(renderLine(item("a", { status: "failed" })), { text: "Didn't finish", tone: "problem" });
+    assert.deepEqual(renderLine(item("a", { status: "queued" })), { kind: "waiting", tone: "working", percent: null });
+    assert.deepEqual(renderLine(item("a")), { kind: "rendering", tone: "working", percent: null });
+    assert.deepEqual(renderLine(item("a", { progress_percent: 42 })), { kind: "rendering", tone: "working", percent: 42 });
+    assert.equal(renderLine(item("a", { status: "validating" })).kind, "checking");
+    assert.deepEqual(renderLine(item("a", { stalled: true })), { kind: "stalled", tone: "problem", percent: null });
+    assert.deepEqual(renderLine(item("a", { status: "ready" })), { kind: "ready", tone: "done", percent: null });
+    assert.deepEqual(renderLine(item("a", { status: "failed" })), { kind: "failed", tone: "problem", percent: null });
   });
 
   it("leads to the finished Short, or to the editor on that version", () => {
@@ -48,19 +48,19 @@ describe("render bar", () => {
   });
 
   it("titles the bar by what matters most", () => {
-    assert.equal(barTitle([item("a"), item("b", { status: "ready" })]), "Rendering 1 Short");
-    assert.equal(barTitle([item("a"), item("b")]), "Rendering 2 Shorts");
-    assert.equal(barTitle([item("a", { status: "ready" })]), "1 Short ready");
-    assert.equal(barTitle([item("a", { status: "ready" }), item("b", { status: "ready" })]), "2 Shorts ready");
-    assert.equal(barTitle([item("a", { status: "failed" })]), "A Short needs attention");
-    assert.equal(barTitle([item("a", { stalled: true }), item("b", { status: "failed" })]), "2 Shorts need attention");
+    assert.deepEqual(barTitle([item("a"), item("b", { status: "ready" })]), { kind: "rendering", count: 1 });
+    assert.deepEqual(barTitle([item("a"), item("b")]), { kind: "rendering", count: 2 });
+    assert.deepEqual(barTitle([item("a", { status: "ready" })]), { kind: "ready", count: 1 });
+    assert.deepEqual(barTitle([item("a", { status: "ready" }), item("b", { status: "ready" })]), { kind: "ready", count: 2 });
+    assert.deepEqual(barTitle([item("a", { status: "failed" })]), { kind: "attention", count: 1 });
+    assert.deepEqual(barTitle([item("a", { stalled: true }), item("b", { status: "failed" })]), { kind: "attention", count: 2 });
   });
 
   it("announces a render it saw finish", () => {
     const renders = { active: [], finished: [item("a", { status: "ready" })] };
-    assert.equal(announcement(new Set(["a"]), renders), "Short ready: Moment a");
+    assert.deepEqual(announcement(new Set(["a"]), renders), { ready: true, title: "Moment a" });
     assert.equal(announcement(new Set(["z"]), renders), null);
     const failed = { active: [], finished: [item("b", { status: "failed" })] };
-    assert.equal(announcement(new Set(["b"]), failed), "A Short didn't finish: Moment b");
+    assert.deepEqual(announcement(new Set(["b"]), failed), { ready: false, title: "Moment b" });
   });
 });

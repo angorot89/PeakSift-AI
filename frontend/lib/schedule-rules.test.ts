@@ -18,7 +18,10 @@ import {
   weekDays,
   weekLabel,
   weekStart,
+  weekdayName,
 } from "./schedule-rules.ts";
+import { schedule as W } from "./i18n/en/schedule.ts";
+import { schedule as FR } from "./i18n/fr/schedule.ts";
 
 describe("the calendar week", () => {
   it("starts on Monday at local midnight", () => {
@@ -40,6 +43,14 @@ describe("the calendar week", () => {
   it("labels the week", () => {
     assert.equal(weekLabel(new Date(2026, 10, 23), "en-US"), "Nov 23 – 29");
     assert.equal(weekLabel(new Date(2026, 10, 30), "en-US"), "Nov 30 – Dec 6");
+    // Other languages get their own order and month names from Intl.
+    assert.equal(weekLabel(new Date(2026, 10, 30), "fr-MA"), "30 nov. – 6 déc.");
+  });
+
+  it("names weekdays from Intl, Monday first", () => {
+    assert.equal(weekdayName(0, "en-US"), "Monday");
+    assert.equal(weekdayName(6, "en-US"), "Sunday");
+    assert.equal(weekdayName(4, "fr-MA"), "vendredi");
   });
 
   it("groups posts by their local day, in time order", () => {
@@ -71,11 +82,11 @@ describe("the creator's local time", () => {
 
   it("refuses times that are missing, too soon or too far", () => {
     const now = new Date(2026, 10, 26, 20, 0);
-    assert.equal(timeProblem("2026-11-26T22:00", now), null);
-    assert.match(timeProblem("", now)!, /Pick a date/);
-    assert.match(timeProblem("2026-11-26T20:02", now)!, /few minutes/);
-    assert.match(timeProblem("2026-11-25T20:00", now)!, /few minutes/);
-    assert.match(timeProblem("2028-01-01T10:00", now)!, /next year/);
+    assert.equal(timeProblem("2026-11-26T22:00", now, W), null);
+    assert.match(timeProblem("", now, W)!, /Pick a date/);
+    assert.match(timeProblem("2026-11-26T20:02", now, W)!, /few minutes/);
+    assert.match(timeProblem("2026-11-25T20:00", now, W)!, /few minutes/);
+    assert.match(timeProblem("2028-01-01T10:00", now, W)!, /next year/);
   });
 });
 
@@ -83,14 +94,15 @@ describe("a post's state on the calendar", () => {
   const job = (status: string, extra = {}) => ({ status, is_stale: false, error_code: null, ...extra });
 
   it("says what is true and never 'published' early", () => {
-    assert.deepEqual(postState(job("scheduled")), { label: "Scheduled", tone: "scheduled" });
-    assert.equal(postState(job("uploading")).label, "Publishing");
-    assert.equal(postState(job("uploaded")).label, "On YouTube");
-    assert.equal(postState(job("published")).label, "Published");
-    assert.equal(postState(job("failed")).label, "Not published");
-    assert.equal(postState(job("failed", { error_code: "schedule_missed" })).label, "Missed");
-    assert.equal(postState(job("provider_failed")).tone, "attention");
-    assert.equal(postState(job("uploading", { is_stale: true })).label, "Stalled");
+    assert.deepEqual(postState(job("scheduled"), W), { label: "Scheduled", tone: "scheduled" });
+    assert.equal(postState(job("uploading"), W).label, "Publishing");
+    assert.equal(postState(job("uploaded"), W).label, "On YouTube");
+    assert.equal(postState(job("published"), W).label, "Published");
+    assert.equal(postState(job("failed"), W).label, "Not published");
+    assert.equal(postState(job("failed", { error_code: "schedule_missed" }), W).label, "Missed");
+    assert.equal(postState(job("provider_failed"), W).tone, "attention");
+    assert.equal(postState(job("uploading", { is_stale: true }), W).label, "Stalled");
+    assert.equal(postState(job("uploaded"), FR).label, "Sur YouTube");
   });
 });
 
@@ -123,9 +135,10 @@ describe("posting times", () => {
   });
 
   it("describes the rhythm", () => {
-    assert.equal(slotsSummary([]), "No posting times yet");
-    assert.equal(slotsSummary([friday]), "1 post a week");
-    assert.equal(slotsSummary([friday, { weekday: 0, time: "07:00" }]), "2 posts a week");
+    assert.equal(slotsSummary([], W), "No posting times yet");
+    assert.equal(slotsSummary([friday], W), "1 post a week");
+    assert.equal(slotsSummary([friday, { weekday: 0, time: "07:00" }], W), "2 posts a week");
     assert.equal(slotTimeLabel("19:30", "en-US"), "7:30 PM");
+    assert.equal(slotsSummary([friday, { weekday: 0, time: "07:00" }], FR), "2 publications par semaine");
   });
 });

@@ -95,6 +95,17 @@ def content_language(value: str | None) -> str:
     return value or "auto"
 
 
+# The speech recognizer's language for a content language the creator chose. Darija is spoken
+# Arabic: recognizing it as Arabic writes it in Arabic script instead of guessing French or
+# English from the first seconds. "auto" and "mixed" let the recognizer detect, as before.
+SPEECH_LANGUAGES = {"darija": "ar", "arabic": "ar", "french": "fr", "english": "en"}
+
+
+def speech_language(content_language_value: str | None) -> str | None:
+    """The ISO 639-1 hint for speech recognition, or None to let it detect."""
+    return SPEECH_LANGUAGES.get(content_language_value or "auto")
+
+
 def snapshot(market_code: str, language: str) -> dict[str, Any] | None:
     """What a Short or plan is frozen with — only when it was made in a local market (Global
     Shorts keep exactly the provenance they had before markets existed)."""

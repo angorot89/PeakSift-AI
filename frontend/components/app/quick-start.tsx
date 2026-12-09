@@ -4,6 +4,7 @@ import { ArrowRight, Captions, Sparkles, UploadCloud, type LucideIcon } from "lu
 import { useRouter } from "next/navigation";
 import { useId, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { FormError } from "@/components/ui/form-error";
@@ -12,19 +13,20 @@ import { useToast } from "@/components/ui/toast";
 import { ApiError, errorMessage } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import { QUICK_START_NAME_MAX, nameFromFile, quickStartNotice } from "@/lib/quick-start";
-import { ACCEPT_ATTRIBUTE, ACCEPTED_LABEL, hasAcceptedExtension, quickStart } from "@/lib/videos";
+import { ACCEPT_ATTRIBUTE, hasAcceptedExtension, quickStart } from "@/lib/videos";
 
 type Phase = "idle" | "uploading" | "processing";
 
-const AFTER: { icon: LucideIcon; text: string }[] = [
-  { icon: UploadCloud, text: "Uploads your video" },
-  { icon: Captions, text: "Transcribes every word" },
-  { icon: Sparkles, text: "Finds the moments worth clipping" },
+const AFTER: { icon: LucideIcon; key: "upload" | "transcribe" | "moments" }[] = [
+  { icon: UploadCloud, key: "upload" },
+  { icon: Captions, key: "transcribe" },
+  { icon: Sparkles, key: "moments" },
 ];
 
-function problemWith(file: File): string | null {
-  if (!hasAcceptedExtension(file.name)) return `Choose an ${ACCEPTED_LABEL} file.`;
-  if (file.size === 0) return "That file is empty.";
+/** What is wrong with a chosen file, if anything (worded from the `project.upload` catalog). */
+export function fileProblem(file: File): "type" | "empty" | null {
+  if (!hasAcceptedExtension(file.name)) return "type";
+  if (file.size === 0) return "empty";
   return null;
 }
 
@@ -43,6 +45,9 @@ export function QuickStart({
   /** Inside Home's creation box: no card of its own, the box carries the heading. */
   bare?: boolean;
 }) {
+  const m = useMessages();
+  const words = m.home.quickStart;
+  const upload = m.project.upload;
   const router = useRouter();
   const toast = useToast();
   const { setUser } = useAuth();
@@ -59,7 +64,8 @@ export function QuickStart({
   function choose(files: FileList | null) {
     const chosen = files?.[0] ?? null;
     if (!chosen) return;
-    const problem = problemWith(chosen);
+    const kind = fileProblem(chosen);
+    const problem = kind === "type" ? upload.chooseType : kind === "empty" ? upload.empty : null;
     setError(problem);
     setFile(problem ? null : chosen);
     if (!problem) setName(nameFromFile(chosen.name));
@@ -91,7 +97,7 @@ export function QuickStart({
         video_status: result.video.status,
         transcription_started: result.transcription_started,
       });
-      if (notice) toast(notice);
+      if (notice) toast(words.notice[notice]);
       router.push(`/projects/${result.project.id}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) setUser(null);
@@ -112,10 +118,10 @@ export function QuickStart({
         </span>
         <div className="min-w-0">
           <h2 id={headingId} className="text-title">
-            Start from a video
+            {words.title}
           </h2>
           <p className="mt-0.5 text-sm text-pretty text-muted">
-            Drop a stream, podcast or interview. PeakSift transcribes it and finds your best moments — nothing to set up.
+            {words.description}
           </p>
         </div>
       </div>
@@ -143,10 +149,10 @@ export function QuickStart({
           />
           <UploadCloud aria-hidden="true" className="size-7 text-accent-soft" />
           <span className="font-medium text-foreground">
-            Drop a video here, or <span className="text-accent-soft underline decoration-2 underline-offset-4">browse</span>
+            {words.drop} <span className="text-accent-soft underline decoration-2 underline-offset-4">{words.browse}</span>
           </span>
           <span id={`${inputId}-hint`} className="text-small text-muted">
-            {ACCEPTED_LABEL}
+            {upload.accepted}
           </span>
         </label>
       ) : (
@@ -160,7 +166,7 @@ export function QuickStart({
             <>
               <Field
                 id={`${inputId}-name`}
-                label="Project name"
+                label={words.projectName}
                 dir="auto"
                 autoComplete="off"
                 maxLength={QUICK_START_NAME_MAX}
@@ -169,11 +175,11 @@ export function QuickStart({
               />
               <ol className="grid gap-2 text-small text-muted sm:grid-cols-3">
                 {AFTER.map((step, index) => (
-                  <li key={step.text} className="flex items-center gap-2">
+                  <li key={step.key} className="flex items-center gap-2">
                     <step.icon aria-hidden="true" className="size-4 shrink-0 text-accent-soft" />
                     <span>
                       <span className="tabular text-subtle">{index + 1}. </span>
-                      {step.text}
+                      {words.after[step.key]}
                     </span>
                   </li>
                 ))}
@@ -186,10 +192,10 @@ export function QuickStart({
                     setError(null);
                   }}
                 >
-                  Choose another video
+                  {words.chooseAnother}
                 </Button>
                 <Button type="submit">
-                  Find my moments
+                  {words.start}
                   <ArrowRight aria-hidden="true" />
                 </Button>
               </div>
@@ -198,14 +204,14 @@ export function QuickStart({
 
           {phase === "uploading" ? (
             <WorkingState
-              label="Uploading your video"
+              label={words.uploading}
               progress={progress}
-              progressLabel="Upload progress"
-              detail="Keep this tab open until the upload finishes. After that you can leave."
+              progressLabel={upload.progress}
+              detail={words.keepOpen}
             />
           ) : null}
           {phase === "processing" ? (
-            <WorkingState label="Checking the video and starting the transcription" detail="Upload complete." />
+            <WorkingState label={words.checking} detail={words.uploadComplete} />
           ) : null}
         </form>
       )}

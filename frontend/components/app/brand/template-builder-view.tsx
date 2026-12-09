@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { PageHeader } from "@/components/app/page-header";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { BrandPreview } from "@/components/app/brand/brand-preview";
 import { PresetSample } from "@/components/app/editor/caption-layer";
 import { ControlGroup, InlineCheck, OptionCard } from "@/components/app/editor/controls";
@@ -34,19 +35,14 @@ import {
   type TemplateStarter,
 } from "@/lib/brand";
 import { getCaptionStyles, type CaptionStyles } from "@/lib/captions";
-import { BLANK, freeHookPositions, RECIPE_LABELS, resolved, sameSettings, startFrom } from "@/lib/template-rules";
+import { currentFormatLocale } from "@/lib/format";
+import { BLANK, freeHookPositions, resolved, sameSettings, startFrom, TEMPLATE_RECIPES } from "@/lib/template-rules";
 
 type Tool = "style" | "captions" | "opening" | "visuals" | "sound" | "brand";
 
 type Meta = { name: string; description: string; recipe: TemplateRecipe | null; brandId: string | null; isDefault: boolean };
 
-const FRAMING: { value: TemplateSettings["framing"]; label: string; hint: string }[] = [
-  { value: "auto", label: "Auto", hint: "Auto Edit picks the framing" },
-  { value: "smart_reframe", label: "Smart Reframe", hint: "Follows faces when the clip allows it" },
-  { value: "blur_background", label: "Blur background", hint: "The whole frame over a soft fill" },
-  { value: "center_crop", label: "Center crop", hint: "Fills the frame from the centre" },
-  { value: "fit", label: "Fit", hint: "The whole frame on dark" },
-];
+const FRAMING: TemplateSettings["framing"][] = ["auto", "smart_reframe", "blur_background", "center_crop", "fit"];
 
 function Switch({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
   const id = useId();
@@ -68,10 +64,11 @@ function Switch({ label, hint, checked, onChange }: { label: string; hint?: stri
 }
 
 function Advanced({ children }: { children: ReactNode }) {
+  const words = useMessages().brand.builder;
   return (
     <details className="group rounded-block border border-border bg-surface/60">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3.5 text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
-        Advanced
+        {words.advanced}
         <span aria-hidden="true" className="text-subtle transition-transform group-open:rotate-90 motion-reduce:transition-none">
           ›
         </span>
@@ -92,6 +89,8 @@ function Choice<T extends string>({ legend, hint, value, options, onChange }: { 
 const STYLE = "style";
 
 export function TemplateBuilderView({ templateId, start }: { templateId?: string; start?: string | null }) {
+  const m = useMessages();
+  const words = m.brand.builder;
   const router = useRouter();
   const toast = useToast();
   const [spec, setSpec] = useState<CaptionStyles | null>(null);
@@ -163,7 +162,7 @@ export function TemplateBuilderView({ templateId, start }: { templateId?: string
 
   const previewBrand = useMemo(
     () => ({
-      name: brand?.name ?? "Your brand",
+      name: brand?.name ?? m.brand.preview.yourBrand,
       primary: brand?.primary_color ?? "#3F3F46",
       accent: brand?.accent_color ?? null,
       emphasis: brand?.caption_emphasis_color ?? null,
@@ -172,14 +171,14 @@ export function TemplateBuilderView({ templateId, start }: { templateId?: string
       size: brand?.logo_size ?? "small",
       endText: brand?.end_card_text ?? null,
     }),
-    [brand],
+    [brand, m],
   );
 
   const set = (changes: Partial<TemplateSettings>) => setSettings((s) => ({ ...s, ...changes }));
 
   async function save() {
     if (!meta.name.trim()) {
-      setNameError("Give the template a name.");
+      setNameError(words.nameRequired);
       document.getElementById("template-name")?.focus();
       return;
     }
@@ -204,7 +203,7 @@ export function TemplateBuilderView({ templateId, start }: { templateId?: string
       setSavedSettings(loaded);
       setMeta(m);
       setSavedMeta(m);
-      toast("Template saved");
+      toast(words.templateSaved);
       if (!templateId) router.replace(`/brand/templates/${result.id}`);
     } catch (failure) {
       setError(errorMessage(failure));
@@ -213,15 +212,15 @@ export function TemplateBuilderView({ templateId, start }: { templateId?: string
     }
   }
 
-  if (loadError) return <InlineAlert title="The template couldn't load">{loadError}</InlineAlert>;
+  if (loadError) return <InlineAlert title={words.loadError}>{loadError}</InlineAlert>;
   if (!spec || !layout || !starters || !brands) return <Skeleton className="h-[40rem] rounded-card" />;
 
   if (!picked) {
     return (
       <div>
-        <PageHeader title="New template" description="Start from a style you like, then make it yours." back={{ href: "/brand", label: "Brand Studio" }} />
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Starting points">
-          {[...starters.map((s) => ({ key: s.recipe as string, label: s.label, text: s.description })), { key: "blank", label: "Blank", text: "Every setting left to the style you pick later." }].map((item) => (
+        <PageHeader title={words.newTemplate} description={words.pickText} back={{ href: "/brand", label: m.brand.studio.title }} />
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label={words.startingPoints}>
+          {[...starters.map((s) => ({ key: s.recipe as string, label: s.label, text: s.description })), { key: "blank", label: words.blank, text: words.blankText }].map((item) => (
             <li key={item.key}>
               <button
                 type="button"
@@ -231,7 +230,7 @@ export function TemplateBuilderView({ templateId, start }: { templateId?: string
                   setMeta((m) => ({ ...m, recipe: chosen?.recipe ?? null }));
                   setPicked(true);
                 }}
-                className="flex h-full min-h-24 w-full flex-col items-start gap-1 rounded-card border border-border bg-surface p-4 text-left transition-colors hover:border-border-strong hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="flex h-full min-h-24 w-full flex-col items-start gap-1 rounded-card border border-border bg-surface p-4 text-start transition-colors hover:border-border-strong hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 <span className="text-title text-foreground">{item.label}</span>
                 <span className="text-sm text-muted">{item.text}</span>
@@ -244,20 +243,20 @@ export function TemplateBuilderView({ templateId, start }: { templateId?: string
   }
 
   const tabs: TabItem<Tool>[] = [
-    { key: "style", label: "Style", icon: Clapperboard },
-    { key: "captions", label: "Captions", icon: Captions, mark: settings.captions ? "on" : null },
-    { key: "opening", label: "Opening", icon: Type, mark: settings.hook ? "on" : null },
-    { key: "visuals", label: "Visuals", icon: Images, mark: settings.broll !== "none" ? "on" : null },
-    { key: "sound", label: "Sound", icon: Music2 },
-    { key: "brand", label: "Brand", icon: Palette, mark: brand ? "on" : null },
+    { key: "style", label: words.tabs.style, icon: Clapperboard },
+    { key: "captions", label: words.tabs.captions, icon: Captions, mark: settings.captions ? "on" : null },
+    { key: "opening", label: words.tabs.opening, icon: Type, mark: settings.hook ? "on" : null },
+    { key: "visuals", label: words.tabs.visuals, icon: Images, mark: settings.broll !== "none" ? "on" : null },
+    { key: "sound", label: words.tabs.sound, icon: Music2 },
+    { key: "brand", label: words.tabs.brand, icon: Palette, mark: brand ? "on" : null },
   ];
 
   return (
     <div>
       <PageHeader
-        title={existing ? existing.name : "New template"}
-        description="How your Shorts are edited. Changes apply to Shorts you make from now on — never to ones you already made."
-        back={{ href: "/brand", label: "Brand Studio" }}
+        title={existing ? existing.name : words.newTemplate}
+        description={words.description}
+        back={{ href: "/brand", label: m.brand.studio.title }}
       />
       <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <div className="lg:sticky lg:top-6 lg:self-start">
@@ -265,24 +264,24 @@ export function TemplateBuilderView({ templateId, start }: { templateId?: string
         </div>
         <Card className="min-w-0 space-y-6">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="template-name" label="Template name" value={meta.name} maxLength={60} placeholder="e.g. Punchy Gaming" error={nameError} onChange={(e) => setMeta({ ...meta, name: e.target.value })} />
-            <Field id="template-description" label="Description (optional)" value={meta.description} maxLength={200} placeholder="When you use it" onChange={(e) => setMeta({ ...meta, description: e.target.value })} />
+            <Field id="template-name" label={words.templateName} value={meta.name} maxLength={60} placeholder={words.templateNamePlaceholder} error={nameError} onChange={(e) => setMeta({ ...meta, name: e.target.value })} />
+            <Field id="template-description" label={words.templateDescription} value={meta.description} maxLength={200} placeholder={words.descriptionPlaceholder} onChange={(e) => setMeta({ ...meta, description: e.target.value })} />
           </div>
-          <ToolTabs items={tabs} value={tool} onChange={setTool} label="Template settings" idBase="template" />
+          <ToolTabs items={tabs} value={tool} onChange={setTool} label={words.settings} idBase="template" />
           <div role="tabpanel" id={`template-panel-${tool}`} aria-labelledby={`template-tab-${tool}`} className="space-y-5">
             {tool === "style" ? (
               <>
                 <Choice
-                  legend="Starting style"
-                  hint="Fills in whatever you leave to the style"
+                  legend={words.startingStyle}
+                  hint={words.startingStyleHint}
                   value={meta.recipe ?? "none"}
-                  options={[...(Object.keys(RECIPE_LABELS) as TemplateRecipe[]).map((r) => ({ value: r as string, label: RECIPE_LABELS[r] })), { value: "none", label: "None" }]}
+                  options={[...TEMPLATE_RECIPES.map((r) => ({ value: r as string, label: m.brand.recipes[r] })), { value: "none", label: words.none }]}
                   onChange={(r) => setMeta({ ...meta, recipe: r === "none" ? null : (r as TemplateRecipe) })}
                 />
-                <ControlGroup legend="Framing">
+                <ControlGroup legend={words.framingLegend}>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {FRAMING.map((f) => (
-                      <OptionCard key={f.value} name="template-framing" value={f.value} label={`${f.label}: ${f.hint}`} checked={settings.framing === f.value} onChange={() => set({ framing: f.value })} badge={false} className="px-3 py-2.5">
+                    {FRAMING.map((value) => ({ value, ...words.framing[value] })).map((f) => (
+                      <OptionCard key={f.value} name="template-framing" value={f.value} label={words.framingOption(f.label, f.hint)} checked={settings.framing === f.value} onChange={() => set({ framing: f.value })} badge={false} className="px-3 py-2.5">
                         <span className="flex items-center justify-between gap-1.5 text-small font-medium text-foreground">
                           {f.label}
                           <InlineCheck on={settings.framing === f.value} />
@@ -293,17 +292,17 @@ export function TemplateBuilderView({ templateId, start }: { templateId?: string
                   </div>
                 </ControlGroup>
                 {settings.framing === "smart_reframe" ? (
-                  <p className="text-caption text-subtle">When a clip&apos;s faces can&apos;t be followed confidently, Auto Edit keeps its own framing and says so.</p>
+                  <p className="text-caption text-subtle">{words.smartReframeNote}</p>
                 ) : null}
               </>
             ) : null}
 
             {tool === "captions" ? (
               <>
-                <Switch label="Captions" hint="Burned in, with the spoken word emphasised" checked={settings.captions} onChange={(captions) => set({ captions })} />
+                <Switch label={words.captions} hint={words.captionsHint} checked={settings.captions} onChange={(captions) => set({ captions })} />
                 {settings.captions ? (
                   <>
-                    <ControlGroup legend="Caption style" hint={settings.caption_preset ? undefined : "Using the style's choice"}>
+                    <ControlGroup legend={words.captionStyle} hint={settings.caption_preset ? undefined : words.usingStyleChoice}>
                       <div className="grid grid-cols-2 gap-2">
                         {spec.presets.map((preset) => (
                           <OptionCard key={preset.name} name="template-preset" value={preset.name} label={preset.label} checked={view.preset === preset.name} onChange={() => set({ caption_preset: preset.name })} badge={false} className="overflow-hidden">
@@ -319,9 +318,9 @@ export function TemplateBuilderView({ templateId, start }: { templateId?: string
                       </div>
                     </ControlGroup>
                     <Choice
-                      legend="Caption position"
+                      legend={words.captionPosition}
                       value={view.captionPosition}
-                      options={[{ value: "top" as const, label: "Top" }, { value: "center" as const, label: "Center" }, { value: "bottom" as const, label: "Bottom" }]}
+                      options={(["top", "center", "bottom"] as const).map((p) => ({ value: p, label: m.brand.positions[p] }))}
                       onChange={(caption_position) => {
                         const hookPosition = settings.hook_position === caption_position ? freeHookPositions(caption_position)[0] : settings.hook_position;
                         set({ caption_position, hook_position: hookPosition });
@@ -334,37 +333,37 @@ export function TemplateBuilderView({ templateId, start }: { templateId?: string
 
             {tool === "opening" ? (
               <>
-                <Switch label="Opening hook" hint="A short line from the clip over the first seconds" checked={settings.hook} onChange={(hook) => set({ hook })} />
+                <Switch label={words.openingHook} hint={words.openingHookHint} checked={settings.hook} onChange={(hook) => set({ hook })} />
                 {settings.hook ? (
                   <>
                     <Choice
-                      legend="Hook style"
+                      legend={words.hookStyle}
                       value={view.hookStyle}
                       options={spec.hook.styles.map((s) => ({ value: s.name, label: s.label }))}
                       onChange={(hook_style) => set({ hook_style })}
                     />
                     <Choice
-                      legend="Hook position"
-                      hint={settings.captions ? "Never where the captions are" : undefined}
+                      legend={words.hookPosition}
+                      hint={settings.captions ? words.hookPositionHint : undefined}
                       value={view.hookPosition}
-                      options={(["top", "center"] as const).map((p) => ({ value: p, label: p === "top" ? "Top" : "Center", disabled: settings.captions && view.captionPosition === p }))}
+                      options={(["top", "center"] as const).map((p) => ({ value: p, label: m.brand.positions[p], disabled: settings.captions && view.captionPosition === p }))}
                       onChange={(hook_position) => set({ hook_position })}
                     />
                     <Advanced>
-                      <ControlGroup legend="Seconds on screen" hint={`${view.hookSeconds.toFixed(1)} s`}>
+                      <ControlGroup legend={words.secondsOnScreen} hint={words.seconds(view.hookSeconds.toLocaleString(currentFormatLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }))}>
                         <input
                           type="range"
                           min={spec.hook.min_seconds}
                           max={spec.hook.max_seconds}
                           step={0.5}
                           value={view.hookSeconds}
-                          aria-label="Hook seconds on screen"
+                          aria-label={words.hookSecondsLabel}
                           onChange={(e) => set({ hook_seconds: Number(e.target.value) })}
                           className="w-full accent-[var(--color-accent)]"
                         />
                       </ControlGroup>
                     </Advanced>
-                    <p className="text-caption text-subtle">The words always come from the clip itself.</p>
+                    <p className="text-caption text-subtle">{words.wordsFromClip}</p>
                   </>
                 ) : null}
               </>
@@ -372,10 +371,10 @@ export function TemplateBuilderView({ templateId, start }: { templateId?: string
 
             {tool === "visuals" ? (
               <Choice
-                legend="B-roll"
-                hint="Picked from each project's own visuals"
+                legend={words.broll}
+                hint={words.brollHint}
                 value={settings.broll}
-                options={[{ value: "none" as const, label: "None" }, { value: "light" as const, label: "Light (one)" }, { value: "recipe" as const, label: "As the style suggests" }]}
+                options={[{ value: "none" as const, label: words.none }, { value: "light" as const, label: words.brollLight }, { value: "recipe" as const, label: words.brollRecipe }]}
                 onChange={(broll) => set({ broll })}
               />
             ) : null}
@@ -383,23 +382,23 @@ export function TemplateBuilderView({ templateId, start }: { templateId?: string
             {tool === "sound" ? (
               <>
                 <p className="rounded-block border border-border bg-surface-2 px-3.5 py-3 text-sm text-muted">
-                  Templates never add music. When you pick music for a Short, it plays at this level.
+                  {words.noMusic}
                 </p>
                 <Choice
-                  legend="Music level"
+                  legend={words.musicLevel}
                   value={settings.music_level ?? "style"}
-                  options={[{ value: "style", label: "Style's" }, { value: "quiet", label: "Quiet" }, { value: "low", label: "Low" }, { value: "medium", label: "Medium" }]}
+                  options={[{ value: "style", label: words.stylesChoice }, ...(["quiet", "low", "medium"] as const).map((level) => ({ value: level, label: words.levels[level] }))]}
                   onChange={(level) => set({ music_level: level === "style" ? null : (level as TemplateSettings["music_level"]) })}
                 />
-                <Switch label="Sound effects" hint="Transition sounds where the style uses them and you have a matching effect" checked={settings.sound_effects} onChange={(sound_effects) => set({ sound_effects })} />
+                <Switch label={words.soundEffects} hint={words.soundEffectsHint} checked={settings.sound_effects} onChange={(sound_effects) => set({ sound_effects })} />
                 <Advanced>
                   <Choice
-                    legend="Music under speech (ducking)"
+                    legend={words.ducking}
                     value={settings.ducking ?? "style"}
-                    options={[{ value: "style", label: "Style's" }, { value: "off", label: "Off" }, { value: "light", label: "Light" }, { value: "medium", label: "Medium" }, { value: "strong", label: "Strong" }]}
+                    options={[{ value: "style", label: words.stylesChoice }, ...(["off", "light", "medium", "strong"] as const).map((d) => ({ value: d, label: words.duckings[d] }))]}
                     onChange={(d) => set({ ducking: d === "style" ? null : (d as TemplateSettings["ducking"]) })}
                   />
-                  <Switch label="Even loudness" hint="Normalize the final mix" checked={settings.normalize_loudness} onChange={(normalize_loudness) => set({ normalize_loudness })} />
+                  <Switch label={words.evenLoudness} hint={words.evenLoudnessHint} checked={settings.normalize_loudness} onChange={(normalize_loudness) => set({ normalize_loudness })} />
                 </Advanced>
               </>
             ) : null}
@@ -407,33 +406,33 @@ export function TemplateBuilderView({ templateId, start }: { templateId?: string
             {tool === "brand" ? (
               <>
                 <Choice
-                  legend="Brand"
+                  legend={words.brandLegend}
                   value={meta.brandId ?? "none"}
-                  options={[...brands.map((b) => ({ value: b.id, label: b.name })), { value: "none", label: "No brand" }]}
+                  options={[...brands.map((b) => ({ value: b.id, label: b.name })), { value: "none", label: words.noBrandOption }]}
                   onChange={(id) => setMeta({ ...meta, brandId: id === "none" ? null : id })}
                 />
                 {brands.length === 0 ? (
                   <p className="text-sm text-muted">
-                    No brand yet —{" "}
+                    {words.noBrandYet}
                     <Link href="/brand" className="text-foreground underline underline-offset-2">
-                      create one in Brand Studio
+                      {words.createInStudio}
                     </Link>
                     .
                   </p>
                 ) : null}
                 {brand ? (
                   <>
-                    <Switch label="Show the logo" hint={brand.logo ? "In its corner, clear of captions and the hook" : "This brand has no logo yet"} checked={settings.logo} onChange={(logo) => set({ logo })} />
-                    <Switch label="End card" hint="Appended after the clip: the Short gets longer" checked={settings.end_card} onChange={(end_card) => set({ end_card, end_card_seconds: end_card ? (settings.end_card_seconds ?? 2) : null })} />
+                    <Switch label={words.showLogo} hint={brand.logo ? words.showLogoHint : words.noLogoYet} checked={settings.logo} onChange={(logo) => set({ logo })} />
+                    <Switch label={words.endCard} hint={words.endCardHint} checked={settings.end_card} onChange={(end_card) => set({ end_card, end_card_seconds: end_card ? (settings.end_card_seconds ?? 2) : null })} />
                     {settings.end_card ? (
-                      <ControlGroup legend="End card length" hint={`+${view.endCardSeconds.toFixed(1)} s to every Short`}>
+                      <ControlGroup legend={words.endCardLength} hint={words.endCardEvery(view.endCardSeconds.toLocaleString(currentFormatLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }))}>
                         <input
                           type="range"
                           min={layout.end_card_seconds[0]}
                           max={layout.end_card_seconds[1]}
                           step={0.5}
                           value={view.endCardSeconds}
-                          aria-label="End card seconds"
+                          aria-label={words.endCardSecondsLabel}
                           onChange={(e) => set({ end_card_seconds: Number(e.target.value) })}
                           className="w-full accent-[var(--color-accent)]"
                         />
@@ -448,17 +447,17 @@ export function TemplateBuilderView({ templateId, start }: { templateId?: string
           <label className="flex min-h-11 items-center gap-3 text-sm text-foreground">
             <input type="checkbox" checked={meta.isDefault} onChange={(e) => setMeta({ ...meta, isDefault: e.target.checked })} className="size-5 accent-[var(--color-accent)]" />
             <span className="inline-flex items-center gap-1.5">
-              <Star aria-hidden="true" className="size-4 text-accent-soft" /> Start new Shorts from this template
+              <Star aria-hidden="true" className="size-4 text-accent-soft" /> {words.startNewShorts}
             </span>
           </label>
-          {error ? <InlineAlert title="That didn't work">{error}</InlineAlert> : null}
+          {error ? <InlineAlert title={m.common.thatDidNotWork}>{error}</InlineAlert> : null}
           <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
             <Button onClick={() => void save()} disabled={saving || (!dirty && Boolean(existing))}>
               <Sparkles aria-hidden="true" className="size-4" />
-              {saving ? "Saving…" : existing ? "Save template" : "Create template"}
+              {saving ? m.common.saving : existing ? words.saveTemplate : words.createTemplate}
             </Button>
             <p className="text-caption text-subtle" role="status">
-              {dirty ? "Unsaved changes" : "Saved"}
+              {dirty ? words.unsaved : m.common.saved}
             </p>
           </div>
         </Card>
