@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { FormError } from "@/components/ui/form-error";
@@ -15,6 +16,8 @@ import { resetTokenFrom } from "@/lib/reset-link";
  * fragment and then removed from the address bar (it never reaches a server log). */
 export function ResetPasswordForm() {
   const router = useRouter();
+  const m = useMessages();
+  const words = m.auth.reset;
   const [token, setToken] = useState<string | null | undefined>(undefined);
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
@@ -50,11 +53,11 @@ export function ResetPasswordForm() {
   if (token === null) {
     return (
       <div className="space-y-5">
-        <InlineAlert tone="warning" title="This link isn't complete">
-          Open the link from the email exactly as it arrived, or ask for a new one.
+        <InlineAlert tone="warning" title={words.incompleteTitle}>
+          {words.incompleteText}
         </InlineAlert>
         <Link href="/forgot-password" className="block text-sm font-medium text-foreground underline-offset-4 hover:underline">
-          Ask for a new link
+          {words.askNew}
         </Link>
       </div>
     );
@@ -63,34 +66,34 @@ export function ResetPasswordForm() {
     <form onSubmit={submit} noValidate className="space-y-5">
       <Field
         id="new-password"
-        label="New password"
+        label={words.newPassword}
         type="password"
         autoComplete="new-password"
         required
         value={next}
         onChange={(event) => setNext(event.target.value)}
-        error={tooShort ? `Use at least ${MIN_PASSWORD_LENGTH} characters.` : null}
+        error={tooShort ? m.common.minPasswordLength(MIN_PASSWORD_LENGTH) : null}
         disabled={busy}
       />
       <Field
         id="new-password-again"
-        label="New password again"
+        label={words.newPasswordAgain}
         type="password"
         autoComplete="new-password"
         required
         value={again}
         onChange={(event) => setAgain(event.target.value)}
-        error={mismatch ? "The two passwords are different." : null}
+        error={mismatch ? words.mismatch : null}
         disabled={busy}
       />
       <FormError>{error}</FormError>
       {error ? (
         <Link href="/forgot-password" className="block text-sm font-medium text-foreground underline-offset-4 hover:underline">
-          Ask for a new link
+          {words.askNew}
         </Link>
       ) : null}
       <Button type="submit" size="lg" className="w-full" disabled={!ready || busy}>
-        {busy ? "Saving…" : "Save new password"}
+        {busy ? m.common.saving : words.submit}
       </Button>
     </form>
   );

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { useRedirectWhenAuthenticated } from "@/components/auth/use-redirect-when-authenticated";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -12,6 +13,8 @@ import { login } from "@/lib/auth";
 
 export function LoginForm() {
   const { setUser } = useAuth();
+  const m = useMessages();
+  const words = m.auth.login;
   useRedirectWhenAuthenticated();
 
   const [email, setEmail] = useState("");
@@ -22,7 +25,7 @@ export function LoginForm() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!email.trim() || !password) {
-      setError("Enter your email and password.");
+      setError(words.missing);
       return;
     }
 
@@ -34,7 +37,7 @@ export function LoginForm() {
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401
-          ? "Invalid email or password."
+          ? words.invalid
           : errorMessage(err),
       );
       setSubmitting(false);
@@ -45,7 +48,7 @@ export function LoginForm() {
     <form onSubmit={handleSubmit} noValidate className="space-y-5">
       <Field
         id="email"
-        label="Email"
+        label={m.common.email}
         type="email"
         autoComplete="email"
         required
@@ -55,7 +58,7 @@ export function LoginForm() {
       <div className="space-y-1.5">
         <Field
           id="password"
-          label="Password"
+          label={m.common.password}
           type="password"
           autoComplete="current-password"
           required
@@ -63,12 +66,12 @@ export function LoginForm() {
           onChange={(e) => setPassword(e.target.value)}
         />
         <Link href="/forgot-password" className="inline-flex min-h-6 items-center text-sm text-muted underline-offset-4 hover:text-foreground hover:underline pointer-coarse:min-h-11">
-          Forgot password?
+          {words.forgot}
         </Link>
       </div>
       <FormError>{error}</FormError>
       <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-        {submitting ? "Logging in…" : "Log in"}
+        {submitting ? words.submitting : words.submit}
       </Button>
     </form>
   );

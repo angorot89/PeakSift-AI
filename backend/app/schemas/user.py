@@ -17,12 +17,17 @@ NormalizedEmail = Annotated[EmailStr, BeforeValidator(_normalize_email)]
 
 Password = Annotated[str, Field(min_length=8, max_length=128)]
 
+# The languages PeakSift's interface is written in.
+InterfaceLanguage = Literal["en", "fr", "ar"]
+
 
 class UserCreate(BaseModel):
     email: NormalizedEmail
     password: Password
     # The secret of an invite link, needed while sign-ups are invite-only.
     invite: Annotated[str | None, Field(default=None, max_length=128)] = None
+    # The interface language chosen before signing up (on the sign-up page).
+    interface_language: InterfaceLanguage | None = None
 
 
 class SignupAvailability(BaseModel):
@@ -86,6 +91,8 @@ class UserRead(BaseModel):
     default_market: str = "global"
     # The creator opened the confirmation link sent to this address.
     email_verified: bool = False
+    # The interface language: "en", "fr" or "ar".
+    interface_language: str = "en"
 
 
 class PreferencesUpdate(BaseModel):
@@ -93,6 +100,7 @@ class PreferencesUpdate(BaseModel):
     or Shorts."""
 
     default_market: str | None = None
+    interface_language: InterfaceLanguage | None = None
 
 
 class SessionRead(BaseModel):

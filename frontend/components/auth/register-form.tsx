@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useLocale, useMessages } from "@/components/i18n/i18n-provider";
 import { useRedirectWhenAuthenticated } from "@/components/auth/use-redirect-when-authenticated";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -10,6 +11,7 @@ import { FormError } from "@/components/ui/form-error";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { ApiError, errorMessage } from "@/lib/api";
 import { checkInvite, getSignupMode, register } from "@/lib/auth";
+import type { Messages } from "@/lib/i18n/messages";
 import { inviteFrom, signupView, type SignupMode } from "@/lib/signup-rules";
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -17,19 +19,22 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type FieldErrors = { email?: string; password?: string; confirm?: string };
 
-function validate(email: string, password: string, confirm: string): FieldErrors {
+function validate(email: string, password: string, confirm: string, m: Messages): FieldErrors {
+  const words = m.auth.register;
   const errors: FieldErrors = {};
-  if (!email) errors.email = "Enter your email.";
-  else if (!EMAIL_PATTERN.test(email)) errors.email = "Enter a valid email address.";
-  if (!password) errors.password = "Choose a password.";
-  else if (password.length < MIN_PASSWORD_LENGTH)
-    errors.password = `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
-  if (confirm !== password) errors.confirm = "Passwords do not match.";
+  if (!email) errors.email = words.enterEmail;
+  else if (!EMAIL_PATTERN.test(email)) errors.email = words.invalidEmail;
+  if (!password) errors.password = words.choosePassword;
+  else if (password.length < MIN_PASSWORD_LENGTH) errors.password = m.common.minPasswordLength(MIN_PASSWORD_LENGTH);
+  if (confirm !== password) errors.confirm = words.mismatch;
   return errors;
 }
 
 export function RegisterForm() {
   const { setUser } = useAuth();
+  const m = useMessages();
+  const words = m.auth.register;
+  const { locale } = useLocale();
   useRedirectWhenAuthenticated();
 
   // Who can sign up, and the invite link's address when sign-ups are invite-only.
@@ -68,22 +73,23 @@ export function RegisterForm() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedEmail = view.kind === "form" && view.email ? view.email : email.trim();
-    const errors = validate(trimmedEmail, password, confirm);
+    const errors = validate(trimmedEmail, password, confirm, m);
     setFieldErrors(errors);
     setError(null);
     if (Object.keys(errors).length) return;
 
     setSubmitting(true);
     try {
-      const details = view.kind === "form" && view.invite ? { invite: view.invite } : {};
+      // The account starts in the language this page was shown in.
+      const details = { interface_language: locale, ...(view.kind === "form" && view.invite ? { invite: view.invite } : {}) };
       setUser(await register({ email: view.kind === "form" && view.email ? view.email : trimmedEmail, password, ...details }));
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         setError(
           <>
-            An account with this email already exists.{" "}
+            {words.taken}{" "}
             <Link href="/login" className="font-medium underline underline-offset-2">
-              Log in instead
+              {words.logInInstead}
             </Link>
             .
           </>,
@@ -95,21 +101,27 @@ export function RegisterForm() {
     }
   }
 
-  if (view.kind === "loading") return <div role="status" aria-label="Loading" className="h-64" />;
+  if (view.kind === "loading") return <div role="status" aria-label={m.common.loading} className="h-64" />;
   if (view.kind !== "form") {
+    const s = m.auth.signup;
+    const [title, text] = {
+      closed: [s.closedTitle, s.closedText],
+      "invite-needed": [s.inviteNeededTitle, s.inviteNeededText],
+      "invite-invalid": [s.inviteInvalidTitle, s.inviteInvalidText],
+    }[view.kind];
     return (
-      <InlineAlert tone="info" title={view.title}>
-        {view.text}
+      <InlineAlert tone="info" title={title}>
+        {text}
       </InlineAlert>
     );
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-5">
-      {view.email ? <p className="text-sm text-muted">Your invite is for this address.</p> : null}
+      {view.email ? <p className="text-sm text-muted">{words.inviteFor}</p> : null}
       <Field
         id="email"
-        label="Email"
+        label={m.common.email}
         type="email"
         autoComplete="email"
         required
@@ -120,7 +132,7 @@ export function RegisterForm() {
       />
       <Field
         id="password"
-        label="Password"
+        label={m.common.password}
         type="password"
         autoComplete="new-password"
         required
@@ -131,7 +143,7 @@ export function RegisterForm() {
       />
       <Field
         id="confirm-password"
-        label="Confirm password"
+        label={words.confirmPassword}
         type="password"
         autoComplete="new-password"
         required
@@ -141,7 +153,7 @@ export function RegisterForm() {
       />
       <FormError>{error}</FormError>
       <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-        {submitting ? "Creating account…" : "Create account"}
+        {submitting ? words.submitting : words.submit}
       </Button>
     </form>
   );

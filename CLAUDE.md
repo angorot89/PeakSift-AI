@@ -293,6 +293,11 @@ split screen, speaker diarization or active-speaker detection, generic object tr
   words — positions of the captions' own word timing track, word-synced only, re-checked at the
   API and at render. Lines are fitted at the real size and big-word width; the preview endpoint
   takes the same options. Big words are the creator's picks, never chosen automatically.
+- Interface languages (`docs/interface-languages.md`): screens read words only from the catalogs
+  (`useMessages()`; `lib/i18n/en` is the source, `lib/i18n/fr` has the same shape), never
+  hard-coded; pure rules return kinds, not sentences; new layout uses logical classes (`ms-`,
+  `ps-`, `start-`, `text-start`) for right-to-left. The interface language never changes a
+  project's market or content language, and PeakSift never writes Darija.
 - Shorts library: a Short is one rendered version (`ClipEdit`); a draft is a clip without a
   version. Its creator-level status is derived only in `services/shorts_library.py` and worded
   only in `lib/shorts-rules.ts` — never re-derive status words on a page. Never call an upload

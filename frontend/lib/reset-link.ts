@@ -6,12 +6,8 @@ export function resetTokenFrom(hash: string): string | null {
 }
 
 /** The login page's notice after an account action (`?account=deleted`, `?password=reset`). */
-export function loginNotice(params: URLSearchParams): { title: string; text: string } | null {
-  if (params.get("account") === "deleted") {
-    return { title: "Your account was deleted", text: "Your projects, files and connections are gone. You can create a new account at any time." };
-  }
-  if (params.get("password") === "reset") {
-    return { title: "Your password was changed", text: "You were signed out everywhere. Log in with your new password." };
-  }
+export function loginNotice(params: URLSearchParams): "deleted" | "reset" | null {
+  if (params.get("account") === "deleted") return "deleted";
+  if (params.get("password") === "reset") return "reset";
   return null;
 }
