@@ -70,3 +70,4 @@ Thumbs.db
 
 # ---------- Uploaded media (local development storage) ----------
 media/
+.claude/worktrees/
