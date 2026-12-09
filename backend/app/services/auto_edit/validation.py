@@ -60,6 +60,8 @@ from app.services.visuals.config import VisualMode, VisualsConfig
 EXPLANATIONS_VERSION = "auto_edit_explanations_v1"
 SFX_GAIN_DB = -10.0  # transition sounds stay well under the voice
 HOOK_GROUNDING_SHARE = 0.6  # at least this share of a hook's content words must be in the clip
+# How a list of quoted queries is joined in each language (French: no-break space before ;).
+_LIST_SEPARATORS = {"fr": "\u00a0; ", "ar": "؛ "}
 _HANDLE = re.compile(r"\b(?:suggestion|visual_asset|music|sfx)_\d+\b")
 _INTERNAL = re.compile(
     r"\b(candidate|handle|schema|json|proposal|planner|recipe bounds?)\b", re.IGNORECASE
@@ -560,7 +562,7 @@ def _visuals(proposal, context, recipe, report, notes):
     label = (
         trn(count, "{n} cutaway", "{n} cutaways")
         if kinds == {"cutaway"}
-        else tr("{n} visuals", n=count)
+        else trn(count, "{n} visual", "{n} visuals")
     )
     reason = _explanation(proposal.explanations.visuals, unchanged, _visuals_reason(items))
     used = [context.suggestion_ids[o.handle] for o in kept_options]
@@ -578,7 +580,7 @@ def _visuals_reason(items: list[dict[str, Any]]) -> str:
         return tr(
             "Supports “{query}” with a visual whose name or tags match it.", query=item["query"]
         )
-    separator = "\u00a0; " if current_language() == "fr" else "; "
+    separator = _LIST_SEPARATORS.get(current_language(), "; ")
     text = tr("Supports {queries}.", queries=separator.join(f"“{i['query']}”" for i in items))
     if any(item["matched"] == "visual" for item in items):
         text += " " + tr("Visuals were matched by what they show.")

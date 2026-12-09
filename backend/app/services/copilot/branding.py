@@ -255,7 +255,7 @@ def branding_answer(view: dict, text: str, *, has_clip: bool) -> tuple[str, str]
             )
         diffs = current.get("differences") or []
         if diffs:
-            separator = "\u00a0; " if current_language() == "fr" else "; "
+            separator = {"fr": "\u00a0; ", "ar": "؛ "}.get(current_language(), "; ")
             parts.append(
                 tr(
                     "Compared with the template now: {differences}.",

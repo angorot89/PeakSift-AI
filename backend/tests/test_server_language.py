@@ -36,7 +36,8 @@ FRENCH = {"Accept-Language": "fr"}
         ("fr;q=0.5, en;q=0.6", "en"),
         ("en;q=0.5, fr", "fr"),
         ("de, fr;q=0.5", "fr"),  # German has no catalog; French is the best one we have
-        ("ar", "en"),  # Arabic has no catalog yet
+        ("ar", "ar"),
+        ("ar-MA,fr;q=0.8", "ar"),
         ("es, de", "en"),
         ("fr;q=0", "en"),  # q=0 means "not this one"
         ("fr;q=abc", "en"),
@@ -95,6 +96,13 @@ def test_an_error_detail_is_in_french_when_asked(client):
     # Not signed in: FastAPI's handling (status, body) is kept, in French.
     client.cookies.clear()
     assert client.get("/auth/me", headers=FRENCH).json() == {"detail": "Non connecté"}
+
+
+def test_an_error_detail_is_in_arabic_when_asked(client):
+    sign_up(client, "ar-errors@example.com")
+    response = client.get(f"/projects/{uuid.uuid4()}", headers={"Accept-Language": "ar-MA"})
+    assert response.status_code == 404
+    assert response.json() == {"detail": "المشروع غير موجود"}
 
 
 def test_a_custom_validator_message_is_in_french(client, db_session):
