@@ -61,6 +61,9 @@ export function ProjectMarketControl({ project, onChange }: { project: Project; 
       {detected && detected.detected.language !== "unknown" ? (
         <p className="mt-2 text-xs text-muted">From your transcript: {detected.detected.label}. Your choice always wins.</p>
       ) : null}
+      <p className="mt-1 text-xs text-subtle">
+        Darija, Arabic, French or English also guides the next transcript (Darija is written in Arabic script). Choose “Mixed languages” or “Detect from the video” when a video switches languages.
+      </p>
       <p className="mt-1 text-xs text-subtle">Shorts you already made keep the market they were made with.</p>
       {error ? <p role="alert" className="mt-2 text-xs text-rose-300">{error}</p> : null}
       <div className="mt-3 flex items-center gap-2">

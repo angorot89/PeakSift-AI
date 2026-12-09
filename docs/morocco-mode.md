@@ -24,6 +24,11 @@ place, slang, sound or audience claim is invented.
   French)", "Not enough speech to tell"). It is built from small marker lists, Arabizi digits used as letters
   (3, 7, 9) and ka- verb forms ("kanqra"). The creator's choice always wins. `fold`/`tokens`
   normalize text for **matching only** (accents, Arabic letter variants, Arabizi). They never rewrite what was said.
+- The chosen content language steers speech recognition from the first second
+  (`markets.speech_language`): Darija and Arabic are recognized as Arabic (so Darija is written in
+  Arabic script rather than guessed as French or English), French as French, English as English.
+  `auto` and `mixed` let the recognizer detect from the first chunk, as before. It applies to the
+  next transcription; existing transcripts are not redone.
 - Every Short records the market it was made for (`ClipEdit.origin.market`, also frozen in Auto
   Edit plans). Changing the project later never rewrites it. The Short, the editor and the Auto Edit
   review show "Made for: Morocco Mode". Global Shorts show nothing new.
