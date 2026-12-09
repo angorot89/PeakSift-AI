@@ -191,6 +191,8 @@ export const morocco = {
     madeFor: "Made for",
     language: "Language of your videos",
     fromTranscript: (label: string) => `From your transcript: ${label}. Your choice always wins.`,
+    guidesTranscript:
+      "Darija, Arabic, French or English also guides the next transcript (Darija is written in Arabic script). Choose “Mixed languages” or “Detect from the video” when a video switches languages.",
     keepsMarket: "Shorts you already made keep the market they were made with.",
   },
   projectSounds: {

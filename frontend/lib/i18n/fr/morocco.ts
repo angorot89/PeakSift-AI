@@ -189,6 +189,8 @@ export const morocco: Messages["morocco"] = {
     madeFor: "Conçu pour",
     language: "Langue de vos vidéos",
     fromTranscript: (label) => `D’après votre transcription : ${label}. Votre choix l’emporte toujours.`,
+    guidesTranscript:
+      "Darija, arabe, français ou anglais : ce choix guide aussi la prochaine transcription (la Darija s’écrit en alphabet arabe). Choisissez « Plusieurs langues » ou « Détecter depuis la vidéo » quand une vidéo change de langue.",
     keepsMarket: "Les Shorts déjà créés gardent le marché pour lequel ils ont été créés.",
   },
   projectSounds: {

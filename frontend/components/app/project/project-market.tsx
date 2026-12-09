@@ -65,6 +65,7 @@ export function ProjectMarketControl({ project, onChange }: { project: Project; 
       {detected && detected.detected.language !== "unknown" ? (
         <p className="mt-2 text-xs text-muted">{words.projectMarket.fromTranscript(detectedLabel(detected.detected, words))}</p>
       ) : null}
+      <p className="mt-1 text-xs text-subtle">{words.projectMarket.guidesTranscript}</p>
       <p className="mt-1 text-xs text-subtle">{words.projectMarket.keepsMarket}</p>
       {error ? <p role="alert" className="mt-2 text-xs text-rose-300">{error}</p> : null}
       <div className="mt-3 flex items-center gap-2">

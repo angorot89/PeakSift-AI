@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.models import Transcription, TranscriptionStatus, TranscriptSegment, VideoStatus
+from app.services import markets
 from app.services.audio_extraction import (
     AudioExtractionError,
     extract_normalized_audio,
@@ -251,6 +252,12 @@ def _execute(
     transcription.provider = provider.name
     transcription.model = provider.model
 
+    # The creator's chosen content language steers recognition from the first chunk; otherwise
+    # the first chunk's detected language steers the rest.
+    chosen = markets.speech_language(video.project.content_language)
+    if chosen:
+        transcription.language = chosen
+        transcription.language_probability = None
     sequence = 0
     previous_tail: str | None = None
     for position, chunk in enumerate(chunks, start=1):
