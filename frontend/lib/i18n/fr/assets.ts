@@ -57,7 +57,7 @@ export const assets: Messages["assets"] = {
     searchUnavailableText: "Affichage des visuels dont le nom, la description ou les mots-clés correspondent.",
     shownOf: (shown: number, total: number) => `${shown} visuels affichés sur ${total}`,
     localMatches: "Correspondances locales",
-    globalAlternatives: "Alternatives Global",
+    globalAlternatives: "Alternatives internationales",
     noMatch: (text: string) => `Aucun visuel ne correspond à « ${text} ». Essayez d’autres mots, ou effacez la recherche.`,
     noMatchFilter: "Aucun visuel ne correspond à ce filtre.",
     dropHere: "Déposez des images ou des vidéos ici, ou",
@@ -115,7 +115,7 @@ export const assets: Messages["assets"] = {
   },
   labels: {
     title: "Source et marché",
-    hint: "N’utilisez que des médias que vous avez créés, qui vous appartiennent ou dont vous avez la licence. Les médias locaux passent en premier dans les recherches de ce marché ; les médias Global restent disponibles partout.",
+    hint: "N’utilisez que des médias que vous avez créés, qui vous appartiennent ou dont vous avez la licence. Les médias locaux passent en premier dans les recherches de ce marché ; les médias internationaux restent disponibles partout.",
     origin: "Provenance",
     market: "Marché",
     licence: "Licence ou source",

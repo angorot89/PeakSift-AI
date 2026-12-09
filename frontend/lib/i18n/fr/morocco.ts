@@ -15,7 +15,7 @@ export const morocco: Messages["morocco"] = {
     },
     local_assets: {
       title: "Visuels locaux",
-      promise: "Vos propres images et plans de coupe marocains passent en premier quand ils correspondent à un moment, avec les alternatives du Monde juste après.",
+      promise: "Vos propres images et plans de coupe marocains passent en premier quand ils correspondent à un moment, avec les alternatives internationales juste après.",
       cta: "Voir vos visuels marocains",
     },
     local_sounds: {
@@ -30,8 +30,8 @@ export const morocco: Messages["morocco"] = {
     },
   },
   kitTabs: { visuals: "Visuels", sounds: "Sons", hooks: "Accroches", templates: "Modèles" },
-  modes: { global: "Monde", morocco: "Mode Maroc" },
-  markets: { global: "Monde", ma: "Maroc" },
+  modes: { global: "International", morocco: "Mode Maroc" },
+  markets: { global: "International", ma: "Maroc" },
   modeOf: (market) => `Mode ${market}`,
   languages: {
     auto: "Détecter depuis la vidéo",
@@ -121,27 +121,27 @@ export const morocco: Messages["morocco"] = {
   },
   modeSwitch: {
     group: "Mode",
-    globalIncluded: "Bibliothèque Monde incluse",
+    globalIncluded: "Bibliothèque internationale incluse",
     newProjects: (mode) => `Nouveaux projets : ${mode}`,
   },
   global: {
-    title: "Parcourir la bibliothèque Monde",
-    text: "Le Mode Maroc ajoute un contexte marocain au Monde, sans jamais le remplacer. Chaque visuel, son, modèle et outil que vous utilisez dans le Monde fonctionne ici, et les alternatives du Monde apparaissent juste après les correspondances locales.",
+    title: "Parcourir la bibliothèque internationale",
+    text: "Le Mode Maroc ajoute un contexte marocain à l’offre internationale, sans jamais la remplacer. Chaque visuel, son, modèle et outil que vous utilisez à l’international fonctionne ici, et les alternatives internationales apparaissent juste après les correspondances locales.",
     projects: "Vos projets et moments",
-    brand: "Modèles et marques du Monde",
+    brand: "Modèles et marques internationaux",
     shorts: "Vos Shorts",
   },
   visualsEmpty: {
     title: "Aucun visuel marocain pour l’instant",
-    text: "Ouvrez un visuel que vous avez créé, possédez ou acheté sous licence dans les Ressources d’un projet, et réglez son marché sur marocain. Vos visuels du Monde restent disponibles.",
+    text: "Ouvrez un visuel que vous avez créé, possédez ou acheté sous licence dans les Ressources d’un projet, et réglez son marché sur marocain. Vos visuels internationaux restent disponibles.",
     openProject: "Ouvrir un projet",
-    browseGlobal: "Parcourir la bibliothèque Monde",
+    browseGlobal: "Parcourir la bibliothèque internationale",
   },
   soundsEmpty: {
     title: "Aucun son marocain n’a encore été ajouté",
     text: "Importez dans un projet des sons que vous avez enregistrés, possédez ou achetés sous licence, puis réglez leur marché sur marocain dans Ressources → Sons. PeakSift n’ajoute jamais de musique ni de sons à votre place.",
     upload: "Importer un son",
-    browseGlobal: "Parcourir les sons du Monde",
+    browseGlobal: "Parcourir les sons internationaux",
   },
   seconds: (value) => `${value} s`,
   formats: {
@@ -151,11 +151,11 @@ export const morocco: Messages["morocco"] = {
     yours: (names) => `Vos modèles marocains : ${names}. `,
     quoted: (name) => `« ${name} »`,
     openStudio: "Ouvrir le Studio de marque",
-    note: "Sélectionnés par PeakSift à partir de réglages qu’il possède déjà, pas de tendances. Les modèles du Monde restent disponibles dans le Studio de marque.",
+    note: "Sélectionnés par PeakSift à partir de réglages qu’il possède déjà, pas de tendances. Les modèles internationaux restent disponibles dans le Studio de marque.",
   },
   home: {
     title: "Mode Maroc",
-    description: "PeakSift avec un contexte marocain, en plus de tout ce qu’offre le Monde.",
+    description: "PeakSift avec un contexte marocain, en plus de tout ce qu’offre la version internationale.",
     create: "Créer en Mode Maroc",
     addsTitle: "Ce qu’ajoute le Mode Maroc",
     addsText: "La Darija dans toutes les écritures, mêlée au français ou à l’anglais : votre langue reste la vôtre.",
@@ -169,7 +169,7 @@ export const morocco: Messages["morocco"] = {
   },
   kit: {
     title: "Kit créateur Maroc",
-    description: "Vos propres visuels et sons marocains, vos accroches en Darija et les formats marocains. Le Monde reste disponible partout.",
+    description: "Vos propres visuels et sons marocains, vos accroches en Darija et les formats marocains. L’offre internationale reste disponible partout.",
     label: "Kit créateur",
     search: "Rechercher dans le kit",
     searchPlaceholder: "Rechercher noms, tags, lieux",
