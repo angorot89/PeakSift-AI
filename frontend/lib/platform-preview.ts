@@ -1,3 +1,4 @@
+import { joinList } from "./format.ts";
 /** Platform preview: where each app draws its own buttons and text over a Short, so the creator
  * can see what they cover. Editor only — nothing here is rendered into the video. The zones are
  * approximate (they change with the device and the app's version) and are said to be. Type
@@ -97,5 +98,5 @@ export function textBand(
 /** "the buttons and the description", with the language's `and`. */
 export function joinParts(parts: string[], and: (first: string, last: string) => string): string {
   if (parts.length <= 1) return parts[0] ?? "";
-  return and(parts.slice(0, -1).join(", "), parts[parts.length - 1]);
+  return and(joinList(parts.slice(0, -1)), parts[parts.length - 1]);
 }

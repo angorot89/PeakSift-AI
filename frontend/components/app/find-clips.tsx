@@ -13,7 +13,7 @@ import { VideoFrame } from "@/components/ui/video-frame";
 import { errorMessage } from "@/lib/api";
 import { findClips, keepFoundClip, type FindClipsResponse, type FoundClip } from "@/lib/find-clips";
 import { FIND_CLIPS_QUERY_MAX, canSearch, emptySearch, matchSummary } from "@/lib/find-clips-rules";
-import { formatDuration, formatTimestamp } from "@/lib/format";
+import { formatDuration, formatTimestamp, joinList } from "@/lib/format";
 import { videoContentUrl } from "@/lib/videos";
 
 type Props = {
@@ -49,10 +49,10 @@ function Result({
     match === null
       ? ""
       : match.kind === "related"
-        ? words.relatedHeard(match.related.join(", "))
+        ? words.relatedHeard(joinList(match.related))
         : match.related.length
-          ? words.heardAndRelated(match.matched.join(", "), match.related.join(", "))
-          : words.heard(match.matched.join(", "));
+          ? words.heardAndRelated(joinList(match.matched), joinList(match.related))
+          : words.heard(joinList(match.matched));
   return (
     <li className="rounded-block border border-border bg-surface-2/60 p-3 sm:p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
@@ -232,7 +232,7 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
           <div className="mt-4 rounded-block border border-dashed border-border-strong px-4 py-5 text-center">
             <p className="text-title">{empty.kind === "noTerms" ? words.noTermsTitle : words.noMatchTitle}</p>
             <p className="mx-auto mt-1 max-w-md text-sm text-pretty text-muted">
-              {empty.kind === "noTerms" ? words.noTermsText : words.noMatchText(empty.words.map(words.quoted).join(", "))}
+              {empty.kind === "noTerms" ? words.noTermsText : words.noMatchText(joinList(empty.words.map(words.quoted)))}
             </p>
           </div>
         ) : null}
@@ -242,12 +242,12 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
             <p className="mt-4 text-small text-muted">
               {words.placesFound(response.results.length)}{" "}
               <span dir="auto" className="text-foreground">
-                {response.terms.join(", ")}
+                {joinList(response.terms)}
               </span>
               {response.related.length ? (
                 <>
                   {" "}
-                  <span className="text-subtle">{words.alsoLooked(response.related.join(", "))}</span>
+                  <span className="text-subtle">{words.alsoLooked(joinList(response.related))}</span>
                 </>
               ) : null}
             </p>

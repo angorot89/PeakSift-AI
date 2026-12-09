@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Geist_Mono, Instrument_Sans, Noto_Sans } from "next/font/google";
+import { Bricolage_Grotesque, Geist_Mono, IBM_Plex_Sans_Arabic, Instrument_Sans, Noto_Sans } from "next/font/google";
 import { AuthProvider } from "@/components/auth/auth-provider";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
@@ -19,6 +19,15 @@ const displayFace = Bricolage_Grotesque({
 const uiMono = Geist_Mono({
   variable: "--font-ui-mono",
   subsets: ["latin"],
+});
+
+// The interface and display face when the interface is in Arabic (globals.css, :root[lang="ar"]);
+// it has Latin letters too, so names and numbers inside Arabic text match.
+const arabicFace = IBM_Plex_Sans_Arabic({
+  variable: "--font-arabic-face",
+  subsets: ["arabic", "latin"],
+  weight: ["400", "500", "600", "700"],
+  preload: false,
 });
 
 // The face libass renders captions with: the editor preview uses it so lines wrap the same way.
@@ -53,7 +62,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       data-scroll-behavior="smooth"
-      className={`${uiSans.variable} ${displayFace.variable} ${uiMono.variable} ${captionSans.variable} h-full antialiased`}
+      className={`${uiSans.variable} ${displayFace.variable} ${uiMono.variable} ${captionSans.variable} ${arabicFace.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col font-sans">
         <AuthProvider>{children}</AuthProvider>

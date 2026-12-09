@@ -291,7 +291,8 @@ export function EditorTimeline({
             <span className="text-subtle"> / {timecode(safe)}</span>
           </p>
         </div>
-        <div ref={scroller} className="overflow-x-auto overscroll-x-contain rounded-b-card [scrollbar-width:thin]">
+        {/* Time runs left to right in every interface language, like the video itself. */}
+        <div ref={scroller} dir="ltr" className="overflow-x-auto overscroll-x-contain rounded-b-card [scrollbar-width:thin]">
           <div className="relative" style={{ width: LABEL + width }}>
             {/* Ruler */}
             <div className="flex">
