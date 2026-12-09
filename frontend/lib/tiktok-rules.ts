@@ -1,6 +1,9 @@
 // TikTok publishing (pure rules, no React): the words for TikTok's visibility levels, checking
 // a post before it is sent, and the options the server stores. Unit-tested with node --test.
 // The server checks everything again against what TikTok offers the creator at that moment.
+// Words come from the `publishing` catalog of the interface language.
+
+import type { PublishingWords } from "./publishing-rules.ts";
 
 export type TikTokPrivacy = "PUBLIC_TO_EVERYONE" | "MUTUAL_FOLLOW_FRIENDS" | "FOLLOWER_OF_CREATOR" | "SELF_ONLY";
 
@@ -42,22 +45,19 @@ export const EMPTY_TIKTOK_FORM: TikTokForm = {
   musicConfirmed: false,
 };
 
-const PRIVACY_LABELS: Record<TikTokPrivacy, string> = {
-  PUBLIC_TO_EVERYONE: "Everyone",
-  FOLLOWER_OF_CREATOR: "Followers",
-  MUTUAL_FOLLOW_FRIENDS: "Friends (followers you follow back)",
-  SELF_ONLY: "Only me",
-};
+const PRIVACY_LEVELS: TikTokPrivacy[] = ["PUBLIC_TO_EVERYONE", "FOLLOWER_OF_CREATOR", "MUTUAL_FOLLOW_FRIENDS", "SELF_ONLY"];
+const isLevel = (level: string): level is TikTokPrivacy => (PRIVACY_LEVELS as string[]).includes(level);
 
-export const tiktokPrivacyLabel = (level: string): string => PRIVACY_LABELS[level as TikTokPrivacy] ?? level;
+export const tiktokPrivacyLabel = (level: string, words: PublishingWords): string =>
+  isLevel(level) ? words.tiktok.privacy[level] : level;
 
 /** The levels TikTok offers, in TikTok's order, minus what branded content rules out. */
-export function privacyChoices(creator: TikTokCreator, form: Pick<TikTokForm, "commercial" | "brandedContent">) {
+export function privacyChoices(creator: TikTokCreator, form: Pick<TikTokForm, "commercial" | "brandedContent">, words: PublishingWords) {
   return creator.privacy_levels
-    .filter((level) => level in PRIVACY_LABELS)
+    .filter(isLevel)
     .map((level) => ({
-      value: level as TikTokPrivacy,
-      label: PRIVACY_LABELS[level as TikTokPrivacy],
+      value: level,
+      label: words.tiktok.privacy[level],
       // TikTok: branded content cannot be visible only to the creator.
       disabled: level === "SELF_ONLY" && form.commercial && form.brandedContent,
     }));
@@ -66,24 +66,22 @@ export function privacyChoices(creator: TikTokCreator, form: Pick<TikTokForm, "c
 export type TikTokProblems = Partial<Record<"caption" | "privacy" | "commercial" | "music" | "duration", string>>;
 
 /** What stops this post from being sent, by field. Empty when it can go. */
-export function tiktokProblems(form: TikTokForm, creator: TikTokCreator, durationSeconds: number | null): TikTokProblems {
+export function tiktokProblems(
+  form: TikTokForm,
+  creator: TikTokCreator,
+  durationSeconds: number | null,
+  words: PublishingWords,
+): TikTokProblems {
+  const w = words.tiktok.problems;
   const problems: TikTokProblems = {};
-  if (form.caption.length > TIKTOK_CAPTION_MAX) {
-    problems.caption = `The caption is ${form.caption.length} characters; TikTok allows ${TIKTOK_CAPTION_MAX}.`;
-  }
-  if (!form.privacy) problems.privacy = "Choose who can see this post.";
-  else if (!creator.privacy_levels.includes(form.privacy)) problems.privacy = "That visibility is not available for your account.";
-  else if (form.privacy === "SELF_ONLY" && form.commercial && form.brandedContent) {
-    problems.privacy = "Branded content cannot be visible only to you.";
-  }
-  if (form.commercial && !form.yourBrand && !form.brandedContent) {
-    problems.commercial = "Choose your brand, branded content or both.";
-  }
-  if (!form.musicConfirmed) problems.music = "Confirm TikTok's music usage terms to post.";
+  if (form.caption.length > TIKTOK_CAPTION_MAX) problems.caption = w.caption(form.caption.length, TIKTOK_CAPTION_MAX);
+  if (!form.privacy) problems.privacy = w.chooseWho;
+  else if (!creator.privacy_levels.includes(form.privacy)) problems.privacy = w.notAvailable;
+  else if (form.privacy === "SELF_ONLY" && form.commercial && form.brandedContent) problems.privacy = w.brandedPrivate;
+  if (form.commercial && !form.yourBrand && !form.brandedContent) problems.commercial = w.commercial;
+  if (!form.musicConfirmed) problems.music = w.music;
   const limit = creator.max_duration_seconds;
-  if (limit && durationSeconds && durationSeconds > limit) {
-    problems.duration = `This Short is longer than the ${limit} seconds TikTok allows you.`;
-  }
+  if (limit && durationSeconds && durationSeconds > limit) problems.duration = w.duration(limit);
   return problems;
 }
 
@@ -102,11 +100,12 @@ export function tiktokOptions(form: TikTokForm, creator: TikTokCreator): Record<
 }
 
 /** What TikTok will label the post with, as its guidelines ask the creator to be told. */
-export function commercialNotice(form: Pick<TikTokForm, "commercial" | "yourBrand" | "brandedContent">): string | null {
+export function commercialNotice(
+  form: Pick<TikTokForm, "commercial" | "yourBrand" | "brandedContent">,
+  words: PublishingWords,
+): string | null {
   if (!form.commercial || (!form.yourBrand && !form.brandedContent)) return null;
-  return form.brandedContent
-    ? "Your post will be labelled “Paid partnership”."
-    : "Your post will be labelled “Promotional content”.";
+  return form.brandedContent ? words.tiktok.paidPartnership : words.tiktok.promotional;
 }
 
 /** TikTok's consent screen and nothing else. */
@@ -120,45 +119,45 @@ export function isTikTokConsentUrl(url: string): boolean {
 }
 
 /** What coming back from TikTok's consent screen means (null when the address says nothing). */
-export function tiktokOutcome(params: URLSearchParams): { ok: boolean; message: string } | null {
+export function tiktokOutcome(params: URLSearchParams, words: PublishingWords): { ok: boolean; message: string } | null {
+  const w = words.tiktok.outcome;
   const outcome = params.get("tiktok");
-  if (outcome === "connected") return { ok: true, message: "Your TikTok account is connected." };
+  if (outcome === "connected") return { ok: true, message: w.connected };
   if (outcome !== "error") return null;
   const reasons: Record<string, string> = {
-    denied: "You declined access on TikTok's screen, so nothing was connected.",
-    invalid_state: "That connection link was not valid for this account. Start again from here.",
-    expired: "The connection took too long. Start again from here.",
-    signin_required: "Sign in to PeakSift, then connect again.",
-    missing_refresh_token: "TikTok did not grant lasting access. Connect again.",
-    insufficient_scope: "Permission to post videos was not granted. Connect again and allow it.",
-    exchange_failed: "TikTok could not complete the connection. Try again.",
-    disabled: "TikTok publishing is not enabled on this server.",
+    denied: w.denied,
+    invalid_state: words.outcome.invalidState,
+    expired: words.outcome.expired,
+    signin_required: words.outcome.signinRequired,
+    missing_refresh_token: w.missingRefreshToken,
+    insufficient_scope: w.insufficientScope,
+    exchange_failed: w.exchangeFailed,
+    disabled: w.disabled,
   };
-  return { ok: false, message: reasons[params.get("reason") ?? ""] ?? "The connection did not complete. Try again." };
+  return { ok: false, message: reasons[params.get("reason") ?? ""] ?? words.outcome.incomplete };
 }
 
 /** Where a TikTok post stands, in words. Never "posted" before TikTok says so. */
-export function tiktokStage(job: {
-  status: string;
-  progress_percent: number;
-  is_stale: boolean;
-  simulated: boolean;
-}): { label: string; tone: "working" | "done" | "attention" } {
-  if (job.is_stale) return { label: "Stalled", tone: "attention" };
+export function tiktokStage(
+  job: { status: string; progress_percent: number; is_stale: boolean; simulated: boolean },
+  words: PublishingWords,
+): { label: string; tone: "working" | "done" | "attention" } {
+  const w = words.tiktok.stage;
+  if (job.is_stale) return { label: words.stalled, tone: "attention" };
   switch (job.status) {
     case "queued":
     case "preparing":
-      return { label: "Getting ready", tone: "working" };
+      return { label: words.gettingReady, tone: "working" };
     case "uploading":
-      return { label: `Uploading to TikTok · ${job.progress_percent}%`, tone: "working" };
+      return { label: w.uploading(job.progress_percent), tone: "working" };
     case "uploaded":
     case "processing":
-      return { label: "Uploaded. TikTok is processing it", tone: "working" };
+      return { label: w.processing, tone: "working" };
     case "published":
-      return { label: job.simulated ? "Posted (simulated)" : "Posted on TikTok", tone: "done" };
+      return { label: job.simulated ? words.postedSimulated : w.posted, tone: "done" };
     case "provider_failed":
-      return { label: "TikTok could not post it", tone: "attention" };
+      return { label: w.failed, tone: "attention" };
     default:
-      return { label: "Not posted", tone: "attention" };
+      return { label: words.notPosted, tone: "attention" };
   }
 }

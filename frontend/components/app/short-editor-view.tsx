@@ -49,24 +49,24 @@ import { VersionList } from "@/components/app/editor/versions";
 import { EditorTimeline, VideoTrack } from "@/components/app/editor/timeline/timeline";
 import { setMediaTime } from "@/lib/use-audio-preview";
 import { CaptionsTrack, EffectsTrack, MusicTrack, OpeningTrack, SoundTrack, VisualsTrack, type ItemEdit } from "@/components/app/editor/timeline/tracks";
-import { EffectsPanel } from "@/components/app/editor/effects-panel";
+import { EffectsPanel, effectProblemText } from "@/components/app/editor/effects-panel";
 import { CorrectionsPanel } from "@/components/app/editor/corrections-panel";
 import { CaptionLookPanel } from "@/components/app/editor/caption-look-panel";
 import { HandleLayer, HandleTagPanel } from "@/components/app/editor/handle-tag";
 import { TeaserPanel } from "@/components/app/editor/teaser-panel";
 import { teaserCues, teaserProblem, teaserRequest, teaserSeconds, type Teaser } from "@/lib/teaser";
 import { handleInvalid, handleRequest, NO_HANDLE, type HandleState } from "@/lib/handle";
-import { DEFAULT_LOOK, hidePunctuation, lookRequest, lookSummary, SIZE_SCALE, type LookState } from "@/lib/caption-look";
+import { DEFAULT_LOOK, hidePunctuation, lookRequest, SIZE_SCALE, type LookState } from "@/lib/caption-look";
 import { correctCues, correctedWords, correctionsInvalid, correctionsRequest, NO_CORRECTIONS, type CorrectionsState } from "@/lib/corrections";
 import { PlatformOverlay, PlatformPicker } from "@/components/app/editor/platform-overlay";
-import { coveredBy, joinParts, PLATFORMS, textBand, type PlatformChoice } from "@/lib/platform-preview";
-import { effectName, effectProblem, effectsInvalid, effectsRequest, effectsSummary, type EffectItem } from "@/lib/effects";
+import { coveredBy, joinParts, PLATFORMS, textBand, type PlatformChoice, type PlatformPart } from "@/lib/platform-preview";
+import { effectName, effectProblem, effectsInvalid, effectsRequest, type EffectItem } from "@/lib/effects";
 import { heardPeaks } from "@/components/app/editor/audio-timeline";
 import {
   editableEdges,
   itemTooltip,
   musicEnd,
-  RENDER_STATE,
+  RENDER_TONE,
   renderState,
   representativeTime,
   timelineItems,
@@ -74,10 +74,11 @@ import {
   type TimelineItem,
 } from "@/lib/timeline";
 import { VisualsLayer } from "@/components/app/editor/visuals-layer";
-import { VisualsPanel } from "@/components/app/editor/visuals-panel";
+import { VisualsPanel, visualProblemText } from "@/components/app/editor/visuals-panel";
 import { PageHeader } from "@/components/app/page-header";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { buttonClasses } from "@/components/ui/button-styles";
@@ -92,7 +93,6 @@ import {
   DEFAULT_MUSIC,
   DEFAULT_SFX_GAIN_DB,
   MAX_SFX_CUES,
-  audioSummary,
   normalizeAudio,
   type AudioRequest,
 } from "@/lib/audio-mix";
@@ -131,16 +131,17 @@ import { getCandidate } from "@/lib/clip-detection";
 import { clipContentUrl, type GeneratedClip } from "@/lib/clips";
 import {
   EDIT_STAGES,
+  audioSummaryIn,
   captionSummary,
   createEdit,
   describeEdit,
   editContentUrl,
   editDownloadUrl,
-  editStageLabel,
-  friendlyEditError,
+  editErrorKind,
   isEditActive,
-  layoutLabel,
+  layoutName,
   listEdits,
+  lookSummaryIn,
   normalizeHookText,
   retryEdit,
   sameSettings,
@@ -187,11 +188,10 @@ import {
 import { getYouTubeStatus } from "@/lib/publishing";
 import { getVisualLayout } from "@/lib/broll";
 import {
-  elementProblems,
+  elementProblemKinds,
   MIN_ELEMENT_SECONDS,
   elementRequest,
-  overlapProblems,
-  visualsSummary,
+  overlapProblemKinds,
   type VisualElementDraft,
   type VisualLayout,
 } from "@/lib/visual-elements";
@@ -248,8 +248,13 @@ function withRecognizedPauses(state: TightenState, words: TimedWord[], clipSecon
   return found ? { ...state, ...found } : state;
 }
 
+/** Where loaded settings came from (worded when shown). */
+type LoadedSource = { kind: "version"; number: number } | { kind: "plan"; recipe: string };
+
 function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   const { setUser } = useAuth();
+  const m = useMessages();
+  const w = m.editor.page;
   const id = useId();
   const [layout, setLayout] = useState<PickableLayout>("blur_background");
   const [framingMode, setFramingMode] = useState<FramingMode>("auto");
@@ -333,7 +338,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   // Any change by the creator wins over settings that arrive later from the network.
   const touched = useRef(false);
   const hydrated = useRef(false);
-  const [loadedFrom, setLoadedFrom] = useState<{ label: string; configuration: Record<string, unknown>; href?: string } | null>(null);
+  const [loadedFrom, setLoadedFrom] = useState<{ source: LoadedSource; configuration: Record<string, unknown>; href?: string } | null>(null);
   const edit = useCallback(<T,>(set: (value: T) => void) => (value: T) => {
     touched.current = true;
     set(value);
@@ -367,13 +372,13 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     setRegions(draft.regions);
   }, [clip.duration_seconds]);
   const hydrate = useCallback(
-    (configuration: Record<string, unknown> | null | undefined, label: string, href?: string, from?: EditOrigin | null) => {
+    (configuration: Record<string, unknown> | null | undefined, source: LoadedSource, href?: string, from?: EditOrigin | null) => {
       if (hydrated.current) return;
       hydrated.current = true;
       if (!configuration || touched.current) return; // never overwrite the creator's changes
       applyDraft(draftFromConfiguration(configuration, { analysisId: null, trackId: null }).draft);
       setOrigin(from ?? null);
-      setLoadedFrom({ label, configuration, href });
+      setLoadedFrom({ source, configuration, href });
     },
     [applyDraft],
   );
@@ -399,7 +404,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   );
   const snapshotKey = useMemo(() => JSON.stringify(snapshot), [snapshot]);
   const [history, setHistory] = useState<EditHistory<EditorSnapshot> | null>(null);
-  const [historyMessage, setHistoryMessage] = useState("");
+  const [historyMessage, setHistoryMessage] = useState<"undo" | "redo" | null>(null);
   useEffect(() => {
     const fresh = !touched.current;
     const now = Date.now();
@@ -419,7 +424,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       const next = direction === "undo" ? undo(history) : redo(history);
       setHistory(next);
       applySnapshot(next.present.value);
-      setHistoryMessage(direction === "undo" ? "Undone" : "Redone");
+      setHistoryMessage(direction);
     },
     [history, applySnapshot],
   );
@@ -462,7 +467,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
             if (target) {
               // Named like the version list: "version 11" (the newest has the highest number).
               const number = page.total - page.offset - page.edits.indexOf(target);
-              hydrate(target.configuration, `version ${number}`, undefined, target.origin ?? null);
+              hydrate(target.configuration, { kind: "version", number }, undefined, target.origin ?? null);
               if (target.id === editParam && target.status === "ready") {
                 setSelectedId(target.id);
                 setMode("rendered");
@@ -501,7 +506,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
           const template = plan.explanations?.template;
           hydrate(
             plan.configuration,
-            `Auto Edit draft · ${plan.recipe_label}`,
+            { kind: "plan", recipe: plan.recipe_label },
             autoEditHref(project.id, clip.id),
             template
               ? { template: { id: template.id, name: template.name, version: template.version }, ...(template.brand ? { brand: { name: template.brand } } : {}) }
@@ -940,8 +945,8 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   );
   const visualsInvalid = useMemo(
     () =>
-      overlapProblems(visuals).size > 0 ||
-      visuals.some((e) => elementProblems(e, visualAssetMap.get(e.asset_id), shortSeconds).length > 0),
+      overlapProblemKinds(visuals).size > 0 ||
+      visuals.some((e) => elementProblemKinds(e, visualAssetMap.get(e.asset_id), shortSeconds).length > 0),
     [visuals, visualAssetMap, shortSeconds],
   );
   // Censor: the censored words of the current word timing (masked in the preview, bleeped there).
@@ -1070,6 +1075,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     const hookParts = hookOn ? coveredBy(platform, hookBand) : [];
     return { name: PLATFORMS[platform].name, captionParts, hookParts };
   })();
+  const coverageText = (parts: PlatformPart[]) => joinParts(parts.map((part) => m.editor.platform.parts[part]), m.editor.platform.and);
   const match = blocked ? null : (edits?.find((e) => sameSettings(e, request)) ?? null);
   const matchActive = !!match && isEditActive(match.status) && !match.is_stale;
   const matchStuck = !!match && (match.status === "failed" || (isEditActive(match.status) && match.is_stale));
@@ -1135,22 +1141,29 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   }, [loadedFrom, analysis, track]);
 
   const backToProject = `/projects/${project.id}/clips`;
-  const renderedName = selected ? describeEdit(selected) : "";
-  const audioLabel = audioSummary(audioRequest);
-  const settingsSummary = `${layoutLabel(request.layout)} · ${captionSummary({
-    captions_enabled: captions,
-    caption_style: preset,
-    caption_position: position,
-    caption_timing: timing,
-    hook_enabled: hookOn,
-  })}${audioLabel ? ` · ${audioLabel}` : ""}${visuals.length ? ` · ${visualsSummary(visuals.length)}` : ""}${
-    cuts.length ? ` · ${formatSeconds(cuts.reduce((sum, [a, b]) => sum + (b - a), 0))} cut` : ""
-  }${teaser ? ` · ${formatSeconds(teaserSeconds(teaser))} teaser first` : ""}${captions && lookSummary(captionLook) ? ` · ${lookSummary(captionLook)}` : ""}${effects.length ? ` · ${effectsSummary(effects.length)}` : ""}${censorSection ? ` · ${censorSection.words.length} ${censorSection.words.length === 1 ? "word" : "words"} ${censor.sound === "bleep" ? "bleeped" : "silenced"}` : ""}`;
+  const renderedName = selected ? describeEdit(selected, m.editor) : "";
+  const sw = m.editor.summary;
+  const audioLabel = audioSummaryIn(audioRequest, m.editor);
+  const lookLabel = captions ? lookSummaryIn(captionLook, m.editor) : "";
+  const censoredCount = censorSection?.words.length ?? 0;
+  const settingsSummary = `${layoutName(request.layout, m.editor)} · ${captionSummary(
+    {
+      captions_enabled: captions,
+      caption_style: preset,
+      caption_position: position,
+      caption_timing: timing,
+      hook_enabled: hookOn,
+    },
+    m.editor,
+  )}${audioLabel ? ` · ${audioLabel}` : ""}${visuals.length ? ` · ${sw.visuals(visuals.length)}` : ""}${
+    cuts.length ? ` · ${sw.cut(formatSeconds(cuts.reduce((sum, [a, b]) => sum + (b - a), 0)))}` : ""
+  }${teaser ? ` · ${sw.teaserFirst(formatSeconds(teaserSeconds(teaser)))}` : ""}${lookLabel ? ` · ${lookLabel}` : ""}${effects.length ? ` · ${sw.effects(effects.length)}` : ""}${censorSection ? ` · ${censor.sound === "bleep" ? sw.bleeped(censoredCount) : sw.silenced(censoredCount)}` : ""}`;
 
   const audioById = new Map((audioAssets ?? []).map((a) => [a.id, a]));
   const visualById = new Map((visualAssets ?? []).map((a) => [a.id, a]));
   const musicAsset = audio.music ? audioById.get(audio.music.asset_id) : undefined;
-  const items = timelineItems({
+  const items = timelineItems(
+    {
     duration: shortSeconds,
     hook: { on: hookOn, text: hookText, seconds: hookDuration },
     visuals: visuals.map((v) => ({
@@ -1158,20 +1171,22 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       mode: v.mode,
       start: v.start_seconds,
       end: v.end_seconds,
-      name: visualById.get(v.asset_id)?.display_name ?? "Visual",
+      name: visualById.get(v.asset_id)?.display_name ?? w.visualFallback,
     })),
     sfx: audio.sfx.map((cue) => {
       const asset = audioById.get(cue.asset_id);
-      return { name: asset?.display_name.replace(/\.[a-z0-9]+$/i, "") ?? "Sound effect", at: cue.at_seconds, seconds: asset?.duration_seconds ?? null };
+      return { name: asset?.display_name.replace(/\.[a-z0-9]+$/i, "") ?? w.soundEffectFallback, at: cue.at_seconds, seconds: asset?.duration_seconds ?? null };
     }),
-    effects: effects.map((e) => ({ key: e.key, kind: e.kind, start: e.start, end: e.end, name: effectName(e) })),
+    effects: effects.map((e) => ({ key: e.key, kind: e.kind, start: e.start, end: e.end, name: effectName(e, m.editor.effects.names) })),
     music: audio.music
       ? {
-          name: musicAsset?.display_name ?? "Music",
+          name: musicAsset?.display_name ?? w.musicFallback,
           end: musicEnd(audio.music.loop, musicAsset?.duration_seconds ?? 0, audio.music.source_start_seconds, shortSeconds),
         }
       : null,
-  });
+    },
+    m.editor.timeline,
+  );
   const musicPeaks =
     audio.music && musicAsset && waveforms[audio.music.asset_id]
       ? heardPeaks(waveforms[audio.music.asset_id], audio.music, musicAsset.duration_seconds, shortSeconds)
@@ -1204,7 +1219,9 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
         snapPoints,
         validate: (s, e) => {
           const next = at(s, e);
-          return overlapProblems(next).get(ref.key) ?? elementProblems(next.find((v) => v.key === ref.key)!, facts, shortSeconds)[0] ?? null;
+          const problem =
+            overlapProblemKinds(next).get(ref.key) ?? elementProblemKinds(next.find((v) => v.key === ref.key)!, facts, shortSeconds)[0];
+          return problem ? visualProblemText(m.assets, problem) : null;
         },
         commit: (s, e) => {
           setTimelineMessage("");
@@ -1213,7 +1230,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
         remove: () => {
           edit(setVisuals)(visuals.filter((v) => v.key !== ref.key));
           setTimelineSelected(null);
-          setTimelineMessage(`${item.label} removed.`);
+          setTimelineMessage(w.itemRemoved(item.label));
         },
       };
     }
@@ -1231,7 +1248,8 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
         snapPoints,
         validate: (s, e) => {
           const next = at(s, e);
-          return effectProblem(next.find((x) => x.key === ref.key)!, next, shortSeconds);
+          const problem = effectProblem(next.find((x) => x.key === ref.key)!, next, shortSeconds);
+          return problem ? effectProblemText(m.editor.effects, problem) : null;
         },
         commit: (s, e) => {
           setTimelineMessage("");
@@ -1240,7 +1258,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
         remove: () => {
           edit(setEffects)(effects.filter((x) => x.key !== ref.key));
           setTimelineSelected(null);
-          setTimelineMessage(`${item.label} removed.`);
+          setTimelineMessage(w.itemRemoved(item.label));
         },
       };
     }
@@ -1252,7 +1270,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
         // length is allowed past the end on the timeline.
         bounds: { duration: shortSeconds + length, minLength: 0 },
         snapPoints,
-        validate: (s) => (s > shortSeconds ? "A sound effect has to start before the end of the Short." : null),
+        validate: (s) => (s > shortSeconds ? w.soundEffectPastEnd : null),
         commit: (s) => {
           setTimelineMessage("");
           changeAudio({ ...audio, sfx: audio.sfx.map((cue, i) => (i === ref.index ? { ...cue, at_seconds: s } : cue)) });
@@ -1260,7 +1278,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
         remove: () => {
           changeAudio({ ...audio, sfx: audio.sfx.filter((_, i) => i !== ref.index) });
           setTimelineSelected(null);
-          setTimelineMessage("Sound effect removed.");
+          setTimelineMessage(w.soundEffectRemoved);
         },
       };
     }
@@ -1312,16 +1330,13 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   const wordTimingNote = (
     trackRunning ? (
       <span className="inline-flex items-center gap-2">
-        <Spinner /> Finding the timing of every word…
+        <Spinner /> {w.findingTiming}
       </span>
     ) : (
       <div className="space-y-2">
-        <p className="text-pretty">
-          Pauses and censored words come from the timing of every spoken word. Find it once; word-synced
-          captions use it too.
-        </p>
+        <p className="text-pretty">{w.timingNeeded}</p>
         <Button size="sm" variant="secondary" onClick={() => void generateWordSync(!!track && track.status === "failed")} disabled={trackBusy}>
-          Find word timing
+          {w.findTiming}
         </Button>
         {trackError ? <p className="text-caption text-amber-200">{trackError}</p> : null}
       </div>
@@ -1342,10 +1357,10 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   // Settings are kept only by rendering: say so plainly (there is no autosave).
   const saveNote =
     match?.status === "ready"
-      ? "These settings are saved as a version."
+      ? w.savedAsVersion
       : matchActive
-        ? "This version is saved once the render finishes."
-        : "Not rendered yet. Rendering saves these settings as a new version; earlier versions are kept.";
+        ? w.savedWhenDone
+        : w.notRendered;
 
   const canRender = !blocked && !matchActive && !matchStuck && match?.status !== "ready";
 
@@ -1397,13 +1412,13 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   const barText = matchActive
-    ? "Rendering your Short…"
+    ? w.barRendering
     : match?.status === "ready"
-      ? "These settings are already rendered."
+      ? w.barAlreadyRendered
       : matchStuck
-        ? "This render needs attention."
+        ? w.barRenderAttention
         : blocked
-          ? "Something in the settings needs attention."
+          ? w.barSettingsAttention
           : settingsSummary;
 
   // ---- primary action area -------------------------------------------------------------
@@ -1412,17 +1427,17 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
     action = (
       <div className="rounded-block border border-border bg-surface-2 p-3.5">
         <WorkingState
-          label={editStageLabel(match).replace("…", "")}
+          label={w.renderStages[match.status]}
           progress={match.status === "queued" ? null : match.progress_percent}
-          progressLabel="Render progress"
-          detail="Rendering your Short. You can keep adjusting settings or leave this page."
+          progressLabel={w.renderProgress}
+          detail={w.renderingDetail}
         />
       </div>
     );
   } else if (match?.status === "ready" && mode === "rendered" && selected?.id === match.id) {
     action = (
       <p className="rounded-block border border-border bg-surface-2 px-3.5 py-3 text-center text-small text-muted">
-        This version is on screen. Change any setting to make another.
+        {w.onScreen}
       </p>
     );
   } else if (match?.status === "ready") {
@@ -1430,23 +1445,23 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       <div className="space-y-2">
         <Button size="lg" variant="secondary" className="w-full" onClick={() => showRendered(match)}>
           <Eye aria-hidden="true" />
-          View this version
+          {w.viewVersion}
         </Button>
-        <p className="text-center text-xs text-subtle">You already rendered these settings.</p>
+        <p className="text-center text-xs text-subtle">{w.alreadyRendered}</p>
       </div>
     );
   } else if (matchStuck && match) {
     action = (
       <div className="space-y-3">
-        <InlineAlert title={match.status === "failed" ? "Render failed" : "Render stalled"}>
-          We couldn&apos;t render this version of your Short.
+        <InlineAlert title={match.status === "failed" ? w.renderFailed : w.renderStalled}>
+          {w.couldNotRender}
           <span className="block text-xs text-subtle">
-            {match.status === "failed" ? friendlyEditError(match) : "The render stopped responding."}
+            {match.status === "failed" ? w.renderErrors[editErrorKind(match)] : w.renderStopped}
           </span>
         </InlineAlert>
         <Button size="lg" className="w-full" onClick={() => void retry(match)} disabled={retryingId === match.id}>
           <RotateCcw aria-hidden="true" />
-          {retryingId === match.id ? "Retrying…" : "Retry render"}
+          {retryingId === match.id ? w.retrying : w.retryRender}
         </Button>
       </div>
     );
@@ -1455,12 +1470,12 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       <div className="space-y-2">
         <Button size="lg" className="w-full" disabled>
           <Wand2 aria-hidden="true" />
-          Render Short
+          {w.renderShort}
         </Button>
         <p className="text-center text-xs text-subtle">
           {analysis && isAnalysisActive(analysis.status) && !analysis.is_stale
-            ? "Available when the framing analysis finishes."
-            : "Analyze the framing in Style first, or set a focal point."}
+            ? w.waitForFraming
+            : w.analyzeFirst}
         </p>
       </div>
     );
@@ -1469,14 +1484,14 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       <div className="space-y-2">
         <Button size="lg" className="w-full" disabled>
           <Wand2 aria-hidden="true" />
-          Render Short
+          {w.renderShort}
         </Button>
         <p className="text-center text-xs text-subtle">
-          {trackRunning ? "Available when word sync finishes." : "Generate word sync in Captions first, or use phrase timing."}
+          {trackRunning ? w.waitForWords : w.generateFirst}
         </p>
         {phraseAvailable ? (
           <Button variant="ghost" className="w-full" onClick={() => edit(setTiming)("phrase_fallback")}>
-            Use phrase timing instead
+            {w.usePhrase}
           </Button>
         ) : null}
       </div>
@@ -1486,10 +1501,10 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       <div className="space-y-2">
         <Button size="lg" className="w-full" disabled>
           <Wand2 aria-hidden="true" />
-          Render Short
+          {w.renderShort}
         </Button>
         <p className="text-center text-xs text-subtle">
-          {hookLength === 0 ? "Add opening text, or turn the opening off." : "Shorten the opening text to render."}
+          {hookLength === 0 ? w.addOpening : w.shortenOpening}
         </p>
       </div>
     );
@@ -1498,16 +1513,16 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
       <div className="space-y-2">
         <Button size="lg" className="w-full" disabled>
           <Wand2 aria-hidden="true" />
-          Render Short
+          {w.renderShort}
         </Button>
-        <p className="text-center text-xs text-subtle">Fix the highlighted items in Visuals to render.</p>
+        <p className="text-center text-xs text-subtle">{w.fixVisuals}</p>
       </div>
     );
   } else {
     action = (
       <Button size="lg" className="w-full" onClick={() => void render()} disabled={busy || edits === null}>
         <Wand2 aria-hidden="true" />
-        {busy ? "Starting…" : "Render Short"}
+        {busy ? w.starting : w.renderShort}
       </Button>
     );
   }
@@ -1515,24 +1530,24 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
   return (
     <ShortTimeContext.Provider value={timeMap}>
       <PageHeader
-        back={{ href: backToProject, label: "Moments" }}
-        title="Edit Short"
+        back={{ href: backToProject, label: w.moments }}
+        title={w.title}
         action={
           <>
             <ButtonLink href={autoEditHref(project.id, clip.id)} variant="secondary">
               <Wand2 aria-hidden="true" />
-              Auto Edit
+              {w.autoEdit}
             </ButtonLink>
             {canRender && mode === "preview" ? (
               // The one Render Short on large screens; phones keep it in the panel and the bottom bar.
               <Button className="max-lg:hidden" onClick={() => void render()} disabled={busy || edits === null}>
                 <Sparkles aria-hidden="true" />
-                {busy ? "Starting…" : "Render Short"}
+                {busy ? w.starting : w.renderShort}
               </Button>
             ) : matchActive && mode === "preview" ? (
               <Button className="max-lg:hidden" disabled>
                 <Spinner className="size-4" />
-                Rendering…
+                {w.rendering}
               </Button>
             ) : null}
           </>
@@ -1541,15 +1556,15 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
           <span className="flex flex-col gap-3">
             <span className="inline-flex flex-wrap items-center gap-x-2">
               <span className="text-foreground">{clip.title}</span>
-              <span className="tabular text-subtle">· {formatDuration(clip.duration_seconds)} clip</span>
+              <span className="tabular text-subtle">{w.clipLength(formatDuration(clip.duration_seconds))}</span>
             </span>
             <span className="flex flex-wrap items-center gap-2">
               <OriginChips origin={origin} brand={brand} />
               {(() => {
-                const state = RENDER_STATE[renderState({ blocked, stuck: matchStuck, active: matchActive, ready: match?.status === "ready" })];
+                const state = renderState({ blocked, stuck: matchStuck, active: matchActive, ready: match?.status === "ready" });
                 return (
                   <span role="status" title={saveNote}>
-                    <StatusPill tone={state.tone}>{state.label}</StatusPill>
+                    <StatusPill tone={RENDER_TONE[state]}>{w.renderStates[state]}</StatusPill>
                   </span>
                 );
               })()}
@@ -1560,10 +1575,10 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 max-lg:pb-16 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_440px] xl:gap-8">
         {/* Stage: the video is the focal point. */}
-        <section aria-label="Stage" ref={stageRef} className="min-w-0 scroll-mt-20 lg:col-start-1 lg:row-start-1">
+        <section aria-label={w.stage} ref={stageRef} className="min-w-0 scroll-mt-20 lg:col-start-1 lg:row-start-1">
           <div className="rounded-card border border-border bg-surface p-4 shadow-card sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex rounded-control border border-border bg-surface-2 p-0.5" role="group" aria-label="Stage view">
+              <div className="inline-flex rounded-control border border-border bg-surface-2 p-0.5" role="group" aria-label={w.stageView}>
                 <button
                   type="button"
                   aria-pressed={mode === "preview"}
@@ -1573,7 +1588,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                   }`}
                 >
                   <Eye aria-hidden="true" className="size-3.5" />
-                  Preview
+                  {w.preview}
                 </button>
                 <button
                   type="button"
@@ -1588,7 +1603,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                   }`}
                 >
                   <Smartphone aria-hidden="true" className="size-3.5" />
-                  Rendered Short
+                  {w.renderedShort}
                 </button>
               </div>
               <div className="flex items-center gap-3">
@@ -1601,7 +1616,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
 
             {mode === "rendered" && selected ? (
               <div className="animate-fade-in space-y-4">
-                <NineBySixteenFrame label={`Rendered short: ${renderedName}`}>
+                <NineBySixteenFrame label={w.renderedLabel(renderedName)}>
                   <video
                     key={selected.id}
                     controls
@@ -1609,19 +1624,19 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                     preload="metadata"
                     src={editContentUrl(selected.id)}
                     className="size-full bg-black object-contain"
-                    aria-label={`Rendered short: ${renderedName}`}
+                    aria-label={w.renderedLabel(renderedName)}
                   />
                 </NineBySixteenFrame>
                 {justFinished ? (
                   <p role="status" className="flex items-center justify-center gap-2 text-sm text-emerald-200">
                     <CheckCircle2 aria-hidden="true" className="size-4" />
-                    Your Short is ready.
+                    {w.shortReady}
                   </p>
                 ) : null}
                 <div className="text-center">
                   <p className="text-sm font-medium text-foreground">{renderedName}</p>
                   <p className="tabular text-xs text-subtle">
-                    Rendered MP4 · {selected.duration_seconds != null ? formatDuration(selected.duration_seconds) : ""} · 1080 × 1920
+                    {w.renderedMp4} · {selected.duration_seconds != null ? formatDuration(selected.duration_seconds) : ""} · 1080 × 1920
                   </p>
                 </div>
                 <div className="flex flex-col items-stretch justify-center gap-2 sm:flex-row sm:flex-wrap sm:items-center">
@@ -1629,25 +1644,25 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                     href={editDownloadUrl(selected.id)}
                     download
                     className={buttonClasses("primary", "md")}
-                    aria-label={`Download short — ${renderedName}`}
+                    aria-label={w.downloadLabel(renderedName)}
                   >
                     <Download aria-hidden="true" />
-                    Download short
+                    {w.download}
                   </a>
                   <Link href={`/shorts/${selected.id}`} className={buttonClasses("secondary", "md")}>
                     <Smartphone aria-hidden="true" />
-                    View Short
+                    {w.viewShort}
                   </Link>
                   {publishing?.enabled ? (
                     <PublishToYouTube editId={selected.id} editName={renderedName} returnTo={`/projects/${project.id}/clips/${clip.id}?edit=${selected.id}`} />
                   ) : null}
                   <Button variant="secondary" onClick={() => setMode("preview")}>
                     <Plus aria-hidden="true" />
-                    Create another version
+                    {w.createAnother}
                   </Button>
                   <Link href={backToProject} className={buttonClasses("ghost", "md")}>
                     <ArrowLeft aria-hidden="true" />
-                    Back to clips
+                    {w.backToClips}
                   </Link>
                 </div>
               </div>
@@ -1676,7 +1691,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                         framing.kind === "center" ? (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-caption font-medium text-white backdrop-blur-sm">
                             <ScanFace aria-hidden="true" className="size-3" />
-                            Centered until framing is analyzed
+                            {w.centeredUntilAnalyzed}
                           </span>
                         ) : null
                       }
@@ -1697,29 +1712,28 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                       <>
                         {coverage.captionParts.length ? (
                           <p className="text-pretty text-foreground">
-                            In {coverage.name}, your captions may sit under {joinParts(coverage.captionParts)}.
+                            {w.captionsUnder(coverage.name, coverageText(coverage.captionParts))}
                           </p>
                         ) : null}
                         {coverage.hookParts.length ? (
                           <p className="text-pretty text-foreground">
-                            In {coverage.name}, your opening hook may sit under {joinParts(coverage.hookParts)}.
+                            {w.hookUnder(coverage.name, coverageText(coverage.hookParts))}
                           </p>
                         ) : null}
                         {coverage.captionParts.length && position !== "center" && !(hookOn && hookPosition === "center") ? (
                           <Button variant="secondary" size="sm" onClick={() => edit(setPosition)("center")}>
-                            Move captions to the middle
+                            {w.moveCaptions}
                           </Button>
                         ) : null}
                       </>
                     ) : (
-                      <p className="text-pretty text-foreground">In {coverage.name}, your captions and hook stay clear of the app&apos;s buttons.</p>
+                      <p className="text-pretty text-foreground">{w.staysClear(coverage.name)}</p>
                     )}
-                    <p className="text-caption text-subtle">The app&apos;s layout is approximate and changes with the phone and the app&apos;s version. It is never part of the rendered Short.</p>
+                    <p className="text-caption text-subtle">{w.approximate}</p>
                   </div>
                 ) : null}
                 <p className="mx-auto max-w-sm text-center text-caption text-pretty text-subtle">
-                  Live preview with the renderer&apos;s own caption lines and timing; sizes are close, not pixel-exact. The
-                  rendered Short is the final result.
+                  {w.liveNote}
                 </p>
               </div>
             )}
@@ -1729,12 +1743,12 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
         {/* Settings: everything the server accepts, nothing it does not, in five tool groups. */}
         <aside
           id={`${id}-settings`}
-          aria-label="Edit settings"
+          aria-label={w.editSettings}
           className="flex flex-col self-start rounded-card border border-border bg-surface shadow-card lg:col-start-2 lg:row-start-1 lg:max-h-[calc(100dvh-6rem)]"
         >
           <div className="space-y-3 border-b border-border px-4 pt-4 pb-3 sm:px-5">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-title text-foreground">Settings</h2>
+              <h2 className="text-title text-foreground">{w.settings}</h2>
               <div className="flex shrink-0 items-center gap-1">
                 <Button
                   variant="ghost"
@@ -1742,8 +1756,8 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                   className="px-2"
                   onClick={() => stepHistory("undo")}
                   disabled={!canUndo(history)}
-                  aria-label="Undo"
-                  title="Undo (⌘Z)"
+                  aria-label={w.undo}
+                  title={w.undoTitle}
                 >
                   <Undo2 aria-hidden="true" />
                 </Button>
@@ -1753,29 +1767,29 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                   className="px-2"
                   onClick={() => stepHistory("redo")}
                   disabled={!canRedo(history)}
-                  aria-label="Redo"
-                  title="Redo (⇧⌘Z)"
+                  aria-label={w.redo}
+                  title={w.redoTitle}
                 >
                   <Redo2 aria-hidden="true" />
                 </Button>
                 <Button variant="ghost" size="sm" onClick={resetToDefaults}>
                   <RotateCcw aria-hidden="true" />
-                  Reset
+                  {w.reset}
                 </Button>
                 <Button
                   variant="ghost"
                   size="sm"
                   className="px-2 pointer-coarse:hidden"
                   onClick={() => setShortcutsOpen(true)}
-                  aria-label="Keyboard shortcuts"
-                  title="Keyboard shortcuts (?)"
+                  aria-label={w.shortcuts}
+                  title={w.shortcutsTitle}
                 >
                   <Keyboard aria-hidden="true" />
                 </Button>
               </div>
               <ShortcutsSheet open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
               <p className="sr-only" role="status">
-                {historyMessage}
+                {historyMessage === "undo" ? w.undone : historyMessage === "redo" ? w.redone : ""}
               </p>
             </div>
             {loadedFrom ? (
@@ -1783,30 +1797,34 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                 <p className="flex items-start gap-2 text-muted">
                   <History aria-hidden="true" className="mt-px size-3.5 shrink-0" />
                   <span>
-                    Loaded the settings of <span className="break-words text-foreground">{loadedFrom.label}</span>.
+                    {w.loadedBefore}
+                    <span className="break-words text-foreground">
+                      {loadedFrom.source.kind === "version" ? w.loadedVersion(loadedFrom.source.number) : w.loadedPlan(loadedFrom.source.recipe)}
+                    </span>
+                    .
                     {loadedFrom.href ? (
                       <>
                         {" "}
                         <Link href={loadedFrom.href} className="text-accent-soft underline-offset-2 hover:underline">
-                          Back to the draft
+                          {w.backToDraft}
                         </Link>
                       </>
                     ) : null}
                   </span>
                 </p>
                 {hydrationNotes.map((note) => (
-                  <p key={note} className="pl-5.5 text-amber-200">
-                    {note}
+                  <p key={note} className="ps-5.5 text-amber-200">
+                    {w.notes[note]}
                   </p>
                 ))}
               </div>
             ) : null}
             <ToolTabs
-              label="Tools"
+              label={w.toolsLabel}
               idBase={`${id}-tool`}
               value={tool}
               onChange={setTool}
-              items={TOOLS.map((t) => ({ ...t, icon: TOOL_ICONS[t.key], mark: marks[t.key] }))}
+              items={TOOLS.map((t) => ({ key: t.key, label: m.editor.tools[t.key], icon: TOOL_ICONS[t.key], mark: marks[t.key] }))}
             />
           </div>
           <div data-scroll-panel className="min-h-0 flex-1 px-4 py-5 sm:px-5 lg:overflow-y-auto">
@@ -1825,7 +1843,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                     />
                   </div>
                 ) : (
-                  <p className="text-small text-muted">The clip&apos;s size is not known yet; generate the clip again to place a facecam.</p>
+                  <p className="text-small text-muted">{w.facecamSizeUnknown}</p>
                 )
               ) : null}
               {smart ? (
@@ -1846,7 +1864,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                     onFocusChange={(x, y) => edit(setFocus)({ x, y })}
                   />
                   {analysisError ? (
-                    <InlineAlert title="Smart framing is unavailable">{analysisError}</InlineAlert>
+                    <InlineAlert title={w.smartUnavailable}>{analysisError}</InlineAlert>
                   ) : null}
                 </div>
               ) : null}
@@ -1895,7 +1913,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                   {typeof brand?.caption_emphasis === "string" ? (
                     <p className="flex items-center gap-2 rounded-block border border-border bg-surface-2/60 px-3 py-2 text-small text-muted">
                       <span aria-hidden="true" className="size-4 shrink-0 rounded-full ring-1 ring-white/20" style={{ background: brand.caption_emphasis }} />
-                      The spoken word uses your brand colour.
+                      {w.brandColour}
                     </p>
                   ) : null}
                   <PositionPicker
@@ -1909,9 +1927,9 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                     <details className="group rounded-block border border-border">
                       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-block px-3 text-sm text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
                         <span>
-                          Advanced
-                          <span className="ml-2 text-caption text-subtle">
-                            Timing · {timing === "aligned_word" ? "word synced" : "phrase timed"}
+                          {w.advanced}
+                          <span className="ms-2 text-caption text-subtle">
+                            {w.timingSummary(timing === "aligned_word" ? w.wordSynced : w.phraseTimed)}
                           </span>
                         </span>
                         <span aria-hidden="true" className="text-subtle transition-transform group-open:rotate-180">
@@ -2083,13 +2101,13 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
           {/* Always reachable: sticks to the bottom of the screen on phones, of the panel on desktop. */}
           <div ref={footerRef} className="sticky bottom-0 z-10 space-y-3 rounded-b-card border-t border-border bg-surface px-4 py-4 sm:px-5">
             <p className="text-xs text-muted">
-              <span className="text-subtle">Output: </span>
+              <span className="text-subtle">{w.output}</span>
               {settingsSummary}
             </p>
             <div className={canRender ? "lg:hidden" : ""}>{action}</div>
             <p className="text-caption text-pretty text-subtle">{saveNote}</p>
             {actionError ? (
-              <InlineAlert title="The render could not start">{actionError}</InlineAlert>
+              <InlineAlert title={w.renderCouldNotStart}>{actionError}</InlineAlert>
             ) : null}
           </div>
         </aside>
@@ -2106,13 +2124,13 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
                 const picked = timelineSelected === "captions" ? null : items.find((i) => i.id === timelineSelected);
                 if (!timelineSelected) return null;
                 return {
-                  text: picked ? itemTooltip(picked, shortSeconds) : "Captions",
+                  text: picked ? itemTooltip(picked, shortSeconds, m.editor.timeline.fullShort) : w.captionsSelected,
                   onEdit: () => document.getElementById(`${id}-settings`)?.scrollIntoView({ block: "start", behavior: "smooth" }),
                 };
               })()}
               footer={
                 (brand?.end_card as { seconds?: number } | undefined)?.seconds
-                  ? `Your end card adds ${(brand?.end_card as { seconds: number }).seconds} s after the clip; it appears in the rendered Short, not in this preview.`
+                  ? w.endCard((brand?.end_card as { seconds: number }).seconds)
                   : undefined
               }
             >
@@ -2154,16 +2172,17 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
         <section aria-labelledby="versions-heading" className="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-3">
           <div className="mb-3 flex items-baseline justify-between">
             <h2 id="versions-heading" className="text-sm font-medium text-muted">
-              Versions{edits && edits.length > 0 ? <span className="tabular text-subtle"> · {edits.length}</span> : null}
+              {w.versions}
+              {edits && edits.length > 0 ? <span className="tabular text-subtle"> · {edits.length}</span> : null}
             </h2>
           </div>
           {edits === null && !loadError ? (
-            <div role="status" aria-label="Loading versions" className="space-y-2">
+            <div role="status" aria-label={w.loadingVersions} className="space-y-2">
               <Skeleton className="h-[78px] rounded-block" />
               <Skeleton className="h-[78px] rounded-block" />
             </div>
           ) : loadError ? (
-            <ErrorState title="Versions could not be loaded" message={loadError} onRetry={() => void refresh()} />
+            <ErrorState title={w.versionsFailed} message={loadError} onRetry={() => void refresh()} />
           ) : edits && edits.length > 0 ? (
             <VersionList
               edits={edits}
@@ -2177,8 +2196,8 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
             <EmptyState
               compact
               icon={Smartphone}
-              title="No versions yet"
-              description="Create a vertical version ready for short-form platforms."
+              title={w.noVersions}
+              description={w.noVersionsText}
             />
           )}
         </section>
@@ -2190,11 +2209,11 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
             {canRender ? (
               <Button size="sm" onClick={() => void render()} disabled={busy || edits === null}>
                 <Wand2 aria-hidden="true" />
-                {busy ? "Starting…" : "Render Short"}
+                {busy ? w.starting : w.renderShort}
               </Button>
             ) : (
               <Button size="sm" variant="secondary" onClick={() => footerRef.current?.scrollIntoView({ block: "end" })}>
-                Settings
+                {w.settings}
               </Button>
             )}
           </div>
@@ -2209,10 +2228,11 @@ export function ShortEditorView() {
   const { id, clipId } = useParams<{ id: string; clipId: string }>();
   const load = useCallback(() => loadProjectClip(id, clipId), [id, clipId]);
   const { data, error, loading, reload } = useApi(load);
+  const w = useMessages().editor.page;
 
   if (loading) {
     return (
-      <div role="status" aria-label="Loading the editor">
+      <div role="status" aria-label={w.loadingEditor}>
         <Skeleton className="mb-3 h-4 w-32" />
         <Skeleton className="mb-8 h-8 w-72" />
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
@@ -2226,16 +2246,20 @@ export function ShortEditorView() {
     const notFound = error === "Clip not found" || error === "Project not found";
     return (
       <>
-        <PageHeader back={{ href: isProjectId(id) ? `/projects/${id}/clips` : "/projects", label: "Moments" }} title="Edit Short" />
+        <PageHeader back={{ href: isProjectId(id) ? `/projects/${id}/clips` : "/projects", label: w.moments }} title={w.title} />
         {notFound ? (
           <EmptyState
             icon={Clapperboard}
-            title="Clip not found"
-            description="This clip does not exist or you do not have access to it."
-            action={<ButtonLink href="/projects" variant="secondary">Back to projects</ButtonLink>}
+            title={w.clipNotFound}
+            description={w.clipNotFoundText}
+            action={
+              <ButtonLink href="/projects" variant="secondary">
+                {w.backToProjects}
+              </ButtonLink>
+            }
           />
         ) : (
-          <ErrorState title="The editor couldn't be loaded" message={error ?? "Try again."} onRetry={reload} />
+          <ErrorState title={w.couldNotLoad} message={error ?? w.tryAgain} onRetry={reload} />
         )}
       </>
     );
@@ -2243,12 +2267,16 @@ export function ShortEditorView() {
   if (data.clip.status !== "ready") {
     return (
       <>
-        <PageHeader back={{ href: `/projects/${id}/clips`, label: "Moments" }} title="Edit Short" />
+        <PageHeader back={{ href: `/projects/${id}/clips`, label: w.moments }} title={w.title} />
         <EmptyState
           icon={Clapperboard}
-          title="This clip isn't ready yet"
-          description="Editing starts once the clip has been prepared."
-          action={<ButtonLink href={`/projects/${id}/clips`} variant="secondary">Back to clips</ButtonLink>}
+          title={w.clipNotReady}
+          description={w.clipNotReadyText}
+          action={
+            <ButtonLink href={`/projects/${id}/clips`} variant="secondary">
+              {w.backToClips}
+            </ButtonLink>
+          }
         />
       </>
     );

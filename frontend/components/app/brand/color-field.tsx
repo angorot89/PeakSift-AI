@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { inputBase } from "@/components/ui/input-styles";
 import { normalizeHex } from "@/lib/brand-rules";
 
@@ -29,6 +30,7 @@ export function ColorField({
   fallback?: string;
 }) {
   const id = useId();
+  const words = useMessages().brand.color;
   const [draft, setDraft] = useState(value ?? "");
   const [synced, setSynced] = useState(value);
   if (value !== synced) {
@@ -43,7 +45,7 @@ export function ColorField({
     <div className="space-y-1.5">
       <label htmlFor={`${id}-hex`} className="block text-sm font-medium text-foreground">
         {label}
-        {optional ? <span className="font-normal text-subtle"> (optional)</span> : null}
+        {optional ? <span className="font-normal text-subtle">{words.optional}</span> : null}
       </label>
       {hint ? (
         <p id={`${id}-hint`} className="text-caption text-subtle">
@@ -53,7 +55,7 @@ export function ColorField({
       <div className="flex items-center gap-2">
         <input
           type="color"
-          aria-label={`${label} picker`}
+          aria-label={words.picker(label)}
           value={normalizeHex(draft) ?? value ?? fallback ?? "#000000"}
           onChange={(event) => {
             const hex = normalizeHex(event.target.value);
@@ -69,7 +71,7 @@ export function ColorField({
           autoComplete="off"
           spellCheck={false}
           maxLength={7}
-          placeholder={optional ? (fallback ? `Same as primary` : "None") : "#FF3A72"}
+          placeholder={optional ? (fallback ? words.samePrimary : words.none) : "#FF3A72"}
           value={draft}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy}
@@ -95,13 +97,14 @@ export function ColorField({
             }}
             className="min-h-11 rounded-md px-2 text-small text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
           >
-            Clear<span className="sr-only"> {label.toLowerCase()}</span>
+            {words.clear}
+            <span className="sr-only"> {label.toLowerCase()}</span>
           </button>
         ) : null}
       </div>
       {invalid ? (
         <p id={`${id}-error`} className="text-sm text-rose-400">
-          Use a hex colour like #FF3A72.
+          {words.invalid}
         </p>
       ) : null}
       {status ? (

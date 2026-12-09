@@ -2,6 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import { ControlGroup } from "@/components/app/editor/controls";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { inputClasses } from "@/components/ui/input-styles";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
@@ -33,6 +34,8 @@ export function CaptionLookPanel({
   onSeek: (clipTime: number) => void;
 }) {
   const id = useId();
+  const messages = useMessages().editor;
+  const look = messages.look;
   const [query, setQuery] = useState("");
   const big = useMemo(() => new Set(bigWordsOf(state, trackId)), [state, trackId]);
   const shown = useMemo(() => {
@@ -42,17 +45,17 @@ export function CaptionLookPanel({
   const full = big.size >= MAX_BIG_WORDS;
 
   return (
-    <ControlGroup legend="Size and words" hint={big.size ? `${big.size} big ${big.size === 1 ? "word" : "words"}` : undefined}>
+    <ControlGroup legend={look.legend} hint={big.size ? look.bigCount(big.size) : undefined}>
       <SegmentedControl
-        label="Caption size"
+        label={look.size}
         size="sm"
-        options={CAPTION_SIZES}
+        options={CAPTION_SIZES.map((value) => ({ value, label: look.sizes[value] }))}
         value={state.size}
         onChange={(size) => onChange({ ...state, size })}
       />
       <div className="flex min-h-11 items-center justify-between gap-3">
         <span id={`${id}-punctuation`} className="text-small text-muted">
-          Hide punctuation
+          {look.hidePunctuation}
         </span>
         <Switch
           checked={state.hidePunctuation}
@@ -62,18 +65,18 @@ export function CaptionLookPanel({
       </div>
       <div className="space-y-2">
         <p id={`${id}-big`} className="text-small text-muted">
-          Big words
+          {look.bigWords}
         </p>
-        <p className="text-caption text-pretty text-subtle">Tap the words that matter most to show them larger.</p>
+        <p className="text-caption text-pretty text-subtle">{look.tapHint}</p>
         {!wordSynced ? (
-          <p className="text-small text-muted">Big words need word-synced captions (Advanced → Timing).</p>
+          <p className="text-small text-muted">{look.needsSync}</p>
         ) : words && trackId ? (
           <>
             <input
               type="search"
               className={inputClasses}
-              placeholder="Find a word"
-              aria-label="Find a word to show bigger"
+              placeholder={messages.words.find}
+              aria-label={look.findLabel}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -105,10 +108,10 @@ export function CaptionLookPanel({
                   );
                 })
               ) : (
-                <p className="px-1 py-2 text-small text-subtle">No word matches “{query.trim()}”.</p>
+                <p className="px-1 py-2 text-small text-subtle">{messages.words.noMatch(query.trim())}</p>
               )}
             </div>
-            {full ? <p className="text-caption text-subtle">A Short can have up to {MAX_BIG_WORDS} big words.</p> : null}
+            {full ? <p className="text-caption text-subtle">{look.max(MAX_BIG_WORDS)}</p> : null}
           </>
         ) : (
           <div className="text-small text-muted">{wordsNote}</div>

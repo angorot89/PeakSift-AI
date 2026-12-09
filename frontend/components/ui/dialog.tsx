@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { IconButton } from "@/components/ui/icon-button";
 
 type Placement = "center" | "palette" | "left" | "bottom" | "full";
@@ -11,7 +12,7 @@ const PLACEMENT: Record<Placement, string> = {
     "m-auto max-h-[calc(100dvh-2rem)] w-[min(var(--dialog-width),calc(100vw-2rem))] rounded-card border data-[open=true]:animate-dialog-in",
   palette:
     "mx-auto mt-[10dvh] mb-auto max-h-[min(34rem,80dvh)] w-[min(var(--dialog-width),calc(100vw-2rem))] rounded-card border data-[open=true]:animate-dialog-in",
-  left: "my-0 mr-auto ml-0 h-dvh max-h-dvh w-[min(20rem,calc(100vw-3rem))] rounded-r-2xl border-r data-[open=true]:animate-sheet-left",
+  left: "my-0 ms-0 me-auto h-dvh max-h-dvh w-[min(20rem,calc(100vw-3rem))] rounded-e-2xl border-e data-[open=true]:animate-sheet-left",
   bottom:
     "mx-0 mt-auto mb-0 max-h-[85dvh] w-full max-w-none rounded-t-2xl border-t data-[open=true]:animate-sheet-up",
   full: "m-0 h-dvh max-h-dvh w-full max-w-none rounded-none border-0 data-[open=true]:animate-sheet-up",
@@ -48,6 +49,7 @@ export function Dialog({
   /** Extra controls beside Close (e.g. "Clear conversation"). */
   headerActions?: ReactNode;
 }) {
+  const m = useMessages();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -89,9 +91,9 @@ export function Dialog({
                 </p>
               ) : null}
             </div>
-            <div className={`flex shrink-0 items-center gap-1 ${hideTitle ? "ml-auto" : ""}`}>
+            <div className={`flex shrink-0 items-center gap-1 ${hideTitle ? "ms-auto" : ""}`}>
               {headerActions}
-              <IconButton aria-label="Close" onClick={onClose}>
+              <IconButton aria-label={m.common.close} onClick={onClose}>
                 <X aria-hidden="true" />
               </IconButton>
             </div>

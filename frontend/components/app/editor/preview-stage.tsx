@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { VideoClockContext } from "@/components/app/editor/caption-layer";
 import { PreviewControls } from "@/components/app/editor/preview-controls";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import type { Layout } from "@/lib/edits";
 import type { EffectItem } from "@/lib/effects";
 import { INSET_BORDER, SLOTS, type Box, type FacecamLayout, type Regions } from "@/lib/facecam";
@@ -83,6 +84,7 @@ function togglePlayback(element: HTMLVideoElement | null) {
 }
 
 export function PreviewStage({ clipSrc, layout, overlay, onVideo, effects }: PreviewProps) {
+  const words = useMessages().editor.preview;
   const front = useRef<HTMLVideoElement | null>(null);
   const back = useRef<HTMLVideoElement>(null);
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
@@ -122,7 +124,7 @@ export function PreviewStage({ clipSrc, layout, overlay, onVideo, effects }: Pre
 
   return (
     <PreviewShell video={video}>
-    <NineBySixteenFrame label="Live preview of the edit settings">
+    <NineBySixteenFrame label={words.live}>
       <Picture video={video} effects={effects}>
       {layout === "blur_background" ? (
         <video
@@ -142,7 +144,7 @@ export function PreviewStage({ clipSrc, layout, overlay, onVideo, effects }: Pre
         playsInline
         preload="metadata"
         src={`${clipSrc}#t=0.1`}
-        aria-label="Preview playback"
+        aria-label={words.playback}
         onClick={() => togglePlayback(front.current)}
         className={`absolute inset-0 size-full cursor-pointer ${layout === "center_crop" ? "object-cover" : "object-contain"}`}
       />
@@ -197,6 +199,7 @@ export function FacecamPreview({
   onVideo?: (video: HTMLVideoElement | null) => void;
   effects?: PreviewEffects;
 }) {
+  const words = useMessages().editor.preview;
   const main = useRef<HTMLVideoElement | null>(null);
   const face = useRef<HTMLVideoElement | null>(null);
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
@@ -244,10 +247,10 @@ export function FacecamPreview({
   const border = `${(INSET_BORDER / 1080) * 100}cqw`;
   return (
     <PreviewShell video={video}>
-      <NineBySixteenFrame label="Live preview of the edit settings">
+      <NineBySixteenFrame label={words.live}>
         <Picture video={video} effects={effects}>
           <div className="absolute overflow-hidden" style={slot("main")}>
-            <SlotVideo box={regions.main} clipSrc={clipSrc} videoRef={mainRef} label="Preview playback" onClick={() => togglePlayback(main.current)} />
+            <SlotVideo box={regions.main} clipSrc={clipSrc} videoRef={mainRef} label={words.playback} onClick={() => togglePlayback(main.current)} />
           </div>
           <div
             className="absolute overflow-hidden"
@@ -298,6 +301,7 @@ export function ReframedPreview({
   onVideo?: (video: HTMLVideoElement | null) => void;
   effects?: PreviewEffects;
 }) {
+  const words = useMessages().editor.preview;
   const video = useRef<HTMLVideoElement | null>(null);
   const [element, setElement] = useState<HTMLVideoElement | null>(null);
   const videoRef = useCallback((node: HTMLVideoElement | null) => {
@@ -356,14 +360,14 @@ export function ReframedPreview({
 
   return (
     <PreviewShell video={element}>
-      <NineBySixteenFrame label="Live preview of the edit settings">
+      <NineBySixteenFrame label={words.live}>
         <Picture video={element} effects={effects}>
         <video
           ref={videoRef}
           playsInline
           preload="metadata"
           src={`${clipSrc}#t=0.1`}
-          aria-label="Preview playback"
+          aria-label={words.playback}
           onClick={() => togglePlayback(video.current)}
           className="absolute max-w-none cursor-pointer"
           style={

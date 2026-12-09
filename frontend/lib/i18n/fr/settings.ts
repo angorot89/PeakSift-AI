@@ -62,4 +62,28 @@ export const settings: Messages["settings"] = {
     deleting: "Suppression…",
     confirmPassword: "Votre mot de passe, pour confirmer",
   },
+  storage: {
+    title: "Stockage",
+    description: "Vos vidéos sources, clips, Shorts, musiques, sons et visuels. Les supprimer, ou supprimer un projet, libère de la place.",
+    meter: "Stockage utilisé",
+    used: (used) => `${used} utilisés`,
+    usedOf: (used, limit) => `${used} utilisés sur ${limit}`,
+    full: "Votre stockage est plein : les nouveaux imports sont refusés jusqu’à ce que vous libériez de la place. Les Shorts en cours de rendu se terminent quand même. Supprimez les Shorts, fichiers ou projets dont vous n’avez plus besoin.",
+    nearly: (left) => `Il reste ${left}. Supprimez les Shorts, fichiers ou projets dont vous n’avez plus besoin pour libérer de la place.`,
+    kinds: { videos: "Vidéos sources", shorts: "Shorts", clips: "Clips", audio: "Musiques et sons", visuals: "Visuels" },
+  },
+  dataExport: {
+    title: "Télécharger vos données",
+    description: "Un seul ZIP avec votre compte, vos projets, transcriptions, moments, Shorts et leurs réglages, marques, modèles, historique de publication et statistiques, ainsi que chaque vidéo, son et image que vous avez importés ou créés. Les mots de passe et les jetons des plateformes n’y figurent jamais.",
+    queued: "En attente de démarrage",
+    building: "Préparation de votre archive",
+    working: (stage) => `${stage}… Les longues vidéos prennent du temps ; vous pouvez quitter cette page.`,
+    ready: (size, until) =>
+      `Votre archive est prête${size ? ` (${size})` : ""}${until ? `. Vous pouvez la télécharger jusqu’au ${until}.` : "."}`,
+    download: "Télécharger",
+    makeNew: "En créer une nouvelle",
+    failed: "L’archive n’a pas pu être créée. Réessayez.",
+    starting: "Démarrage…",
+    prepare: "Préparer mon téléchargement",
+  },
 };

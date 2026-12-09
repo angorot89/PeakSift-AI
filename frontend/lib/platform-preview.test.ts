@@ -20,16 +20,17 @@ describe("platform preview", () => {
 
   it("says which of the app's parts cover a band", () => {
     const low = { x0: 0.07, y0: 0.82, x1: 0.93, y1: 0.9 };
-    assert.deepEqual(coveredBy("tiktok", low), ["the buttons", "the description"]);
+    assert.deepEqual(coveredBy("tiktok", low), ["rail", "text"]);
     const middle = { x0: 0.07, y0: 0.45, x1: 0.8, y1: 0.55 };
     assert.deepEqual(coveredBy("reels", middle), []);
     const top = { x0: 0.07, y0: 0.03, x1: 0.93, y1: 0.1 };
-    assert.deepEqual(coveredBy("shorts", top), ["the top bar"]);
+    assert.deepEqual(coveredBy("shorts", top), ["top"]);
     assert.equal(PLATFORMS.shorts.nav, null);
   });
 
   it("joins parts in plain words", () => {
-    assert.equal(joinParts(["the buttons"]), "the buttons");
-    assert.equal(joinParts(["the top bar", "the buttons", "the description"]), "the top bar, the buttons and the description");
+    const and = (first: string, last: string) => `${first} and ${last}`;
+    assert.equal(joinParts(["the buttons"], and), "the buttons");
+    assert.equal(joinParts(["the top bar", "the buttons", "the description"], and), "the top bar, the buttons and the description");
   });
 });

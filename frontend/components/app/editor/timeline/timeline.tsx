@@ -2,6 +2,7 @@
 
 import { Film, type LucideIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { setMediaTime } from "@/lib/use-audio-preview";
 import {
   activeAt,
@@ -204,6 +205,8 @@ export function EditorTimeline({
   footer?: ReactNode;
   children: ReactNode;
 }) {
+  const messages = useMessages().editor;
+  const words = messages.timeline;
   const id = useId();
   const scroller = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -242,7 +245,7 @@ export function EditorTimeline({
     }
     if (handle.current) {
       handle.current.setAttribute("aria-valuenow", t.toFixed(1));
-      handle.current.setAttribute("aria-valuetext", `${timecode(t)} of ${timecode(safe)}`);
+      handle.current.setAttribute("aria-valuetext", messages.preview.of(timecode(t), timecode(safe)));
     }
   });
 
@@ -281,7 +284,7 @@ export function EditorTimeline({
       <section aria-labelledby={`${id}-title`} className="rounded-card border border-border bg-surface shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
           <h2 id={`${id}-title`} className="text-title">
-            Timeline
+            {words.title}
           </h2>
           <p className="tabular text-small text-muted" aria-hidden="true">
             <span ref={readout}>0:00.0</span>
@@ -345,11 +348,11 @@ export function EditorTimeline({
                   ref={handle}
                   role="slider"
                   tabIndex={0}
-                  aria-label="Playhead"
+                  aria-label={words.playhead}
                   aria-valuemin={0}
                   aria-valuemax={Number(safe.toFixed(1))}
                   aria-valuenow={0}
-                  aria-valuetext={`0:00.0 of ${timecode(safe)}`}
+                  aria-valuetext={messages.preview.of("0:00.0", timecode(safe))}
                   onKeyDown={(event) => {
                     if (!video) return;
                     const now = toShort ? toShort(video.currentTime) : video.currentTime;
@@ -383,7 +386,7 @@ export function EditorTimeline({
               onClick={selection.onEdit}
               className="inline-flex min-h-11 shrink-0 items-center rounded-control border border-border-strong px-3 text-small font-medium text-foreground focus-visible:outline-2 focus-visible:outline-accent"
             >
-              Edit settings
+              {words.editSettings}
             </button>
           </div>
         ) : null}
@@ -406,15 +409,16 @@ export function VideoTrack({
   marks?: { at: number; kind: "join" | "split" }[];
 }) {
   const { duration, width } = useTimelineScale();
+  const words = useMessages().editor.timeline;
   const times = filmFrameTimes(duration, filmFrameCount(width));
   return (
-    <TimelineTrack label="Video" icon={Film}>
+    <TimelineTrack label={words.video} icon={Film}>
       <FilmStrip src={src} times={toClip ? times.map(toClip) : times} />
       {marks.map((mark) => (
         <span
           key={`${mark.kind}-${mark.at}`}
           aria-hidden="true"
-          title={mark.kind === "join" ? "A cut: the parts on each side now play back to back" : "A split"}
+          title={mark.kind === "join" ? words.join : words.split}
           className={`pointer-events-none absolute inset-y-1 w-0.5 -translate-x-1/2 rounded-full ${
             mark.kind === "join" ? "bg-amber-300" : "bg-white/70"
           }`}

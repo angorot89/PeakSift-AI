@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useId, useState } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -12,6 +13,8 @@ import { deleteProject, type Project } from "@/lib/projects";
 
 /** Permanent deletion of a project and every file in it, confirmed by typing its name. */
 export function DeleteProjectDialog({ project, open, onClose }: { project: Project; open: boolean; onClose: () => void }) {
+  const m = useMessages();
+  const words = m.home.deleteProject;
   const router = useRouter();
   const toast = useToast();
   const formId = useId();
@@ -34,7 +37,7 @@ export function DeleteProjectDialog({ project, open, onClose }: { project: Proje
     setError(null);
     try {
       await deleteProject(project.id, typed);
-      toast(`“${project.name}” was deleted`);
+      toast(words.deleted(project.name));
       router.replace("/projects");
     } catch (failure) {
       setError(errorMessage(failure));
@@ -46,15 +49,15 @@ export function DeleteProjectDialog({ project, open, onClose }: { project: Proje
     <Dialog
       open={open}
       onClose={close}
-      title="Delete this project?"
-      description="This permanently removes the project, its videos, transcripts, clips, shorts, audio and visual assets, including every media file. It cannot be undone. Shorts already on YouTube stay there."
+      title={words.title}
+      description={words.description}
       footer={
         <>
           <Button variant="secondary" onClick={close} disabled={busy}>
-            Cancel
+            {m.common.cancel}
           </Button>
           <Button type="submit" form={formId} variant="danger" disabled={!matches || busy}>
-            {busy ? "Deleting…" : "Delete permanently"}
+            {busy ? words.deleting : words.deletePermanently}
           </Button>
         </>
       }
@@ -62,7 +65,7 @@ export function DeleteProjectDialog({ project, open, onClose }: { project: Proje
       <form id={formId} onSubmit={submit} className="space-y-4">
         <Field
           id="confirm-project-name"
-          label={`Type “${project.name}” to confirm`}
+          label={words.typeToConfirm(project.name)}
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
           autoComplete="off"

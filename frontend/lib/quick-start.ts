@@ -19,9 +19,10 @@ export function nameFromFile(filename: string): string {
 
 export type QuickStartOutcome = { video_status: string; transcription_started: boolean };
 
-/** What to tell the creator once the upload has landed, before the project page takes over. */
-export function quickStartNotice(outcome: QuickStartOutcome): string | null {
-  if (outcome.video_status === "failed") return "That file couldn't be read as a video. Upload a different export in the project.";
-  if (!outcome.transcription_started) return "Your video is in. Start the transcription from the project when you're ready.";
+/** What to tell the creator once the upload has landed, before the project page takes over:
+ * the file is not a readable video, or the transcription did not start (worded by the screen). */
+export function quickStartNotice(outcome: QuickStartOutcome): "unreadable" | "notStarted" | null {
+  if (outcome.video_status === "failed") return "unreadable";
+  if (!outcome.transcription_started) return "notStarted";
   return null;
 }

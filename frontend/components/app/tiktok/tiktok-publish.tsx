@@ -3,6 +3,7 @@
 import { CalendarClock, RotateCcw, Send } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { ScheduledPost } from "@/components/app/schedule/scheduled-post";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
@@ -49,6 +50,8 @@ export function TikTokPublish({
   /** Called once with the new post when the creator publishes or schedules it. */
   onPosted?: (job: PublishJob) => void;
 }) {
+  const words = useMessages().publishing;
+  const w = words.tiktok;
   const [panel, setPanel] = useState<PublishPanel | null>(null);
   const [creator, setCreator] = useState<TikTokCreator | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -79,11 +82,11 @@ export function TikTokPublish({
     };
   }, [editId]);
 
-  if (loadError) return <InlineAlert title="TikTok is unavailable right now">{loadError}</InlineAlert>;
+  if (loadError) return <InlineAlert title={w.unavailable}>{loadError}</InlineAlert>;
   if (!panel) {
     return (
       <div role="status" className="flex items-center gap-2 text-sm text-muted">
-        <Spinner /> Loading…
+        <Spinner /> {words.loading}
       </div>
     );
   }
@@ -92,19 +95,17 @@ export function TikTokPublish({
     return (
       <InlineAlert
         tone="info"
-        title={reconnect ? "Reconnect your TikTok account" : "Connect a TikTok account"}
-        action={<ButtonLink href="/settings#tiktok">{reconnect ? "Reconnect" : "Connect"} in Settings</ButtonLink>}
+        title={reconnect ? w.reconnectTitle : w.connectTitle}
+        action={<ButtonLink href="/settings#tiktok">{reconnect ? words.reconnectInSettings : words.connectInSettings}</ButtonLink>}
       >
-        {reconnect
-          ? "TikTok no longer accepts PeakSift's access. Connect again, then come back to this Short."
-          : "Connect once in Settings, then come back to this Short to post it."}
+        {reconnect ? w.reconnectText : w.connectText}
       </InlineAlert>
     );
   }
   if (!panel.edit_ready) {
     return (
-      <InlineAlert tone="info" title="This Short is not rendered yet">
-        Render it first; only a finished Short can be posted.
+      <InlineAlert tone="info" title={words.notRenderedTitle}>
+        {words.notRenderedText}
       </InlineAlert>
     );
   }
@@ -113,9 +114,9 @@ export function TikTokPublish({
       <div className="space-y-4">
         <ScheduledPost job={job} onChange={setJob} onCancelled={() => setJob(null)} />
         <p className="text-small text-muted">
-          It goes to TikTok with the caption and visibility you reviewed.{" "}
+          {w.scheduledNote}{" "}
           <Link href="/schedule" className="text-accent-soft underline underline-offset-2 hover:text-foreground">
-            Open the schedule
+            {words.openSchedule}
           </Link>
         </p>
       </div>
@@ -125,7 +126,7 @@ export function TikTokPublish({
   if (!creator) {
     return (
       <div role="status" className="flex items-center gap-2 text-sm text-muted">
-        <Spinner /> Asking TikTok what you can choose…
+        <Spinner /> {w.asking}
       </div>
     );
   }
@@ -159,6 +160,9 @@ function TikTokPostForm({
   initialWhen?: string;
   onPublished: (job: PublishJob) => void;
 }) {
+  const m = useMessages();
+  const words = m.publishing;
+  const w = words.tiktok;
   const id = useId();
   const [form, setForm] = useState<TikTokForm>({ ...EMPTY_TIKTOK_FORM, caption: panel.defaults.description });
   const [later, setLater] = useState(Boolean(initialWhen));
@@ -168,11 +172,11 @@ function TikTokPostForm({
   const [tried, setTried] = useState(false);
   const set = <K extends keyof TikTokForm>(key: K, value: TikTokForm[K]) => setForm((previous) => ({ ...previous, [key]: value }));
 
-  const problems = tiktokProblems(form, creator, durationSeconds);
-  const whenProblem = later ? timeProblem(when, new Date()) : null;
+  const problems = tiktokProblems(form, creator, durationSeconds, words);
+  const whenProblem = later ? timeProblem(when, new Date(), m.schedule) : null;
   const valid = Object.keys(problems).length === 0 && !whenProblem;
-  const notice = commercialNotice(form);
-  const levels = privacyChoices(creator, form);
+  const notice = commercialNotice(form, words);
+  const levels = privacyChoices(creator, form, words);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -191,18 +195,19 @@ function TikTokPostForm({
     }
   }
 
-  const switches: { key: "allowComment" | "allowDuet" | "allowStitch"; label: string; off: boolean }[] = [
-    { key: "allowComment", label: "Comments", off: creator.comment_disabled },
-    { key: "allowDuet", label: "Duets", off: creator.duet_disabled },
-    { key: "allowStitch", label: "Stitches", off: creator.stitch_disabled },
+  // `label` is the switch ("Comment"); `name` says what is turned off ("Comments").
+  const switches: { key: "allowComment" | "allowDuet" | "allowStitch"; label: string; name: string; off: boolean }[] = [
+    { key: "allowComment", label: w.comment, name: w.comments, off: creator.comment_disabled },
+    { key: "allowDuet", label: w.duet, name: w.duets, off: creator.duet_disabled },
+    { key: "allowStitch", label: w.stitch, name: w.stitches, off: creator.stitch_disabled },
   ];
 
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
       <p className="text-sm text-muted">
-        Posting as{" "}
+        {words.postingAs}
         <span dir="auto" className="font-medium text-foreground">
-          {creator.nickname || creator.username || "your TikTok account"}
+          {creator.nickname || creator.username || w.yourAccountLower}
         </span>
         {creator.username ? <span className="text-subtle"> · @{creator.username}</span> : null}
       </p>
@@ -210,7 +215,7 @@ function TikTokPostForm({
       <div className="space-y-1.5">
         <div className="flex items-baseline justify-between gap-2">
           <label htmlFor={`${id}-caption`} className="text-sm font-medium">
-            Caption
+            {words.caption}
           </label>
           <span className={`tabular text-xs ${problems.caption ? "text-rose-300" : "text-subtle"}`}>
             {form.caption.length} / {TIKTOK_CAPTION_MAX}
@@ -227,13 +232,13 @@ function TikTokPostForm({
           className={textareaClasses}
         />
         <p id={`${id}-caption-hint`} className="text-xs text-muted">
-          {problems.caption ?? "Hashtags and mentions go here. You can leave it empty."}
+          {problems.caption ?? w.captionHint}
         </p>
       </div>
 
       <div className="space-y-1.5">
         <label htmlFor={`${id}-privacy`} className="block text-sm font-medium">
-          Who can see this post
+          {w.whoCanSee}
         </label>
         <select
           id={`${id}-privacy`}
@@ -245,12 +250,12 @@ function TikTokPostForm({
         >
           {/* TikTok requires the creator to choose: nothing is preselected. */}
           <option value="" disabled>
-            Choose…
+            {w.choose}
           </option>
           {levels.map((level) => (
             <option key={level.value} value={level.value} disabled={level.disabled}>
               {level.label}
-              {level.disabled ? " (not for branded content)" : ""}
+              {level.disabled ? w.notForBranded : ""}
             </option>
           ))}
         </select>
@@ -260,7 +265,7 @@ function TikTokPostForm({
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Allow others to</legend>
+        <legend className="text-sm font-medium">{w.allowOthers}</legend>
         <div className="grid gap-2 sm:grid-cols-3">
           {switches.map((item) => (
             <label key={item.key} className={check}>
@@ -271,20 +276,19 @@ function TikTokPostForm({
                 onChange={(event) => set(item.key, event.target.checked)}
                 className="accent-[var(--color-accent)]"
               />
-              {item.label === "Comments" ? "Comment" : item.label === "Duets" ? "Duet" : "Stitch"}
+              {item.label}
             </label>
           ))}
         </div>
         {switches.some((item) => item.off) ? (
           <p className="text-xs text-muted">
-            {switches.filter((item) => item.off).map((item) => item.label).join(" and ")} are turned off in your TikTok
-            settings.
+            {w.turnedOff(switches.filter((item) => item.off).map((item) => item.name).join(w.and))}
           </p>
         ) : null}
       </fieldset>
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Commercial content</legend>
+        <legend className="text-sm font-medium">{w.commercial}</legend>
         <label className={check}>
           <input
             type="checkbox"
@@ -292,7 +296,7 @@ function TikTokPostForm({
             onChange={(event) => set("commercial", event.target.checked)}
             className="accent-[var(--color-accent)]"
           />
-          This post promotes a brand, product or service
+          {w.promotes}
         </label>
         {form.commercial ? (
           <div className="grid gap-2 sm:grid-cols-2">
@@ -303,7 +307,7 @@ function TikTokPostForm({
                 onChange={(event) => set("yourBrand", event.target.checked)}
                 className="accent-[var(--color-accent)]"
               />
-              Your own brand
+              {w.yourBrand}
             </label>
             <label className={check}>
               <input
@@ -312,7 +316,7 @@ function TikTokPostForm({
                 onChange={(event) => set("brandedContent", event.target.checked)}
                 className="accent-[var(--color-accent)]"
               />
-              Branded content (a paid partnership)
+              {w.branded}
             </label>
           </div>
         ) : null}
@@ -321,7 +325,7 @@ function TikTokPostForm({
       </fieldset>
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">When</legend>
+        <legend className="text-sm font-medium">{words.when}</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {[false, true].map((value) => (
             <label key={String(value)} className={check}>
@@ -332,14 +336,14 @@ function TikTokPostForm({
                 onChange={() => setLater(value)}
                 className="accent-[var(--color-accent)]"
               />
-              {value ? "Schedule for later" : "Post now"}
+              {value ? words.scheduleLater : words.postNow}
             </label>
           ))}
         </div>
         {later ? (
           <div className="space-y-1.5">
             <label htmlFor={`${id}-when-time`} className="block text-xs text-muted">
-              Date and time, in your local time
+              {words.dateTime}
             </label>
             <input
               id={`${id}-when-time`}
@@ -354,7 +358,7 @@ function TikTokPostForm({
         ) : null}
       </fieldset>
 
-      {problems.duration ? <InlineAlert title="Too long for your TikTok account">{problems.duration}</InlineAlert> : null}
+      {problems.duration ? <InlineAlert title={w.tooLongTitle}>{problems.duration}</InlineAlert> : null}
 
       <label className="flex cursor-pointer items-start gap-2.5 text-sm">
         <input
@@ -365,40 +369,39 @@ function TikTokPostForm({
           className="mt-0.5 size-4 accent-[var(--color-accent)]"
         />
         <span className="text-pretty text-muted">
-          By posting, you agree to TikTok&apos;s{" "}
+          {w.agreeStart}
           <a href={MUSIC_TERMS} target="_blank" rel="noreferrer" className="text-accent-soft underline underline-offset-2">
-            Music Usage Confirmation
+            {w.musicTerms}
           </a>
           {form.commercial && form.brandedContent ? (
             <>
-              {" "}
-              and{" "}
+              {w.agreeAnd}
               <a href={BRANDED_POLICY} target="_blank" rel="noreferrer" className="text-accent-soft underline underline-offset-2">
-                Branded Content Policy
+                {w.brandedPolicy}
               </a>
             </>
           ) : null}
-          .
+          {w.agreeEnd}
         </span>
       </label>
       {tried && problems.music ? <p className="text-sm text-rose-300">{problems.music}</p> : null}
 
-      <InlineAlert tone="info" title="Before you post">
-        The Short goes to your TikTok account with this caption and visibility. TikTok may take a few minutes to process
-        it. Until TikTok has reviewed PeakSift, it only accepts posts that are visible to you alone, on private accounts.
-        PeakSift cannot edit or delete the post afterwards — use TikTok for that.
+      <InlineAlert tone="info" title={words.beforeYouPost}>
+        {w.before}
       </InlineAlert>
 
       <FormError>{error}</FormError>
       <Button type="submit" disabled={busy || Boolean(problems.duration)} className="w-full sm:w-auto">
         {later ? <CalendarClock aria-hidden="true" /> : <Send aria-hidden="true" />}
-        {busy ? (later ? "Scheduling…" : "Starting…") : later ? "Schedule TikTok post" : "Post to TikTok"}
+        {busy ? (later ? words.scheduling : words.starting) : later ? w.schedule : w.post}
       </Button>
     </form>
   );
 }
 
 function TikTokJob({ job, onChange, onNew }: { job: PublishJob; onChange: (job: PublishJob) => void; onNew: () => void }) {
+  const words = useMessages().publishing;
+  const w = words.tiktok;
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const refresh = useCallback(async () => {
@@ -409,7 +412,7 @@ function TikTokJob({ job, onChange, onNew }: { job: PublishJob; onChange: (job: 
     }
   }, [job.id, onChange]);
   usePolling(isActive(job) || isFollowing(job), refresh, job.id);
-  const stage = tiktokStage(job);
+  const stage = tiktokStage(job, words);
 
   async function retry() {
     setRetrying(true);
@@ -432,23 +435,23 @@ function TikTokJob({ job, onChange, onNew }: { job: PublishJob; onChange: (job: 
         </span>
       </p>
       {job.status === "uploading" && !job.is_stale ? (
-        <ProgressBar value={job.progress_percent} label="Upload progress" />
+        <ProgressBar value={job.progress_percent} label={w.uploadProgress} />
       ) : null}
-      {job.error_message && stage.tone === "attention" ? <InlineAlert title="What happened">{job.error_message}</InlineAlert> : null}
+      {job.error_message && stage.tone === "attention" ? <InlineAlert title={words.whatHappened}>{job.error_message}</InlineAlert> : null}
       {job.status === "published" && job.simulated ? (
-        <p className="text-small text-muted">This server uses a simulated TikTok: nothing was posted.</p>
+        <p className="text-small text-muted">{w.simulated}</p>
       ) : null}
       <FormError>{error}</FormError>
       <div className="flex flex-wrap gap-2">
         {job.retryable ? (
           <Button variant="secondary" onClick={retry} disabled={retrying}>
             <RotateCcw aria-hidden="true" />
-            {retrying ? "Retrying…" : "Try again"}
+            {retrying ? words.retrying : w.tryAgain}
           </Button>
         ) : null}
         {stage.tone !== "working" ? (
           <Button variant="ghost" onClick={onNew}>
-            Post again with other choices
+            {w.postAgain}
           </Button>
         ) : null}
       </div>

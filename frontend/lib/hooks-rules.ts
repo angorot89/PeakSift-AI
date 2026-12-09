@@ -1,5 +1,11 @@
 // Hook ideas (V1.8), pure rules (no React; unit-tested): which languages to offer and in what
-// order, and how to name an idea's kind and source. The server checks every suggestion.
+// order, and how to name an idea's kind and source. The server checks every suggestion. Names
+// come from the interface catalog (English by default); ideas themselves are never translated.
+
+import { morocco as englishMorocco } from "./i18n/en/morocco.ts";
+
+/** The words hook ideas are named with (the interface's catalog). */
+export type HookWords = typeof englishMorocco.hooks;
 
 export type HookTarget = "original" | "darija_arabic" | "darija_latin" | "arabic" | "french" | "english";
 
@@ -22,49 +28,29 @@ export type HookIdeas = {
   note: "unavailable" | "none_grounded" | "unsupported" | null;
 };
 
-const LABELS: Record<HookTarget, string> = {
-  original: "From your clip",
-  darija_arabic: "Darija · Arabic script",
-  darija_latin: "Darija · Latin letters",
-  arabic: "Arabic",
-  french: "French",
-  english: "English",
-};
-
 /** The language choices, in a sensible order — never forcing Darija: "From your clip" (the
  * original language) always comes first; Darija leads the rest only when the project is in
  * Darija or mixed, or made for Morocco. */
-export function hookTargets(market: string, language: string | null): { key: HookTarget; label: string }[] {
+export function hookTargets(
+  market: string,
+  language: string | null,
+  words: HookWords = englishMorocco.hooks,
+): { key: HookTarget; label: string }[] {
   const darijaFirst = language === "darija" || language === "mixed" || market === "ma";
   const rest: HookTarget[] = darijaFirst
     ? ["darija_arabic", "darija_latin", "french", "arabic", "english"]
     : ["english", "french", "arabic", "darija_arabic", "darija_latin"];
-  return (["original", ...rest] as HookTarget[]).map((key) => ({ key, label: LABELS[key] }));
+  return (["original", ...rest] as HookTarget[]).map((key) => ({ key, label: words.targets[key] }));
 }
 
-const KINDS: Record<HookIdea["kind"], string> = {
-  question: "Question",
-  reaction: "Reaction",
-  curiosity: "Curiosity",
-  story: "Story",
-  lesson: "Lesson",
-  comparison: "Comparison",
-  local_context: "Local context",
-  direct: "Direct statement",
-};
-export const kindLabel = (kind: HookIdea["kind"]) => KINDS[kind] ?? "Idea";
+export const kindLabel = (kind: HookIdea["kind"], words: HookWords = englishMorocco.hooks) => words.kinds[kind] ?? words.idea;
 
-export function methodLabel(idea: HookIdea): string {
-  if (idea.method === "transcript") return "Your clip's own words";
-  if (idea.method === "transliteration") return "Your words in the other script — check the spelling";
-  return "Local AI rewrite of your line — check it says the same";
+export function methodLabel(idea: HookIdea, words: HookWords = englishMorocco.hooks): string {
+  return words.methods[idea.method] ?? words.methods.local_ai;
 }
 
-export function noteText(note: HookIdeas["note"]): string | null {
-  if (note === "unavailable") return "The local assistant isn't available right now, so these are lines from your clip.";
-  if (note === "none_grounded") return "Nothing the local assistant suggested stayed true to your clip, so only your clip's own lines are shown.";
-  if (note === "unsupported") return "PeakSift can't write this language from your clip yet — here are your clip's own lines. Darija comes only from words you said.";
-  return null;
+export function noteText(note: HookIdeas["note"], words: HookWords = englishMorocco.hooks): string | null {
+  return note ? (words.notes[note] ?? null) : null;
 }
 
 /** The HTML lang of an idea (for screen readers and Arabic shaping). */

@@ -1,5 +1,6 @@
 // One summary for a batch of uploads (several files dropped at once): one progress bar and one
-// line of text instead of a row or a toast per file. Failures are still listed one by one.
+// line of text instead of a row or a toast per file (the component words it from these counts).
+// Failures are still listed one by one.
 
 export type BatchState = "uploading" | "processing" | "done" | "existing" | "failed";
 export type BatchItem = { size: number; state: BatchState; progress: number };
@@ -12,10 +13,10 @@ export type BatchSummary = {
   working: boolean;
   /** Overall progress by size, over the files that have not failed (0–100). */
   percent: number;
-  label: string;
+  /** Added (not failed), and of those already in the project (the same file uploaded before). */
+  added: number;
+  existing: number;
 };
-
-const files = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 
 export function batchSummary(items: BatchItem[]): BatchSummary {
   const total = items.length;
@@ -31,9 +32,5 @@ export function batchSummary(items: BatchItem[]): BatchSummary {
   const percent = bytes ? Math.round((sent / bytes) * 100) : 0;
   const working = finished < total;
   const added = total - failed;
-  let label: string;
-  if (working) label = `Adding ${files(total)} · ${finished} of ${total} done`;
-  else if (failed) label = `${added ? `${files(added)} added · ` : ""}${failed} couldn't be added`;
-  else label = `${files(total)} added${existing ? ` (${existing} already in this project)` : ""}`;
-  return { total, finished, failed, working, percent, label };
+  return { total, finished, failed, working, percent, added, existing };
 }

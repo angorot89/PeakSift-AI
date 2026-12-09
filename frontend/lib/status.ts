@@ -1,31 +1,46 @@
 // Human status language (no React): what a creator reads instead of a job's internal state.
 // Waiting · Processing (or the specific step, when that says more) · Ready · Needs attention.
+// Returns a kind; components word it from the `status` catalog.
 
 export type StatusTone = "neutral" | "waiting" | "processing" | "success" | "warning" | "danger" | "accent" | "info";
 
-const PRESENTATION: Record<string, { label: string; tone: StatusTone }> = {
+export type StatusKind =
+  | "waiting"
+  | "processing"
+  | "preparingAudio"
+  | "transcribing"
+  | "readingTranscript"
+  | "findingMoments"
+  | "checking"
+  | "ranking"
+  | "rendering"
+  | "updating"
+  | "ready"
+  | "needsAttention";
+
+const PRESENTATION: Record<string, { kind: StatusKind; tone: StatusTone }> = {
   // waiting for a worker
-  queued: { label: "Waiting", tone: "waiting" },
-  uploaded: { label: "Processing", tone: "processing" },
+  queued: { kind: "waiting", tone: "waiting" },
+  uploaded: { kind: "processing", tone: "processing" },
   // working: the specific step when a creator would recognise it
-  processing_metadata: { label: "Processing", tone: "processing" },
-  extracting_audio: { label: "Preparing audio", tone: "processing" },
-  transcribing: { label: "Transcribing", tone: "processing" },
-  preparing_transcript: { label: "Reading the transcript", tone: "processing" },
-  analyzing: { label: "Finding moments", tone: "processing" },
-  validating: { label: "Checking", tone: "processing" },
-  ranking: { label: "Ranking", tone: "processing" },
-  rendering: { label: "Rendering", tone: "processing" },
-  syncing: { label: "Updating", tone: "processing" },
+  processing_metadata: { kind: "processing", tone: "processing" },
+  extracting_audio: { kind: "preparingAudio", tone: "processing" },
+  transcribing: { kind: "transcribing", tone: "processing" },
+  preparing_transcript: { kind: "readingTranscript", tone: "processing" },
+  analyzing: { kind: "findingMoments", tone: "processing" },
+  validating: { kind: "checking", tone: "processing" },
+  ranking: { kind: "ranking", tone: "processing" },
+  rendering: { kind: "rendering", tone: "processing" },
+  syncing: { kind: "updating", tone: "processing" },
   // done
-  ready: { label: "Ready", tone: "success" },
-  completed: { label: "Ready", tone: "success" },
+  ready: { kind: "ready", tone: "success" },
+  completed: { kind: "ready", tone: "success" },
   // needs the creator
-  failed: { label: "Needs attention", tone: "danger" },
+  failed: { kind: "needsAttention", tone: "danger" },
 };
 
-/** The label and tone of an internal status; a job that stopped reporting needs attention. */
-export function humanStatus(status: string, stale = false): { label: string; tone: StatusTone } {
-  if (stale) return { label: "Needs attention", tone: "warning" };
-  return PRESENTATION[status] ?? { label: "Processing", tone: "processing" };
+/** The kind and tone of an internal status; a job that stopped reporting needs attention. */
+export function humanStatus(status: string, stale = false): { kind: StatusKind; tone: StatusTone } {
+  if (stale) return { kind: "needsAttention", tone: "warning" };
+  return PRESENTATION[status] ?? { kind: "processing", tone: "processing" };
 }

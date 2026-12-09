@@ -2,18 +2,20 @@
 
 import { Download, Play, RotateCcw, Smartphone } from "lucide-react";
 import { buttonClasses } from "@/components/ui/button-styles";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/progress";
 import { StatusPill } from "@/components/ui/status-pill";
-import { describeEdit, editContentUrl, editDownloadUrl, isEditActive, layoutLabel, type ClipEdit } from "@/lib/edits";
+import { describeEdit, editContentUrl, editDownloadUrl, isEditActive, layoutName, type ClipEdit } from "@/lib/edits";
 import { formatDateTime, formatDuration } from "@/lib/format";
 import { summaryChanges, versionNumbers } from "@/lib/version-diff";
 
 function VersionStatus({ edit }: { edit: ClipEdit }) {
-  if (edit.status === "ready") return <StatusPill tone="success">Ready</StatusPill>;
-  if (edit.status === "failed") return <StatusPill tone="danger">Failed</StatusPill>;
-  if (edit.is_stale) return <StatusPill tone="warning">Stalled</StatusPill>;
-  const stage = edit.status === "queued" ? "Queued" : edit.status === "validating" ? "Validating" : "Rendering";
+  const words = useMessages().editor.versions;
+  if (edit.status === "ready") return <StatusPill tone="success">{words.ready}</StatusPill>;
+  if (edit.status === "failed") return <StatusPill tone="danger">{words.failed}</StatusPill>;
+  if (edit.is_stale) return <StatusPill tone="warning">{words.stalled}</StatusPill>;
+  const stage = edit.status === "queued" ? words.queued : edit.status === "validating" ? words.validating : words.rendering;
   return (
     <StatusPill tone="processing">
       {stage}
@@ -26,13 +28,14 @@ function VersionStatus({ edit }: { edit: ClipEdit }) {
  * version has different settings, so one with the same summary changed details (timing, text,
  * positions) that the summary does not name. */
 function Changes({ added, removed, first }: { added: string[]; removed: string[]; first: boolean }) {
+  const words = useMessages().editor.versions;
   if (first) return null;
-  if (!added.length && !removed.length) return <p className="mt-1 text-xs text-subtle">Same tools, adjusted details</p>;
+  if (!added.length && !removed.length) return <p className="mt-1 text-xs text-subtle">{words.sameTools}</p>;
   return (
     <p className="mt-1 text-xs text-pretty text-accent-soft">
-      {added.length ? `New: ${added.join(", ")}` : ""}
+      {added.length ? words.added(added.join(", ")) : ""}
       {added.length && removed.length ? " · " : ""}
-      {removed.length ? `Removed: ${removed.join(", ")}` : ""}
+      {removed.length ? words.removed(removed.join(", ")) : ""}
     </p>
   );
 }
@@ -59,22 +62,24 @@ export function VersionList({
   onRetry: (edit: ClipEdit) => void;
   retryingId: string | null;
 }) {
+  const messages = useMessages().editor;
+  const words = messages.versions;
   const numbers = versionNumbers(edits.length, total);
   return (
-    <ul className="space-y-2" aria-label="Versions">
+    <ul className="space-y-2" aria-label={words.list}>
       {edits.map((edit, index) => {
         const ready = edit.status === "ready";
         const stuck = edit.status === "failed" || (isEditActive(edit.status) && edit.is_stale);
         const selected = selectedId === edit.id;
-        const summary = describeEdit(edit);
+        const summary = describeEdit(edit, messages);
         const before = edits[index + 1];
-        const changes = summaryChanges(summary, before ? describeEdit(before) : null);
+        const changes = summaryChanges(summary, before ? describeEdit(before, messages) : null);
         const settings = summary.split(" · ").slice(1).join(" · ");
-        const name = `version ${numbers[index]}, ${summary}`;
+        const name = words.name(numbers[index], summary);
         return (
           <li
             key={edit.id}
-            aria-label={`Version ${numbers[index]}: ${summary}`}
+            aria-label={words.label(numbers[index], summary)}
             className={`flex items-center gap-3 rounded-block border p-2.5 transition-colors ${
               selected ? "border-accent/60 bg-accent/[0.05]" : "border-border bg-surface-2/50"
             }`}
@@ -97,8 +102,8 @@ export function VersionList({
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-foreground">
-                Version {numbers[index]}
-                <span className="font-normal text-muted"> · {layoutLabel(edit.layout)}</span>
+                {words.version(numbers[index])}
+                <span className="font-normal text-muted"> · {layoutName(edit.layout, messages)}</span>
               </p>
               <p className="line-clamp-2 text-xs text-muted" title={settings}>
                 {settings}
@@ -120,24 +125,24 @@ export function VersionList({
                     size="sm"
                     onClick={() => onSelect(edit)}
                     aria-pressed={selected}
-                    aria-label={`Play ${name}`}
+                    aria-label={words.playLabel(name)}
                   >
                     <Play aria-hidden="true" />
-                    <span className="hidden sm:inline">{selected ? "Playing" : "Play"}</span>
+                    <span className="hidden sm:inline">{selected ? words.playing : words.play}</span>
                   </Button>
                   <a
                     href={editDownloadUrl(edit.id)}
                     download
                     className={buttonClasses("ghost", "sm", "px-2")}
-                    aria-label={`Download ${name}`}
+                    aria-label={words.downloadLabel(name)}
                   >
                     <Download aria-hidden="true" />
                   </a>
                 </>
               ) : stuck ? (
-                <Button variant="secondary" size="sm" onClick={() => onRetry(edit)} disabled={retryingId === edit.id} aria-label={`Retry ${name}`}>
+                <Button variant="secondary" size="sm" onClick={() => onRetry(edit)} disabled={retryingId === edit.id} aria-label={words.retryLabel(name)}>
                   <RotateCcw aria-hidden="true" />
-                  {retryingId === edit.id ? "Retrying…" : "Retry"}
+                  {retryingId === edit.id ? words.retrying : words.retry}
                 </Button>
               ) : null}
             </div>

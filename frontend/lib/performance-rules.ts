@@ -1,5 +1,13 @@
 // Pure helpers for performance analytics (no React, no fetch): types, honest formatting
-// (null is "not reported", never 0) and the copy for access states and OAuth outcomes.
+// (null is "not reported", never 0) and the copy for access states and OAuth outcomes. Words come
+// from the interface catalog (English by default); numbers and days follow the interface language.
+
+import { currentFormatLocale } from "./format.ts";
+import { analytics as englishAnalytics } from "./i18n/en/analytics.ts";
+
+/** The words these rules use (the interface catalog's `analytics.rules`). */
+export type RuleWords = typeof englishAnalytics.rules;
+const EN = englishAnalytics.rules;
 
 export type AnalyticsAccess = {
   enabled: boolean;
@@ -111,68 +119,64 @@ export function accessState(access: AnalyticsAccess): AccessState {
   return "ready";
 }
 
-const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
-const whole = new Intl.NumberFormat("en");
-
 /** "—" for not reported (never "0"); compact from 10,000 up. */
 export function metric(value: number | null | undefined): string {
   if (value === null || value === undefined) return "—";
-  return Math.abs(value) >= 10_000 ? compact.format(value) : whole.format(value);
+  const locale = currentFormatLocale();
+  return Math.abs(value) >= 10_000
+    ? new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).format(value)
+    : new Intl.NumberFormat(locale).format(value);
 }
 
+const fixed = (value: number, digits: number) =>
+  new Intl.NumberFormat(currentFormatLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+
 export function percent(value: number | null | undefined): string {
-  return value === null || value === undefined ? "—" : `${value.toFixed(1)}%`;
+  return value === null || value === undefined
+    ? "—"
+    : new Intl.NumberFormat(currentFormatLocale(), { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value / 100);
 }
 
 export function seconds(value: number | null | undefined): string {
-  return value === null || value === undefined ? "—" : `${value.toFixed(1)} s`;
+  return value === null || value === undefined ? "—" : `${fixed(value, 1)}\u00a0s`;
 }
 
 /** "2026-10-20" → "Oct 20" (a reporting day; no timezone shift). */
 export function reportingDay(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en", {
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(currentFormatLocale(), {
     month: "short", day: "numeric", timeZone: "UTC",
   });
 }
 
-export function viewDefinition(version: string): string {
-  if (version === "youtube_views_2026_08") return "Views counted from playback start (since Aug 27, 2026)";
-  if (version === "youtube_views_2025_03") return "Shorts views count starts and replays (Mar 31, 2025 – Aug 26, 2026)";
-  return "Earlier YouTube view definition";
+export function viewDefinition(version: string, words: RuleWords = EN): string {
+  if (version === "youtube_views_2026_08") return words.viewDefinitions.current;
+  if (version === "youtube_views_2025_03") return words.viewDefinitions.shorts2025;
+  return words.viewDefinitions.earlier;
 }
 
-export function syncLabel(sync: SyncInfo | null): string | null {
+export function syncLabel(sync: SyncInfo | null, words: RuleWords = EN): string | null {
   if (!sync) return null;
-  if (sync.status === "queued" || sync.status === "syncing") return "Refreshing…";
-  if (sync.status === "failed") return sync.error_message ?? "The last refresh failed";
+  if (sync.status === "queued" || sync.status === "syncing") return words.refreshing;
+  if (sync.status === "failed") return sync.error_message ?? words.refreshFailed;
   return null;
 }
 
 /** What the analytics OAuth callback reported (``?analytics=…``), or null. */
 export function analyticsOutcome(
   params: URLSearchParams,
+  words: RuleWords = EN,
 ): { ok: boolean; title: string; message: string } | null {
   const outcome = params.get("analytics");
   if (outcome === "connected") {
-    return { ok: true, title: "Analytics connected", message: "Analytics access is connected. Metrics for your PeakSift uploads will appear as YouTube processes them (usually 2–3 days)." };
+    return { ok: true, title: words.outcome.connectedTitle, message: words.outcome.connectedText };
   }
   if (outcome !== "error") return null;
-  const reasons: Record<string, string> = {
-    analytics_not_granted: "Both read-only permissions are needed to show metrics. Nothing changed: publishing keeps working as before.",
-    insufficient_scope: "Upload permission was unticked, so nothing changed. Connect analytics again and keep upload allowed.",
-    denied: "You declined on Google's consent screen. Nothing changed: publishing keeps working as before.",
-    invalid_state: "That link was not valid for this account. Start again from here.",
-    expired: "That took too long. Start again from here.",
-    signin_required: "Sign in to PeakSift, then try again.",
-    missing_refresh_token: "Google did not grant lasting access. Try again.",
-    exchange_failed: "Google could not complete the request. Try again.",
-    disabled: "Analytics is not enabled on this server.",
-  };
+  const reason = params.get("reason") ?? "";
   return {
     ok: false,
-    title: "Analytics not connected",
-    message: reasons[params.get("reason") ?? ""] ?? "Analytics access was not connected. Try again.",
+    title: words.outcome.notConnectedTitle,
+    message: (Object.hasOwn(words.outcome.reasons, reason) ? words.outcome.reasons[reason] : null) ?? words.outcome.fallback,
   };
 }
 
@@ -190,37 +194,32 @@ export function niceMax(values: (number | null)[]): number {
   return 10 * exponent;
 }
 
-export const WINDOW_LABELS: Record<PerformanceWindow["key"], string> = {
-  day_1: "Day of publication",
-  day_3: "First 3 days",
-  day_7: "First 7 days",
-};
+/** English window names (kept for callers without the interface catalog). */
+export const WINDOW_LABELS: Record<PerformanceWindow["key"], string> = EN.windows;
 
 /** A window in words: its figure when complete, otherwise why there is none (never 0). */
-export function windowSummary(w: PerformanceWindow | undefined): string {
-  if (!w) return "Not synced yet";
-  if (w.status === "open") return `Still being processed (${w.days_reported} of ${w.days_expected} days so far)`;
-  if (w.status === "incomplete") return "Not every day was reported, so it is not compared";
-  return `${metric(w.engaged_views)} engaged views`;
+export function windowSummary(w: PerformanceWindow | undefined, words: RuleWords = EN): string {
+  if (!w) return words.notSynced;
+  if (w.status === "open") return words.stillProcessing(w.days_reported, w.days_expected);
+  if (w.status === "incomplete") return words.notCompared;
+  return words.engagedViews(metric(w.engaged_views));
 }
 
 /** "1.4× your usual" style wording; observational, never a verdict or a prediction. */
-export function positionText(p: Position): string {
-  const where = { above: "above your usual", near: "near your usual", below: "below your usual" }[p.label];
+export function positionText(p: Position, words: RuleWords = EN): string {
+  const where = words.positions[p.label];
   // Two decimals below 2× so a "near" 0.85× never reads as 0.8×.
-  const ratio = p.ratio === null ? "" : ` (${p.ratio.toFixed(p.ratio < 2 ? 2 : 1)}× your median)`;
+  const ratio = p.ratio === null ? "" : words.ratio(fixed(p.ratio, p.ratio < 2 ? 2 : 1));
   return `${where}${ratio}`;
 }
 
 /** The creator's own usual short, or why there is no reliable pattern yet. */
-export function baselineText(b: Baseline | undefined): string {
-  if (!b) return "No reliable pattern yet.";
-  if (!b.reliable) {
-    return `No reliable pattern yet: ${b.sample_size} of ${b.minimum_sample} shorts have a complete first week.`;
-  }
-  const value = b.metric === "average_view_percentage" ? percent(b.median) : metric(b.median);
-  const what = b.metric === "average_view_percentage" ? "viewed on average" : "engaged views";
-  return `${value} ${what} in the first week (median of your ${b.sample_size} comparable shorts)`;
+export function baselineText(b: Baseline | undefined, words: RuleWords = EN): string {
+  if (!b) return words.noPattern;
+  if (!b.reliable) return words.notEnoughWeeks(b.sample_size, b.minimum_sample);
+  return b.metric === "average_view_percentage"
+    ? words.baselineViewed(percent(b.median), b.sample_size)
+    : words.baselineEngaged(metric(b.median), b.sample_size);
 }
 
 export type Insight = {
@@ -257,16 +256,15 @@ export type Insights = {
 };
 
 /** What to say when there are no visible patterns (never a fake insight). */
-export function insightsEmptyText(data: Insights): string {
-  if (data.status === "insufficient") {
-    return `No reliable pattern yet: ${data.sample_size} of ${data.minimum_sample} shorts have a complete first week to compare.`;
-  }
-  return `No clear pattern in your recent uploads: nothing passed the checks across ${data.sample_size} comparable shorts.`;
+export function insightsEmptyText(data: Insights, words: RuleWords = EN): string {
+  if (data.status === "insufficient") return words.insightsInsufficient(data.sample_size, data.minimum_sample);
+  return words.insightsNone(data.sample_size);
 }
 
-export function confidenceText(insight: Insight): string {
-  const basis = `${insight.group_size} vs ${insight.comparison_size} shorts`;
-  return insight.confidence === "moderate" ? `Moderate confidence · ${basis}` : `Limited evidence · ${basis}`;
+export function confidenceText(insight: Insight, words: RuleWords = EN): string {
+  return insight.confidence === "moderate"
+    ? words.moderate(insight.group_size, insight.comparison_size)
+    : words.limited(insight.group_size, insight.comparison_size);
 }
 
 export type Total = { value: number | null; reported: number; of: number };
@@ -287,12 +285,12 @@ export function summaryTotals(videos: VideoPerformance[]) {
 }
 
 /** "from 3 of 5 Shorts" when a total does not cover every Short; null when it does (or none). */
-export function coverage(t: Total): string | null {
-  return t.reported > 0 && t.reported < t.of ? `from ${t.reported} of ${t.of} Shorts` : null;
+export function coverage(t: Total, words: RuleWords = EN): string | null {
+  return t.reported > 0 && t.reported < t.of ? words.coverage(t.reported, t.of) : null;
 }
 
 /** "Analytics updated through Oct 20": the newest day YouTube has processed for any Short. */
-export function freshness(videos: VideoPerformance[]): string | null {
+export function freshness(videos: VideoPerformance[], words: RuleWords = EN): string | null {
   const days = videos.map((v) => v.processed_through).filter((d): d is string => !!d).sort();
-  return days.length ? `Analytics updated through ${reportingDay(days[days.length - 1])}` : null;
+  return days.length ? words.freshness(reportingDay(days[days.length - 1])) : null;
 }

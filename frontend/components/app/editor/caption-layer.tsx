@@ -10,6 +10,7 @@ import {
   type RefObject,
 } from "react";
 import { captionFontFamily } from "@/components/app/editor/caption-fonts";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { BIG_WORD_SCALE } from "@/lib/caption-look";
 import { cueAt, parseState, spokenCount, stateAt, type PreviewCue } from "@/lib/caption-timing";
 import type { CaptionStyles, DynamicPreset, HookPosition, HookStyle, PresetSpec } from "@/lib/captions";
@@ -215,6 +216,7 @@ export function CaptionLayer({
   /** The creator's caption size (caption extras); 1 is the preset's own size. */
   sizeScale?: number;
 }) {
+  const captionWords = useMessages().editor.captions;
   const [state, setState] = useState("");
   const [spoken, setSpoken] = useState(Number.POSITIVE_INFINITY);
   const [hookOn, setHookOn] = useState(false);
@@ -253,7 +255,7 @@ export function CaptionLayer({
           }}
         >
           <span className="absolute -bottom-[1px] left-1/2 -translate-x-1/2 translate-y-full rounded-sm bg-black/70 px-1.5 py-px text-[9px] font-medium tracking-wide text-white uppercase">
-            Safe area
+            {captionWords.safeArea}
           </span>
         </div>
       ) : null}
@@ -313,10 +315,11 @@ export function CaptionLayer({
 
 /** A miniature, static sample of a preset for its card: one line, the middle word emphasised. */
 export function PresetSample({ spec, preset }: { spec: CaptionStyles; preset: DynamicPreset }) {
+  const sample = useMessages().editor.captions;
   const look = spec.presets.find((p) => p.name === preset);
   if (!look) return null;
   const arabic = look.scripts[0] === "arabic";
-  const words = look.one_word ? ["every"] : arabic ? ["قل", "كل", "كلمة"] : ["say", "every", "word"];
+  const words = look.one_word ? [sample.sampleEvery] : arabic ? ["قل", "كل", "كلمة"] : [sample.sampleSay, sample.sampleEvery, sample.sampleWord];
   const scale = look.one_word ? 0.11 : 0.16; // of the 1920 canvas: readable inside a card
   const css = textCss(look, spec);
   const px = (value: number) => `${Math.max(1, value * scale).toFixed(1)}px`;

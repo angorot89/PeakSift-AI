@@ -6,11 +6,13 @@ import { useParams, usePathname } from "next/navigation";
 import { createContext, type ReactNode, useCallback, useContext, useState } from "react";
 import { DeleteProjectDialog } from "@/components/app/delete-project";
 import { ShellSearch } from "@/components/app/shell-search";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { ButtonLink } from "@/components/ui/button-link";
 import { Menu } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
+import { formatDate } from "@/lib/format";
 import { PROJECT_SECTIONS, projectHref, projectLocation } from "@/lib/navigation";
 import { getProject, isProjectId, type Project } from "@/lib/projects";
 import { useApi } from "@/lib/use-api";
@@ -27,10 +29,11 @@ export function useProject(): ProjectContextValue {
 
 /** The project's sections as tabs: always visible, so the creator knows where they are. */
 function ProjectTabs({ projectId, compact }: { projectId: string; compact: boolean }) {
+  const words = useMessages().project.frame;
   const pathname = usePathname();
   const location = projectLocation(pathname);
   return (
-    <nav aria-label="Project sections" className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
+    <nav aria-label={words.sections} className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
       <ul className={`flex min-w-max gap-1 ${compact ? "" : "border-b border-border"}`}>
         {PROJECT_SECTIONS.map((section) => {
           const active = location?.section === section.key;
@@ -44,7 +47,7 @@ function ProjectTabs({ projectId, compact }: { projectId: string; compact: boole
                   active ? "font-medium text-foreground" : "text-muted hover:text-foreground"
                 }`}
               >
-                {section.label}
+                {words.sectionNames[section.key]}
                 {active ? (
                   <span aria-hidden="true" className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-accent" />
                 ) : null}
@@ -62,6 +65,7 @@ function ProjectTabs({ projectId, compact }: { projectId: string; compact: boole
  * Edit) the header is compact so the work keeps the space; the clip page has its own title.
  */
 export function ProjectFrame({ children }: { children: ReactNode }) {
+  const words = useMessages().project.frame;
   const { id } = useParams<{ id: string }>();
   const pathname = usePathname();
   const validId = isProjectId(id);
@@ -75,7 +79,7 @@ export function ProjectFrame({ children }: { children: ReactNode }) {
 
   if (loading && !project) {
     return (
-      <div role="status" aria-label="Loading project">
+      <div role="status" aria-label={words.loading}>
         <Skeleton className="mb-4 h-8 w-64" />
         <Skeleton className="mb-8 h-11 w-full max-w-lg" />
         <Skeleton className="h-72 w-full rounded-card" />
@@ -87,16 +91,16 @@ export function ProjectFrame({ children }: { children: ReactNode }) {
     return notFound ? (
       <EmptyState
         icon={FolderX}
-        title="Project not found"
-        description="This project does not exist or you do not have access to it."
+        title={words.notFound}
+        description={words.notFoundText}
         action={
           <ButtonLink href="/projects" variant="secondary">
-            Back to projects
+            {words.backToProjects}
           </ButtonLink>
         }
       />
     ) : (
-      <ErrorState title="Project could not be loaded" message={error ?? "Project unavailable."} onRetry={reload} />
+      <ErrorState title={words.loadFailed} message={error ?? words.unavailable} onRetry={reload} />
     );
   }
 
@@ -118,22 +122,22 @@ export function ProjectFrame({ children }: { children: ReactNode }) {
             <div className="min-w-0">
               <Link
                 href="/projects"
-                className="-ml-1 mb-1 inline-flex min-h-11 items-center gap-1 rounded-md px-1 text-sm text-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="-ms-1 mb-1 inline-flex min-h-11 items-center gap-1 rounded-md px-1 text-sm text-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 <ChevronLeft aria-hidden="true" className="size-4" />
-                All projects
+                {words.allProjects}
               </Link>
               <h1 className="text-page text-balance break-words">{project.name}</h1>
               <p className="mt-1.5 text-sm text-muted">
-                Project workspace · created {new Date(project.created_at).toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" })}
+                {words.created(formatDate(project.created_at))}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <ShellSearch />
               <Menu
-                label="Project actions"
+                label={words.actions}
                 trigger={<MoreHorizontal aria-hidden="true" />}
-                items={[{ label: "Delete project…", icon: Trash2, tone: "danger", onSelect: () => setDeleting(true) }]}
+                items={[{ label: words.delete, icon: Trash2, tone: "danger", onSelect: () => setDeleting(true) }]}
               />
             </div>
           </div>

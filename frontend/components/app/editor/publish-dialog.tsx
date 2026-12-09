@@ -1,8 +1,10 @@
 "use client";
 
+import { formatBytes } from "@/lib/format";
 import { CalendarClock, CheckCircle2, CirclePlay, ExternalLink, RotateCcw, Send } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { ScheduledPost } from "@/components/app/schedule/scheduled-post";
 import { InstagramPublish } from "@/components/app/instagram/instagram-publish";
 import { TikTokPublish } from "@/components/app/tiktok/tiktok-publish";
@@ -43,12 +45,7 @@ import { fromLocalInput, suggestedTime, timeProblem, toLocalInput } from "@/lib/
 import { useApi } from "@/lib/use-api";
 import { usePolling } from "@/lib/use-polling";
 
-const STEPS: { key: string; label: string }[] = [
-  { key: "preparing", label: "Prepare" },
-  { key: "uploading", label: "Upload" },
-  { key: "uploaded", label: "Uploaded" },
-  { key: "published", label: "Published" },
-];
+const STEPS = ["preparing", "uploading", "uploaded", "published"] as const;
 const STEP_INDEX: Record<string, number> = {
   queued: 0, preparing: 0, uploading: 1, uploaded: 2, processing: 2, published: 3,
 };
@@ -64,14 +61,15 @@ export function PublishToYouTube({
   /** Where to come back to after connecting YouTube (the page this dialog is on). */
   returnTo?: string;
 }) {
+  const w = useMessages().publishing.dialog;
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button variant="secondary" onClick={() => setOpen(true)} aria-haspopup="dialog">
         <CirclePlay aria-hidden="true" />
-        Publish to YouTube
+        {w.publishToYouTube}
       </Button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Publish" description={editName}>
+      <Dialog open={open} onClose={() => setOpen(false)} title={w.title} description={editName}>
         <PublishBody editId={editId} onClose={() => setOpen(false)} returnTo={returnTo} />
       </Dialog>
     </>
@@ -97,6 +95,7 @@ export function PublishBody(props: {
   /** Start on this platform instead of YouTube. */
   initialPlatform?: PlatformKey;
 }) {
+  const w = useMessages().publishing.dialog;
   const { data } = useApi(getPlatforms);
   const [chosen, setChosen] = useState<PlatformKey | null>(props.initialPlatform ?? null);
   const offered = (data ?? []).filter((platform) => platform.enabled);
@@ -107,7 +106,7 @@ export function PublishBody(props: {
     <div className="space-y-5">
       {offered.length > 1 ? (
         <SegmentedControl
-          label="Where to publish"
+          label={w.whereToPublish}
           value={platform}
           onChange={setChosen}
           options={offered.map((item) => ({ value: item.key, label: item.label }))}
@@ -144,6 +143,8 @@ function YouTubePublishBody({
   initialWhen?: string;
   onPosted?: (job: PublishJob) => void;
 }) {
+  const words = useMessages().publishing;
+  const w = words.youtube;
   const [panel, setPanel] = useState<PublishPanel | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [job, setJob] = useState<PublishJob | null>(null);
@@ -166,18 +167,18 @@ function YouTubePublishBody({
     };
   }, [editId]);
 
-  if (loadError) return <InlineAlert title="Publishing is unavailable">{loadError}</InlineAlert>;
+  if (loadError) return <InlineAlert title={w.unavailable}>{loadError}</InlineAlert>;
   if (!panel) {
     return (
       <div role="status" className="flex items-center gap-2 text-sm text-muted">
-        <Spinner /> Loading…
+        <Spinner /> {words.loading}
       </div>
     );
   }
   if (!panel.enabled) {
     return (
-      <InlineAlert tone="info" title="Publishing is not enabled on this server">
-        Download the short and upload it yourself in the meantime.
+      <InlineAlert tone="info" title={w.notEnabledTitle}>
+        {w.notEnabledText}
       </InlineAlert>
     );
   }
@@ -186,25 +187,23 @@ function YouTubePublishBody({
     return (
       <InlineAlert
         tone="info"
-        title={reconnect ? "Reconnect your YouTube account" : "Connect a YouTube account"}
+        title={reconnect ? w.reconnectTitle : w.connectTitle}
         action={
           returnTo ? (
             <ConnectButton returnTo={returnTo} reconnect={reconnect} />
           ) : (
-            <ButtonLink href="/settings#youtube">{reconnect ? "Reconnect" : "Connect"} in Settings</ButtonLink>
+            <ButtonLink href="/settings#youtube">{reconnect ? words.reconnectInSettings : words.connectInSettings}</ButtonLink>
           )
         }
       >
-        {reconnect
-          ? "Google no longer accepts PeakSift's access (it was removed or expired)."
-          : "PeakSift needs permission to upload to your channel. It asks for upload access only."}
+        {reconnect ? w.reconnectText : w.connectText}
       </InlineAlert>
     );
   }
   if (!panel.edit_ready) {
     return (
-      <InlineAlert tone="info" title="This short is not ready">
-        Render it first; only a finished short can be published.
+      <InlineAlert tone="info" title={w.notReadyTitle}>
+        {w.notReadyText}
       </InlineAlert>
     );
   }
@@ -213,9 +212,9 @@ function YouTubePublishBody({
       <div className="space-y-4">
         <ScheduledPost job={job} onChange={setJob} onCancelled={() => setJob(null)} />
         <p className="text-small text-muted">
-          It goes out with the title, description and visibility you reviewed.{" "}
+          {w.scheduledNote}{" "}
           <Link href="/schedule" className="text-accent-soft underline underline-offset-2 hover:text-foreground">
-            Open the schedule
+            {words.openSchedule}
           </Link>
         </p>
       </div>
@@ -237,6 +236,7 @@ function YouTubePublishBody({
 
 /** Opens Google's consent; afterwards the browser comes back to `returnTo`. */
 function ConnectButton({ returnTo, reconnect }: { returnTo: string; reconnect: boolean }) {
+  const w = useMessages().publishing.youtube;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -254,7 +254,7 @@ function ConnectButton({ returnTo, reconnect }: { returnTo: string; reconnect: b
         }}
         disabled={busy}
       >
-        {busy ? "Opening Google…" : reconnect ? "Reconnect YouTube" : "Connect YouTube"}
+        {busy ? w.openingGoogle : reconnect ? w.reconnect : w.connect}
       </Button>
       <FormError>{error}</FormError>
     </div>
@@ -272,6 +272,9 @@ function PublishForm({
   onPublished: (job: PublishJob) => void;
   initialWhen?: string;
 }) {
+  const m = useMessages();
+  const words = m.publishing;
+  const w = words.youtube;
   const id = useId();
   const [title, setTitle] = useState(panel.defaults.title);
   const [description, setDescription] = useState(panel.defaults.description);
@@ -285,8 +288,8 @@ function PublishForm({
   const [when, setWhen] = useState(() => initialWhen ?? toLocalInput(suggestedTime(new Date())));
 
   const metadata = { title, description, tags: parseTags(tagText), privacy, made_for_kids: madeForKids };
-  const problems = metadataProblems(metadata);
-  const whenProblem = later ? timeProblem(when, new Date()) : null;
+  const problems = metadataProblems(metadata, words);
+  const whenProblem = later ? timeProblem(when, new Date(), m.schedule) : null;
   const valid = Object.keys(problems).length === 0 && !whenProblem;
 
   async function submit(event: FormEvent) {
@@ -313,7 +316,7 @@ function PublishForm({
     <form onSubmit={submit} className="space-y-5" noValidate>
       <div className="space-y-1.5">
         <div className="flex items-baseline justify-between gap-2">
-          <label htmlFor={`${id}-title`} className="text-sm font-medium">Title</label>
+          <label htmlFor={`${id}-title`} className="text-sm font-medium">{w.title}</label>
           {counter(`${characters(title.trim())} / ${TITLE_MAX}`, !problems.title)}
         </div>
         <input
@@ -329,8 +332,8 @@ function PublishForm({
 
       <div className="space-y-1.5">
         <div className="flex items-baseline justify-between gap-2">
-          <label htmlFor={`${id}-description`} className="text-sm font-medium">Description</label>
-          {counter(`${bytes(description.trim())} / ${DESCRIPTION_MAX_BYTES} bytes`, !problems.description)}
+          <label htmlFor={`${id}-description`} className="text-sm font-medium">{w.description}</label>
+          {counter(w.bytes(bytes(description.trim()), DESCRIPTION_MAX_BYTES), !problems.description)}
         </div>
         <textarea
           id={`${id}-description`}
@@ -349,7 +352,7 @@ function PublishForm({
       <div className="space-y-1.5">
         <div className="flex items-baseline justify-between gap-2">
           <label htmlFor={`${id}-tags`} className="text-sm font-medium">
-            Tags <span className="font-normal text-muted">(comma-separated, optional)</span>
+            {w.tags} <span className="font-normal text-muted">{w.tagsHint}</span>
           </label>
           {counter(`${tagsLength(metadata.tags)} / ${TAGS_MAX}`, !problems.tags)}
         </div>
@@ -365,7 +368,7 @@ function PublishForm({
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Visibility</legend>
+        <legend className="text-sm font-medium">{w.visibility}</legend>
         <div className="grid gap-2 sm:grid-cols-3">
           {(["private", "unlisted", "public"] as const).map((option) => (
             <label
@@ -380,16 +383,16 @@ function PublishForm({
                 onChange={() => setPrivacy(option)}
                 className="accent-[var(--color-accent)]"
               />
-              {privacyLabel(option)}
-              {option === "private" ? <span className="text-xs text-muted">(default)</span> : null}
+              {privacyLabel(option, words)}
+              {option === "private" ? <span className="text-xs text-muted">{w.default}</span> : null}
             </label>
           ))}
         </div>
       </fieldset>
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Audience</legend>
-        <p className="text-xs text-muted">YouTube requires you to say whether the video is made for kids.</p>
+        <legend className="text-sm font-medium">{w.audience}</legend>
+        <p className="text-xs text-muted">{w.audienceHint}</p>
         <div className="grid gap-2 sm:grid-cols-2">
           {[false, true].map((value) => (
             <label
@@ -403,14 +406,14 @@ function PublishForm({
                 onChange={() => setMadeForKids(value)}
                 className="accent-[var(--color-accent)]"
               />
-              {value ? "Yes, it's made for kids" : "No, it's not made for kids"}
+              {value ? w.forKids : w.notForKids}
             </label>
           ))}
         </div>
       </fieldset>
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">When</legend>
+        <legend className="text-sm font-medium">{words.when}</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {[false, true].map((value) => (
             <label
@@ -424,14 +427,14 @@ function PublishForm({
                 onChange={() => setLater(value)}
                 className="accent-[var(--color-accent)]"
               />
-              {value ? "Schedule for later" : "Publish now"}
+              {value ? words.scheduleLater : w.publishNow}
             </label>
           ))}
         </div>
         {later ? (
           <div className="space-y-1.5">
             <label htmlFor={`${id}-when-time`} className="block text-xs text-muted">
-              Date and time, in your local time
+              {words.dateTime}
             </label>
             <input
               id={`${id}-when-time`}
@@ -447,25 +450,16 @@ function PublishForm({
         ) : null}
       </fieldset>
 
-      <InlineAlert tone="info" title="Before you publish">
-        The short goes to your connected channel with this title, description and visibility. Google keeps videos
-        uploaded through apps it has not yet verified <strong className="font-medium text-foreground">private</strong>,
-        whatever visibility you choose, until the app is verified. PeakSift cannot edit or delete the video afterwards —
-        use YouTube Studio for that.
+      <InlineAlert tone="info" title={w.beforeTitle}>
+        {w.beforeStart}
+        <strong className="font-medium text-foreground">{w.beforePrivate}</strong>
+        {w.beforeEnd}
       </InlineAlert>
 
       <FormError>{error}</FormError>
       <Button type="submit" disabled={!valid || busy} className="w-full sm:w-auto">
         {later ? <CalendarClock aria-hidden="true" /> : <Send aria-hidden="true" />}
-        {busy
-          ? later
-            ? "Scheduling…"
-            : "Starting…"
-          : later
-            ? `Schedule ${privacyLabel(privacy).toLowerCase()} post`
-            : privacy === "private"
-              ? "Publish privately"
-              : `Publish as ${privacyLabel(privacy).toLowerCase()}`}
+        {busy ? (later ? words.scheduling : words.starting) : later ? w.schedule[privacy] : w.publish[privacy]}
       </Button>
     </form>
   );
@@ -482,6 +476,9 @@ function JobProgress({
   onClose: () => void;
   onNew: () => void;
 }) {
+  const m = useMessages();
+  const words = m.publishing;
+  const w = words.youtube;
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const refresh = useCallback(async () => {
@@ -511,17 +508,17 @@ function JobProgress({
 
   return (
     <div className="space-y-5">
-      <ol className="grid grid-cols-4 gap-2" aria-label="Publishing steps">
+      <ol className="grid grid-cols-4 gap-2" aria-label={w.stepsLabel}>
         {STEPS.map((step, index) => {
           const state = index < reached || (done && index === reached) ? "done" : index === reached ? "current" : "todo";
           return (
-            <li key={step.key} className="space-y-1.5 text-center" aria-current={state === "current" ? "step" : undefined}>
+            <li key={step} className="space-y-1.5 text-center" aria-current={state === "current" ? "step" : undefined}>
               <span
                 className={`block h-1.5 rounded-full ${
                   state === "done" ? "bg-emerald-400" : state === "current" ? "bg-accent" : "bg-white/10"
                 }`}
               />
-              <span className={`block text-xs ${state === "todo" ? "text-subtle" : "text-foreground"}`}>{step.label}</span>
+              <span className={`block text-xs ${state === "todo" ? "text-subtle" : "text-foreground"}`}>{w.steps[step]}</span>
             </li>
           );
         })}
@@ -530,36 +527,33 @@ function JobProgress({
       <div role="status" aria-live="polite" className="space-y-3">
         <p className="flex items-center gap-2 text-sm font-medium">
           {done ? <CheckCircle2 aria-hidden="true" className="size-4 text-emerald-300" /> : isActive(job) ? <Spinner /> : null}
-          {stageLabel(job)}
+          {stageLabel(job, words)}
         </p>
         {job.status === "uploading" && job.bytes_total ? (
-          <ProgressBar value={job.progress_percent} label={`Uploaded ${formatBytes(job.bytes_uploaded)} of ${formatBytes(job.bytes_total)}`} />
+          <ProgressBar value={job.progress_percent} label={w.uploadedBytes(formatBytes(job.bytes_uploaded), formatBytes(job.bytes_total))} />
         ) : null}
         {isActive(job) ? (
-          <p className="text-xs text-muted">You can close this window; the upload continues on the server.</p>
+          <p className="text-xs text-muted">{w.canClose}</p>
         ) : null}
       </div>
 
       {job.status === "uploaded" && !job.simulated && !job.awaiting_processing ? (
-        <p className="text-sm text-muted">
-          YouTube now processes the video. PeakSift has upload-only access, so it cannot see when processing finishes —
-          check it in YouTube Studio.
-        </p>
+        <p className="text-sm text-muted">{w.processingNote}</p>
       ) : null}
       {job.simulated && done ? (
-        <InlineAlert tone="info" title="Simulated upload">
-          This server uses a test provider: nothing was sent to YouTube.
+        <InlineAlert tone="info" title={w.simulatedTitle}>
+          {w.simulatedText}
         </InlineAlert>
       ) : null}
       {failed ? (
         <InlineAlert
           tone={job.status === "provider_failed" ? "danger" : "warning"}
-          title={stageLabel(job)}
+          title={stageLabel(job, words)}
           action={
             job.retryable ? (
               <Button variant="secondary" onClick={retry} disabled={retrying}>
                 <RotateCcw aria-hidden="true" />
-                {retrying ? "Retrying…" : "Retry"}
+                {retrying ? words.retrying : w.retry}
               </Button>
             ) : null
           }
@@ -570,15 +564,15 @@ function JobProgress({
       {job.is_stale && job.retryable && !failed ? (
         <InlineAlert
           tone="warning"
-          title="The upload stalled"
+          title={w.stalledTitle}
           action={
             <Button variant="secondary" onClick={retry} disabled={retrying}>
               <RotateCcw aria-hidden="true" />
-              {retrying ? "Resuming…" : "Resume"}
+              {retrying ? w.resuming : w.resume}
             </Button>
           }
         >
-          It resumes where YouTube stopped receiving it.
+          {w.resumeText}
         </InlineAlert>
       ) : null}
       <FormError>{error}</FormError>
@@ -587,7 +581,7 @@ function JobProgress({
         {job.video_url ? (
           <a href={job.video_url} target="_blank" rel="noopener noreferrer" className={buttonClasses("primary", "md")}>
             <ExternalLink aria-hidden="true" />
-            Open on YouTube
+            {w.openOnYouTube}
           </a>
         ) : null}
         {job.studio_url ? (
@@ -598,18 +592,14 @@ function JobProgress({
         ) : null}
         {failed && !job.retryable ? (
           <Button variant="secondary" onClick={onNew}>
-            Edit details and publish again
+            {w.publishAgain}
           </Button>
         ) : null}
         <Button variant="ghost" onClick={onClose}>
-          Close
+          {m.common.close}
         </Button>
       </div>
     </div>
   );
 }
 
-function formatBytes(value: number): string {
-  if (value < 1024 * 1024) return `${Math.round(value / 1024)} KB`;
-  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
-}

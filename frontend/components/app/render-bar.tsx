@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Play, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { ProgressBar, Spinner } from "@/components/ui/progress";
 import {
   announcement,
@@ -28,12 +29,13 @@ const MAX_ROWS = 3;
  * and rarely otherwise (never while the tab is hidden); the editor tells it when a render starts.
  */
 export function RenderBar() {
+  const words = useMessages().project.renderBar;
   const pathname = usePathname();
   const here = editorClip(pathname);
   const [renders, setRenders] = useState<Renders | null>(null);
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<{ ready: boolean; title: string } | null>(null);
 
   useEffect(() => {
     let timer: number | undefined;
@@ -77,16 +79,16 @@ export function RenderBar() {
   return (
     <>
       <p className="sr-only" role="status">
-        {message}
+        {message ? (message.ready ? words.announceReady(message.title) : words.announceFailed(message.title)) : ""}
       </p>
       {items.length ? (
         <section
-          aria-label="Renders"
-          className={`fixed right-4 z-40 w-[min(22rem,calc(100vw-2rem))] animate-fade-in rounded-card border border-border-strong bg-surface/95 p-3 shadow-card backdrop-blur sm:right-6 ${
+          aria-label={words.label}
+          className={`fixed end-4 z-40 w-[min(22rem,calc(100vw-2rem))] animate-fade-in rounded-card border border-border-strong bg-surface/95 p-3 shadow-card backdrop-blur sm:end-6 ${
             here ? "bottom-24 lg:bottom-6" : "bottom-4 sm:bottom-6"
           }`}
         >
-          <h2 className="mb-2 px-1 text-small font-semibold text-foreground">{barTitle(items)}</h2>
+          <h2 className="mb-2 px-1 text-small font-semibold text-foreground">{words.titles[barTitle(items).kind](barTitle(items).count)}</h2>
           <ul className="space-y-1.5">
             {items.slice(0, MAX_ROWS).map((item) => {
               const line = renderLine(item);
@@ -102,11 +104,11 @@ export function RenderBar() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-foreground">{item.clip_title}</p>
                     <p className="truncate text-caption text-muted">
-                      {line.text} · {item.project_name}
+                      {line.kind === "rendering" && line.percent !== null ? words.renderingPercent(line.percent) : words.lines[line.kind]} · {item.project_name}
                     </p>
                     {item.status === "rendering" && !item.stalled && item.progress_percent > 0 ? (
                       <div className="mt-1.5">
-                        <ProgressBar value={item.progress_percent} label={`Rendering ${item.clip_title}`} />
+                        <ProgressBar value={item.progress_percent} label={words.renderingTitle(item.clip_title)} />
                       </div>
                     ) : null}
                   </div>
@@ -117,21 +119,21 @@ export function RenderBar() {
                       className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-control bg-accent-fill px-2.5 text-small font-medium text-accent-ink transition-colors hover:bg-accent-fill-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-coarse:min-h-11"
                     >
                       <Play aria-hidden="true" className="size-3.5" />
-                      Play it
+                      {words.play}
                     </Link>
                   ) : line.tone === "problem" ? (
                     <Link
                       href={renderHref(item)}
                       className="inline-flex min-h-9 shrink-0 items-center rounded-control px-2 text-small font-medium text-accent-soft underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:min-h-11"
                     >
-                      Open
+                      {words.open}
                     </Link>
                   ) : null}
                   {line.tone !== "working" ? (
                     <button
                       type="button"
                       onClick={() => dismiss(item)}
-                      aria-label={`Dismiss ${item.clip_title}`}
+                      aria-label={words.dismiss(item.clip_title)}
                       className="inline-flex size-8 shrink-0 items-center justify-center rounded-control text-subtle transition-colors hover:bg-surface-3 hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:size-11"
                     >
                       <X aria-hidden="true" className="size-4" />
@@ -143,7 +145,7 @@ export function RenderBar() {
           </ul>
           {items.length > MAX_ROWS ? (
             <Link href="/shorts" className="mt-2 block px-1 text-caption text-accent-soft underline-offset-2 hover:underline">
-              {items.length - MAX_ROWS} more in Shorts
+              {words.more(items.length - MAX_ROWS)}
             </Link>
           ) : null}
         </section>

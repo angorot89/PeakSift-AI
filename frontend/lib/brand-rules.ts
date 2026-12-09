@@ -2,6 +2,8 @@
 // mirror app/services/branding/colors.py and clip_edit/brand.py so the preview shows what the
 // render will do: hex-only colours, WCAG readability, and where the corner logo goes.
 
+import { brand as englishBrand } from "./i18n/en/brand.ts";
+
 export type LogoCorner = "top_left" | "top_right" | "bottom_left" | "bottom_right";
 export type LogoSize = "small" | "medium" | "large";
 export type CaptionPlace = "top" | "center" | "bottom";
@@ -77,17 +79,18 @@ export function logoPlan(
   return { corner: placed, moved, visibleFrom };
 }
 
-export const CORNER_LABELS: Record<LogoCorner, string> = {
-  top_left: "Top left",
-  top_right: "Top right",
-  bottom_left: "Bottom left",
-  bottom_right: "Bottom right",
-};
+/** The words placement notes use (the interface's catalog; English by default). */
+export type PlacementWords = Pick<typeof englishBrand, "corners" | "preview">;
 
-export const SIZE_LABELS: Record<LogoSize, string> = { small: "Small", medium: "Medium", large: "Large" };
+export const LOGO_CORNERS: LogoCorner[] = ["top_left", "top_right", "bottom_left", "bottom_right"];
+export const LOGO_SIZES: LogoSize[] = ["small", "medium", "large"];
+
+/** English corner and size names (kept for callers without the interface catalog). */
+export const CORNER_LABELS: Record<LogoCorner, string> = englishBrand.corners;
+export const SIZE_LABELS: Record<LogoSize, string> = englishBrand.sizes;
 
 /** A creator-facing line explaining a move, or null. */
-export function placementNote(plan: LogoPlan, wanted: LogoCorner): string | null {
+export function placementNote(plan: LogoPlan, wanted: LogoCorner, words: PlacementWords = englishBrand): string | null {
   if (!plan.moved) return null;
-  return `Shown ${CORNER_LABELS[plan.corner].toLowerCase()} so it stays clear of the captions (you chose ${CORNER_LABELS[wanted].toLowerCase()}).`;
+  return words.preview.moved(words.corners[plan.corner].toLowerCase(), words.corners[wanted].toLowerCase());
 }

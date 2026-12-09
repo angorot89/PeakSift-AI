@@ -112,7 +112,7 @@ describe("segments", () => {
 
 describe("rules and storage", () => {
   it("refuse leaving less than a second", () => {
-    assert.equal(cutsProblem([[0, 2.5]], 3), "Leave at least one second of the clip.");
+    assert.equal(cutsProblem([[0, 2.5]], 3), "tooShort");
     assert.equal(cutsProblem([[0, 1]], 3), null);
   });
 

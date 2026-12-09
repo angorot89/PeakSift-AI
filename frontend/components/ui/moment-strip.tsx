@@ -1,3 +1,7 @@
+"use client";
+
+import { useMessages } from "@/components/i18n/i18n-provider";
+
 const BARS = 96;
 /** Three stretches of the illustration marked as moments: [first bar, last bar, label]. */
 const MOMENTS: [number, number, string][] = [
@@ -21,6 +25,7 @@ function barHeight(index: number): number {
  * same thing in words. Labelled as an illustration.
  */
 export function MomentStrip({ className = "", compact = false }: { className?: string; compact?: boolean }) {
+  const words = useMessages().ui.momentStrip;
   return (
     <figure aria-hidden="true" className={className}>
       <div className={`relative ${compact ? "h-32" : "h-40 sm:h-52"}`}>
@@ -46,7 +51,7 @@ export function MomentStrip({ className = "", compact = false }: { className?: s
       </div>
       <div className="tabular mt-3 flex justify-between text-caption text-subtle">
         <span>00:00</span>
-        <span>A 45-minute recording (illustration)</span>
+        <span>{words.illustration}</span>
         <span>45:00</span>
       </div>
     </figure>

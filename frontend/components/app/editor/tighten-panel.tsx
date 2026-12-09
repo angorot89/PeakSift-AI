@@ -3,6 +3,7 @@
 import { Scissors, Trash2, Undo2, Wand2 } from "lucide-react";
 import { useMemo } from "react";
 import { ControlGroup } from "@/components/app/editor/controls";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -10,6 +11,7 @@ import {
   cutsProblem,
   findPauses,
   formatSeconds,
+  MAX_CUTS,
   normalizeCuts,
   outputDuration,
   PAUSE_CHOICES,
@@ -55,6 +57,8 @@ export function TightenPanel({
   playhead: () => number;
   onSeek: (clipTime: number) => void;
 }) {
+  const messages = useMessages().editor;
+  const t = messages.tighten;
   const { cuts, pauseCuts, splits, pauseSeconds } = state;
   const found = useMemo(
     () => (words ? findPauses(words, clipSeconds, pauseSeconds) : []),
@@ -89,9 +93,9 @@ export function TightenPanel({
   }
   // Read when clicked: the playhead moves without re-rendering this panel.
   function removeCurrent() {
-    const t = playhead();
+    const now = playhead();
     const current = segmentsOf(cuts, splits, clipSeconds).find(
-      (segment) => !segment.removed && t >= segment.start && t < segment.end,
+      (segment) => !segment.removed && now >= segment.start && now < segment.end,
     );
     if (!current || (current.start <= 0.001 && current.end >= clipSeconds - 0.001)) return;
     onChange({ ...state, cuts: normalizeCuts([...cuts, [current.start, current.end]]) });
@@ -102,18 +106,15 @@ export function TightenPanel({
 
   return (
     <div className="space-y-6">
-      <p className="text-small text-pretty text-muted">
-        Make the Short move: leave out the pauses between your words, or cut a part yourself. Captions, the opening
-        and everything on the timeline follow the shorter Short.
-      </p>
+      <p className="text-small text-pretty text-muted">{t.intro}</p>
 
-      <ControlGroup legend="Remove pauses" hint={words ? undefined : "Needs word timing"}>
+      <ControlGroup legend={t.removePauses} hint={words ? undefined : messages.words.needsTiming}>
         {words ? (
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <p className="text-caption text-subtle">Remove pauses longer than</p>
+              <p className="text-caption text-subtle">{t.longerThan}</p>
               <SegmentedControl
-                label="Pause length"
+                label={t.pauseLength}
                 size="sm"
                 wrap
                 options={PAUSE_CHOICES.map((s) => ({ value: String(s), label: `${s} s` }))}
@@ -124,27 +125,25 @@ export function TightenPanel({
             <p className="text-small text-muted" aria-live="polite">
               {found.length ? (
                 <>
-                  <span className="font-semibold text-foreground">
-                    {found.length} {found.length === 1 ? "pause" : "pauses"}
-                  </span>{" "}
-                  longer than {pauseSeconds} s · {formatSeconds(saved)} shorter
+                  <span className="font-semibold text-foreground">{t.pausesFound(found.length)}</span>
+                  {t.pausesSaved(pauseSeconds, formatSeconds(saved))}
                 </>
               ) : (
-                `No pauses longer than ${pauseSeconds} s.`
+                t.noPauses(pauseSeconds)
               )}
             </p>
             {pausesOn ? (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-small text-success">Pauses removed</span>
+                <span className="text-small text-success">{t.pausesRemoved}</span>
                 <Button variant="ghost" size="sm" onClick={keepPauses}>
                   <Undo2 aria-hidden="true" />
-                  Put the pauses back
+                  {t.putBack}
                 </Button>
               </div>
             ) : (
               <Button onClick={removePauses} disabled={!found.length}>
                 <Wand2 aria-hidden="true" />
-                {found.length ? `Remove ${found.length} ${found.length === 1 ? "pause" : "pauses"}` : "Remove pauses"}
+                {found.length ? t.removeCount(found.length) : t.removePauses}
               </Button>
             )}
           </div>
@@ -153,34 +152,32 @@ export function TightenPanel({
         )}
       </ControlGroup>
 
-      <ControlGroup legend="Cut by hand" hint="At the playhead">
-        <p className="text-caption text-pretty text-subtle">
-          Split before and after a part, then remove the part the playhead is in.
-        </p>
+      <ControlGroup legend={t.cutByHand} hint={t.atPlayhead}>
+        <p className="text-caption text-pretty text-subtle">{t.cutIntro}</p>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" onClick={split}>
             <Scissors aria-hidden="true" />
-            Split at playhead
+            {t.split}
           </Button>
           <Button variant="secondary" size="sm" onClick={removeCurrent} disabled={!splits.length}>
             <Trash2 aria-hidden="true" />
-            Remove this part
+            {t.removePart}
           </Button>
         </div>
         {splits.length ? (
           <p className="text-caption text-subtle">
-            {splits.length} {splits.length === 1 ? "split" : "splits"} ·{" "}
+            {t.splits(splits.length)} ·{" "}
             <button
               type="button"
               className="inline-flex min-h-11 items-center text-accent-soft underline-offset-2 hover:underline pointer-fine:min-h-0"
               onClick={() => onChange({ ...state, splits: [] })}
             >
-              Clear splits
+              {t.clearSplits}
             </button>
           </p>
         ) : null}
         {manual.length ? (
-          <ul className="space-y-1.5" aria-label="Parts you removed">
+          <ul className="space-y-1.5" aria-label={t.partsRemoved}>
             {manual.map((range) => (
               <li
                 key={`${range[0]}-${range[1]}`}
@@ -188,13 +185,13 @@ export function TightenPanel({
               >
                 <button
                   type="button"
-                  className="tabular min-h-11 text-left text-muted hover:text-foreground pointer-fine:min-h-0"
+                  className="tabular min-h-11 text-start text-muted hover:text-foreground pointer-fine:min-h-0"
                   onClick={() => onSeek(range[0])}
                 >
                   {clock(range[0])}–{clock(range[1])} · {formatSeconds(range[1] - range[0])}
                 </button>
                 <Button variant="ghost" size="sm" onClick={() => restore(range)}>
-                  Restore
+                  {t.restore}
                 </Button>
               </li>
             ))}
@@ -205,16 +202,20 @@ export function TightenPanel({
       {cuts.length ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-border bg-surface-2 px-3 py-2.5">
           <p className="tabular text-small text-muted">
-            Clip {formatSeconds(clipSeconds)} → Short{" "}
+            {t.clipToShort(formatSeconds(clipSeconds))}{" "}
             <span className="font-semibold text-foreground">{formatSeconds(shortSeconds)}</span>
           </p>
           <Button variant="ghost" size="sm" onClick={() => onChange({ ...state, cuts: [], pauseCuts: [], splits: [] })}>
             <Undo2 aria-hidden="true" />
-            Restore everything
+            {t.restoreAll}
           </Button>
         </div>
       ) : null}
-      {problem ? <InlineAlert title="This cannot be rendered yet">{problem}</InlineAlert> : null}
+      {problem ? (
+        <InlineAlert title={t.cannotRender}>
+          {problem === "tooMany" ? t.problems.tooMany(MAX_CUTS) : t.problems.tooShort}
+        </InlineAlert>
+      ) : null}
     </div>
   );
 }

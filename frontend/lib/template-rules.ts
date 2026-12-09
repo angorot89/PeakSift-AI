@@ -3,6 +3,7 @@
 // and describe a template in a few creator words.
 
 import type { TemplateRecipe, TemplateSettings, TemplateStarter } from "./brand.ts";
+import { brand as englishBrand } from "./i18n/en/brand.ts";
 
 export const BLANK: TemplateSettings = {
   framing: "auto",
@@ -23,34 +24,15 @@ export const BLANK: TemplateSettings = {
   end_card_seconds: null,
 };
 
-export const RECIPE_LABELS: Record<TemplateRecipe, string> = {
-  clean: "Clean",
-  punchy: "Punchy",
-  story: "Story",
-  minimal: "Minimal",
-};
+export const TEMPLATE_RECIPES: TemplateRecipe[] = ["clean", "punchy", "story", "minimal"];
 
-const LABEL: Record<string, string> = {
-  focus: "Focus",
-  punch: "Punch",
-  minimal: "Minimal",
-  boxed: "Boxed",
-  headline: "Headline",
-  pop: "Pop",
-  comic: "Comic",
-  bubble: "Bubble",
-  one_word: "One word",
-  neon: "Neon",
-  underline: "Underline",
-  reveal: "Reveal",
-  marker: "Marker",
-  bold_arabic: "Bold Arabic",
-  auto: "Auto framing",
-  smart_reframe: "Smart Reframe",
-  blur_background: "Blur background",
-  center_crop: "Center crop",
-  fit: "Fit",
-};
+/** English recipe names (kept for callers without the interface catalog). */
+export const RECIPE_LABELS: Record<TemplateRecipe, string> = englishBrand.recipes;
+
+/** The words a template summary uses (the interface's catalog; English by default). */
+export type SummaryWords = Pick<typeof englishBrand, "styles" | "summary">;
+
+const styleName = (words: SummaryWords, key: string) => (words.styles as Record<string, string>)[key] ?? key;
 
 /** What a preview shows: empty settings resolved from the starting style's own defaults. */
 export function resolved(settings: TemplateSettings, starter: TemplateSettings | null) {
@@ -70,15 +52,16 @@ export function resolved(settings: TemplateSettings, starter: TemplateSettings |
 }
 
 /** A few creator words for a template card ("Punch captions · Boxed hook · Light B-roll"). */
-export function summary(settings: TemplateSettings, hasLogo: boolean): string {
+export function summary(settings: TemplateSettings, hasLogo: boolean, words: SummaryWords = englishBrand): string {
+  const w = words.summary;
   const parts: string[] = [];
-  if (settings.framing !== "auto") parts.push(LABEL[settings.framing]);
-  parts.push(settings.captions ? `${settings.caption_preset ? LABEL[settings.caption_preset] : "Style's"} captions` : "No captions");
-  if (!settings.hook) parts.push("No hook");
-  else if (settings.hook_style) parts.push(`${LABEL[settings.hook_style]} hook`);
-  parts.push(settings.broll === "none" ? "No B-roll" : settings.broll === "light" ? "Light B-roll" : "B-roll as the style suggests");
-  if (settings.logo && hasLogo) parts.push("Logo");
-  if (settings.end_card) parts.push(`End card +${settings.end_card_seconds ?? 2}s`);
+  if (settings.framing !== "auto") parts.push(styleName(words, settings.framing));
+  parts.push(settings.captions ? (settings.caption_preset ? w.captions(styleName(words, settings.caption_preset)) : w.styleCaptions) : w.noCaptions);
+  if (!settings.hook) parts.push(w.noHook);
+  else if (settings.hook_style) parts.push(w.hook(styleName(words, settings.hook_style)));
+  parts.push(settings.broll === "none" ? w.noBroll : settings.broll === "light" ? w.lightBroll : w.recipeBroll);
+  if (settings.logo && hasLogo) parts.push(w.logo);
+  if (settings.end_card) parts.push(w.endCard(settings.end_card_seconds ?? 2));
   return parts.join(" · ");
 }
 

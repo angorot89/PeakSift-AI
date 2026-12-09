@@ -1,11 +1,15 @@
-import { Check } from "lucide-react";
+"use client";
 
-export const CREATE_STEPS = ["Start", "Style", "Review", "Render"] as const;
+import { Check } from "lucide-react";
+import { useMessages } from "@/components/i18n/i18n-provider";
+
+export const CREATE_STEPS = ["start", "style", "review", "render"] as const;
 
 /** Where the creator is in making a Short: Start → Style → Review → Render. */
 export function CreateSteps({ current }: { current: number }) {
+  const words = useMessages().project.createSteps;
   return (
-    <ol aria-label="Making a Short" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small">
+    <ol aria-label={words.label} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small">
       {CREATE_STEPS.map((step, index) => {
         const done = index < current;
         const now = index === current;
@@ -20,8 +24,8 @@ export function CreateSteps({ current }: { current: number }) {
             </span>
             {/* On phones only the current step is named; the numbers carry the rest. */}
             <span className={now ? "font-medium text-foreground" : `max-sm:sr-only ${done ? "text-muted" : "text-subtle"}`}>
-              {step}
-              <span className="sr-only">{done ? " (done)" : now ? " (current step)" : ""}</span>
+              {words.steps[step]}
+              <span className="sr-only">{done ? words.done : now ? words.current : ""}</span>
             </span>
             {index < CREATE_STEPS.length - 1 ? <span aria-hidden="true" className="h-px w-4 bg-border-strong sm:w-8" /> : null}
           </li>

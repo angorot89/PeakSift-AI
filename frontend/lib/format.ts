@@ -4,6 +4,11 @@ let formatLocale = "en-US";
 let dateFormat = new Intl.DateTimeFormat(formatLocale, DATE);
 let dateTimeFormat = new Intl.DateTimeFormat(formatLocale, DATE_TIME);
 
+/** The tag the interface formats dates and numbers with ("en-US", "fr-MA", "ar-MA"). */
+export function currentFormatLocale(): string {
+  return formatLocale;
+}
+
 /** Format dates in the interface language (set by the language provider; English by default). */
 export function setFormatLocale(tag: string): void {
   const next = tag === "en" ? "en-US" : tag;
@@ -23,25 +28,45 @@ export function formatDate(iso: string): string {
   return dateFormat.format(new Date(iso));
 }
 
-/** "1.4 GB", "812.3 MB", "42 KB", "900 B". */
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB", "TB"];
-  let value = bytes / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+const english = () => formatLocale === "en-US";
+
+/** A number with its unit in the interface language ("1,4 Go", "14 min"). */
+function unit(value: number, name: string, digits: number): string {
+  return new Intl.NumberFormat(formatLocale, {
+    style: "unit",
+    unit: name,
+    unitDisplay: "short",
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
 }
 
-/** "2h 14m 3s", "14m 3s", "45s". */
+/** "1.4 GB", "812.3 MB", "42 KB", "900 B" (French: "1,4 Go", "42 ko", "900 o"). */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return english() ? `${bytes} B` : unit(bytes, "byte", 0);
+  const units = ["KB", "MB", "GB", "TB"];
+  const names = ["kilobyte", "megabyte", "gigabyte", "terabyte"];
+  let value = bytes / 1024;
+  let index = 0;
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024;
+    index += 1;
+  }
+  const digits = index === 0 ? 0 : 1;
+  if (!english()) return unit(digits === 0 ? Math.round(value) : value, names[index], digits);
+  return `${index === 0 ? Math.round(value) : value.toFixed(1)} ${units[index]}`;
+}
+
+/** "2h 14m 3s", "14m 3s", "45s" (French: "2 h 14 min 3 s"). */
 export function formatDuration(seconds: number): string {
   const total = Math.round(seconds);
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
+  if (!english()) {
+    const parts = [h > 0 ? unit(h, "hour", 0) : null, h > 0 || m > 0 ? unit(m, "minute", 0) : null, unit(s, "second", 0)];
+    return parts.filter(Boolean).join(" ");
+  }
   if (h > 0) return `${h}h ${m}m ${s}s`;
   if (m > 0) return `${m}m ${s}s`;
   return `${s}s`;

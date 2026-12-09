@@ -10,6 +10,7 @@ import { EmptyState, ErrorState } from "@/components/app/states";
 import { StatusBadge } from "@/components/app/status-badge";
 import { TranscriptionPanel } from "@/components/app/transcription-panel";
 import { VideoUpload } from "@/components/app/video-upload";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -34,16 +35,17 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 function SourceDetails({ video }: { video: Video }) {
+  const words = useMessages().project.source;
   const facts: Array<[string, string]> = [];
-  if (video.duration_seconds != null) facts.push(["Duration", formatDuration(video.duration_seconds)]);
-  if (video.width != null && video.height != null) facts.push(["Resolution", `${video.width} × ${video.height}`]);
-  facts.push(["File size", formatBytes(video.file_size)]);
-  facts.push(["Uploaded", formatDate(video.created_at)]);
+  if (video.duration_seconds != null) facts.push([words.duration, formatDuration(video.duration_seconds)]);
+  if (video.width != null && video.height != null) facts.push([words.resolution, `${video.width} × ${video.height}`]);
+  facts.push([words.fileSize, formatBytes(video.file_size)]);
+  facts.push([words.uploaded, formatDate(video.created_at)]);
 
-  const technical: Array<[string, string]> = [["File type", video.content_type]];
-  if (video.fps != null) technical.push(["Frame rate", formatFps(video.fps)]);
-  if (video.video_codec) technical.push(["Video codec", video.video_codec]);
-  if (video.audio_codec) technical.push(["Audio codec", video.audio_codec]);
+  const technical: Array<[string, string]> = [[words.fileType, video.content_type]];
+  if (video.fps != null) technical.push([words.frameRate, formatFps(video.fps)]);
+  if (video.video_codec) technical.push([words.videoCodec, video.video_codec]);
+  if (video.audio_codec) technical.push([words.audioCodec, video.audio_codec]);
 
   return (
     <div className="min-w-0 space-y-5">
@@ -55,8 +57,8 @@ function SourceDetails({ video }: { video: Video }) {
       </dl>
       <details className="group rounded-control border border-border">
         <summary className="flex min-h-8 cursor-pointer list-none items-center px-3 py-2 text-xs pointer-coarse:min-h-11 text-muted transition-colors select-none hover:text-foreground [&::-webkit-details-marker]:hidden">
-          <span className="group-open:hidden">Show technical details</span>
-          <span className="hidden group-open:inline">Hide technical details</span>
+          <span className="group-open:hidden">{words.showTechnical}</span>
+          <span className="hidden group-open:inline">{words.hideTechnical}</span>
         </summary>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border px-3 py-3">
           {technical.map(([label, value]) => (
@@ -78,6 +80,7 @@ export function useLatestVideo(projectId: string) {
 
 /** Source: the long recording (upload, replace, preview, details) and its transcript. */
 export function SourceSection({ projectId }: { projectId: string }) {
+  const words = useMessages().project.source;
   const { latest, error, loading, reload } = useLatestVideo(projectId);
   const [replacing, setReplacing] = useState(false);
   const ready = latest?.status === "ready" && !replacing;
@@ -85,7 +88,7 @@ export function SourceSection({ projectId }: { projectId: string }) {
   let body;
   if (loading) {
     body = (
-      <div role="status" aria-label="Loading source video" className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div role="status" aria-label={words.loading} className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Skeleton className="aspect-video w-full rounded-block" />
         <div className="space-y-3">
           <Skeleton className="h-4 w-40" />
@@ -94,12 +97,12 @@ export function SourceSection({ projectId }: { projectId: string }) {
       </div>
     );
   } else if (error) {
-    body = <ErrorState title="The source video could not be loaded" message={error} onRetry={reload} />;
+    body = <ErrorState title={words.loadFailed} message={error} onRetry={reload} />;
   } else if (!latest || replacing) {
     body = (
       <div className="space-y-4">
         {!latest ? (
-          <p className="text-sm text-muted">Upload your first video to start finding clips.</p>
+          <p className="text-sm text-muted">{words.uploadFirst}</p>
         ) : null}
         <VideoUpload
           projectId={projectId}
@@ -114,30 +117,30 @@ export function SourceSection({ projectId }: { projectId: string }) {
   } else if (latest.status === "failed") {
     body = (
       <InlineAlert
-        title="This file could not be read as a video"
+        title={words.unreadable}
         action={
           <Button variant="secondary" size="sm" onClick={() => setReplacing(true)}>
             <Upload aria-hidden="true" />
-            Upload a different file
+            {words.uploadDifferent}
           </Button>
         }
       >
-        {latest.error_message ?? "The upload was stored but is not readable media. Try a different export."}
+        {latest.error_message ?? words.unreadableText}
       </InlineAlert>
     );
   } else if (latest.status !== "ready") {
-    body = <WorkingState label="Reading video metadata" detail={latest.original_filename} />;
+    body = <WorkingState label={words.reading} detail={latest.original_filename} />;
   } else {
     body = (
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <MediaFrame icon={Film} label="Source preview">
+        <MediaFrame icon={Film} label={words.preview}>
           {/* The browser streams with Range requests and the session cookie (same-site). */}
           <video
             controls
             preload="metadata"
             src={`${videoContentUrl(latest.id)}#t=0.1`}
             className="aspect-video w-full bg-black"
-            aria-label={`Preview of ${latest.original_filename}`}
+            aria-label={words.previewOf(latest.original_filename)}
           />
         </MediaFrame>
         <SourceDetails video={latest} />
@@ -149,14 +152,14 @@ export function SourceSection({ projectId }: { projectId: string }) {
     <div className="space-y-6">
       <Panel
         id="source"
-        title="Source video"
-        description="The long recording this project is built from."
+        title={words.title}
+        description={words.description}
         status={latest && !replacing ? <StatusBadge status={latest.status} /> : undefined}
         actions={
           latest && !replacing && latest.status === "ready" ? (
             <Button variant="ghost" size="sm" onClick={() => setReplacing(true)}>
               <RefreshCw aria-hidden="true" />
-              Replace
+              {words.replace}
             </Button>
           ) : undefined
         }
@@ -173,6 +176,7 @@ export function SourceSection({ projectId }: { projectId: string }) {
  * them. Owns the state they share (the transcription and candidate → clip).
  */
 export function ClipsSection({ projectId }: { projectId: string }) {
+  const words = useMessages().project.clipsSection;
   const { latest, ready, error, loading, reload } = useLatestVideo(projectId);
   const videoId = ready && latest ? latest.id : null;
   const [transcript, setTranscript] = useState<{ transcription: Transcription | null; loaded: boolean }>({
@@ -216,20 +220,20 @@ export function ClipsSection({ projectId }: { projectId: string }) {
 
   if (loading) {
     return (
-      <div role="status" aria-label="Loading clips" className="space-y-4">
+      <div role="status" aria-label={words.loading} className="space-y-4">
         <Skeleton className="h-40 w-full rounded-card" />
         <Skeleton className="h-64 w-full rounded-card" />
       </div>
     );
   }
-  if (error) return <ErrorState title="Clips could not be loaded" message={error} onRetry={reload} />;
+  if (error) return <ErrorState title={words.loadFailed} message={error} onRetry={reload} />;
   if (!latest || !videoId) {
     return (
       <EmptyState
         icon={Film}
-        title={latest ? "The source video is still being prepared" : "Add a source video first"}
-        description="Clips come from the long recording in this project. Upload it in Source, then find its best moments here."
-        action={<ButtonLink href={projectHref(projectId, "source")}>Go to Source</ButtonLink>}
+        title={latest ? words.preparing : words.addSource}
+        description={words.emptyText}
+        action={<ButtonLink href={projectHref(projectId, "source")}>{words.goToSource}</ButtonLink>}
       />
     );
   }

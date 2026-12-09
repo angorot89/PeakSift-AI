@@ -1,6 +1,7 @@
 // Run with: npm test (node's built-in test runner; no extra dependencies).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { brand as frenchBrand } from "./i18n/fr/brand.ts";
 import { BLANK, freeHookPositions, resolved, sameSettings, settingsFromEditor, startFrom, summary } from "./template-rules.ts";
 
 const PUNCHY = { key: "punchy", market: "global", recipe: "punchy" as const, label: "Punchy", description: "", config: { ...BLANK, caption_preset: "punch" as const, caption_position: "bottom" as const, hook_style: "headline" as const, hook_seconds: 2 } };
@@ -17,6 +18,8 @@ describe("template settings", () => {
     assert.equal(summary(PUNCHY.config, true), "Punch captions · Headline hook · B-roll as the style suggests · Logo");
     assert.equal(summary({ ...BLANK, captions: false, hook: false, broll: "none", end_card: true, end_card_seconds: 1.5 }, false), "No captions · No hook · No B-roll · End card +1.5s");
     assert.equal(summary({ ...BLANK, framing: "smart_reframe", broll: "light" }, false), "Smart Reframe · Style's captions · Light B-roll");
+    // in the interface language
+    assert.equal(summary(PUNCHY.config, true, frenchBrand), "Sous-titres Impact · Accroche Titre · Plans de coupe selon le style · Avec logo");
   });
   it("start from a recipe or blank, compare, and keep the hook clear of captions", () => {
     assert.equal(startFrom(PUNCHY).caption_preset, "punch");

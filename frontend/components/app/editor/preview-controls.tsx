@@ -3,6 +3,7 @@
 import { Maximize, Minimize, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useContext, useRef, useSyncExternalStore } from "react";
 import { ShortTimeContext } from "@/components/app/editor/caption-layer";
+import { useMessages } from "@/components/i18n/i18n-provider";
 
 /** Playback time, rounded down like a player ("0:07"). */
 function clock(seconds: number) {
@@ -77,6 +78,7 @@ export function PreviewControls({
   video: HTMLVideoElement | null;
   fullscreenTarget: HTMLElement | null;
 }) {
+  const words = useMessages().editor.preview;
   const media = useMediaState(video);
   // With Tighten the bar shows the Short: its length, and where the playhead is in it.
   const map = useContext(ShortTimeContext);
@@ -100,7 +102,7 @@ export function PreviewControls({
 
   return (
     <div className="mx-auto flex w-full max-w-[calc(min(64vh,600px)*0.5625)] min-w-[15rem] lg:max-w-[calc(min(max(100dvh-25rem,22rem),600px)*0.5625)] items-center gap-1.5 [:fullscreen_&]:max-w-[calc((100dvh-5rem)*0.5625)]">
-      <button type="button" onClick={toggle} disabled={!video} aria-label={playing ? "Pause preview" : "Play preview"} className={controlButton}>
+      <button type="button" onClick={toggle} disabled={!video} aria-label={playing ? words.pause : words.play} className={controlButton}>
         {playing ? <Pause aria-hidden="true" className="size-4" /> : <Play aria-hidden="true" className="size-4" />}
       </button>
       <input
@@ -110,8 +112,8 @@ export function PreviewControls({
         step={0.05}
         value={Math.min(time, duration || 0)}
         disabled={!video || !duration}
-        aria-label="Seek preview"
-        aria-valuetext={`${clock(time)} of ${clock(duration)}`}
+        aria-label={words.seek}
+        aria-valuetext={words.of(clock(time), clock(duration))}
         onChange={(event) => {
           const value = Number(event.target.value);
           if (video && map?.seek) map.seek(video, value);
@@ -126,7 +128,7 @@ export function PreviewControls({
         type="button"
         onClick={() => video && setMuted(video, !muted)}
         disabled={!video}
-        aria-label={muted ? "Unmute preview" : "Mute preview"}
+        aria-label={muted ? words.unmute : words.mute}
         aria-pressed={muted}
         className={controlButton}
       >
@@ -136,7 +138,7 @@ export function PreviewControls({
         <button
           type="button"
           onClick={toggleFullscreen}
-          aria-label={fullscreen ? "Exit full screen" : "Full screen preview"}
+          aria-label={fullscreen ? words.exitFullscreen : words.fullscreen}
           className={controlButton}
         >
           {fullscreen ? <Minimize aria-hidden="true" className="size-4" /> : <Maximize aria-hidden="true" className="size-4" />}

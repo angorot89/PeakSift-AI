@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useId, useState } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { inputClasses } from "@/components/ui/input-styles";
 import { InlineAlert } from "@/components/ui/inline-alert";
@@ -23,6 +24,8 @@ export function AssetLabelsForm({
   asset: Partial<AssetLabels>;
   onSave: (changes: Partial<AssetLabels>) => Promise<void>;
 }) {
+  const m = useMessages();
+  const words = m.assets.labels;
   const id = useId();
   const { data: vocab } = useApi(getMarkets);
   const saved = labelsOf(asset);
@@ -55,11 +58,11 @@ export function AssetLabelsForm({
   if (!vocab) return null;
   return (
     <form onSubmit={save} className="space-y-3 rounded-block border border-border p-3">
-      <p className="text-small font-medium text-foreground">Source and market</p>
-      <p className="text-xs text-muted">Only use media you made, own or have a licence for. Local assets come first in that market&apos;s searches; Global ones stay available everywhere.</p>
+      <p className="text-small font-medium text-foreground">{words.title}</p>
+      <p className="text-xs text-muted">{words.hint}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1">
-          <label htmlFor={`${id}-origin`} className="text-xs font-medium text-muted">Where it comes from</label>
+          <label htmlFor={`${id}-origin`} className="text-xs font-medium text-muted">{words.origin}</label>
           <select id={`${id}-origin`} value={labels.origin} onChange={(e) => set({ origin: e.target.value })} className={selectClasses}>
             {vocab.asset_origins.map((o) => (
               <option key={o.code} value={o.code}>{o.label}</option>
@@ -67,7 +70,7 @@ export function AssetLabelsForm({
           </select>
         </div>
         <div className="space-y-1">
-          <label htmlFor={`${id}-market`} className="text-xs font-medium text-muted">Market</label>
+          <label htmlFor={`${id}-market`} className="text-xs font-medium text-muted">{words.market}</label>
           <select id={`${id}-market`} value={labels.market} onChange={(e) => set({ market: e.target.value, location: null })} className={selectClasses}>
             {vocab.markets.map((m) => (
               <option key={m.code} value={m.code}>{m.local_label ? `${m.local_label} (${m.name})` : m.name}</option>
@@ -77,15 +80,15 @@ export function AssetLabelsForm({
         {labels.origin === "licensed" || labels.license_note ? (
           <div className="space-y-1 sm:col-span-2">
             <label htmlFor={`${id}-licence`} className="text-xs font-medium text-muted">
-              Licence or source {labels.origin === "licensed" ? "(required)" : "(optional)"}
+              {words.licence} {labels.origin === "licensed" ? words.required : words.optional}
             </label>
-            <input id={`${id}-licence`} value={labels.license_note ?? ""} maxLength={300} onChange={(e) => set({ license_note: e.target.value })} placeholder="e.g. licence name and number, or the seller" className={inputClasses} />
+            <input id={`${id}-licence`} value={labels.license_note ?? ""} maxLength={300} onChange={(e) => set({ license_note: e.target.value })} placeholder={words.licencePlaceholder} className={inputClasses} />
           </div>
         ) : null}
         <div className="space-y-1">
-          <label htmlFor={`${id}-category`} className="text-xs font-medium text-muted">Category</label>
+          <label htmlFor={`${id}-category`} className="text-xs font-medium text-muted">{words.category}</label>
           <select id={`${id}-category`} value={labels.category ?? ""} onChange={(e) => set({ category: e.target.value || null })} className={selectClasses}>
-            <option value="">None</option>
+            <option value="">{words.none}</option>
             {(categories ?? []).map((c) => (
               <option key={c.code} value={c.code}>{c.label}</option>
             ))}
@@ -93,9 +96,9 @@ export function AssetLabelsForm({
         </div>
         {local && family === "visual" ? (
           <div className="space-y-1">
-            <label htmlFor={`${id}-location`} className="text-xs font-medium text-muted">Location (only if you know it)</label>
+            <label htmlFor={`${id}-location`} className="text-xs font-medium text-muted">{words.location}</label>
             <select id={`${id}-location`} value={labels.location ?? ""} onChange={(e) => set({ location: e.target.value || null })} className={selectClasses}>
-              <option value="">Not set</option>
+              <option value="">{words.notSet}</option>
               {local.locations.map((place) => (
                 <option key={place} value={place}>{place}</option>
               ))}
@@ -103,13 +106,13 @@ export function AssetLabelsForm({
           </div>
         ) : null}
       </div>
-      {problem ? <p className="text-xs text-amber-200">{problem}</p> : null}
-      {error ? <InlineAlert title="The labels could not be saved">{error}</InlineAlert> : null}
+      {problem ? <p className="text-xs text-amber-200">{words[problem]}</p> : null}
+      {error ? <InlineAlert title={words.saveError}>{error}</InlineAlert> : null}
       <div className="flex items-center gap-2">
         <Button type="submit" size="sm" variant="secondary" disabled={!Object.keys(changes).length || Boolean(problem) || state === "saving"}>
-          {state === "saving" ? "Saving…" : "Save labels"}
+          {state === "saving" ? m.common.saving : words.save}
         </Button>
-        {state === "saved" && !Object.keys(changes).length ? <span role="status" className="text-xs text-emerald-300">Saved</span> : null}
+        {state === "saved" && !Object.keys(changes).length ? <span role="status" className="text-xs text-emerald-300">{m.common.saved}</span> : null}
       </div>
     </form>
   );

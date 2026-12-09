@@ -61,20 +61,20 @@ export function newEffect(kind: EffectKind, at: number, duration: number): Effec
   return { ...base, start, end: r2(Math.min(duration, start + length)) };
 }
 
-/** Why an effect cannot render as it is (in the creator's words), or null. */
-export function effectProblem(effect: EffectItem, all: readonly EffectItem[], duration: number): string | null {
-  if (effect.start < 0 || effect.start >= duration) return "It has to start inside the Short.";
+/** Why an effect cannot render as it is, or null (the editor words it, with the limits above). */
+export type EffectProblem = "startOutside" | "pastEnd" | "zoomTooShort" | "zoomLevel" | "shakeLength" | "zoomOverlap" | "shakeOverlap";
+export function effectProblem(effect: EffectItem, all: readonly EffectItem[], duration: number): EffectProblem | null {
+  if (effect.start < 0 || effect.start >= duration) return "startOutside";
   if (effect.kind === "flash") return null;
   const length = effect.end - effect.start;
-  if (effect.end > duration + 0.05) return "It runs past the end of the Short.";
+  if (effect.end > duration + 0.05) return "pastEnd";
   if (effect.kind === "zoom") {
-    if (length < MIN_ZOOM_SECONDS - 1e-6) return `A zoom lasts at least ${MIN_ZOOM_SECONDS} seconds.`;
-    if (effect.level < ZOOM_LEVELS.min || effect.level > ZOOM_LEVELS.max) return "Choose a zoom between 1.1× and 2.5×.";
+    if (length < MIN_ZOOM_SECONDS - 1e-6) return "zoomTooShort";
+    if (effect.level < ZOOM_LEVELS.min || effect.level > ZOOM_LEVELS.max) return "zoomLevel";
   }
-  if (effect.kind === "shake" && (length < MIN_SHAKE_SECONDS - 1e-6 || length > MAX_SHAKE_SECONDS + 1e-6))
-    return `A shake lasts ${MIN_SHAKE_SECONDS} to ${MAX_SHAKE_SECONDS} seconds.`;
+  if (effect.kind === "shake" && (length < MIN_SHAKE_SECONDS - 1e-6 || length > MAX_SHAKE_SECONDS + 1e-6)) return "shakeLength";
   const overlap = all.some((o) => o.key !== effect.key && o.kind === effect.kind && o.start < effect.end && effect.start < o.end);
-  if (overlap) return effect.kind === "zoom" ? "Zooms can't overlap." : "Shakes can't overlap.";
+  if (overlap) return effect.kind === "zoom" ? "zoomOverlap" : "shakeOverlap";
   return null;
 }
 
@@ -161,13 +161,11 @@ export function pictureTransform(p: { zoom: number; left: number; top: number })
   return `scale(${p.zoom.toFixed(4)}) translate(${(-p.left * 100).toFixed(3)}%, ${(-p.top * 100).toFixed(3)}%)`;
 }
 
-/** "Zoom 1.5×", "Flash", "Shake · strong" — for lists, summaries and the timeline. */
-export function effectName(e: EffectItem): string {
-  if (e.kind === "zoom") return `Zoom ${e.level.toFixed(1)}×`;
-  if (e.kind === "shake") return e.strength === "strong" ? "Strong shake" : "Shake";
-  return "Flash";
-}
-
-export function effectsSummary(count: number): string {
-  return `${count} ${count === 1 ? "effect" : "effects"}`;
+/** An effect's name ("Zoom 1.5×", "Flash", "Strong shake") — for lists, summaries and the
+ * timeline — in the words given (the editor's `effects.names`). */
+export type EffectNames = { zoom: (level: string) => string; flash: string; shake: string; strongShake: string };
+export function effectName(e: EffectItem, names: EffectNames): string {
+  if (e.kind === "zoom") return names.zoom(e.level.toFixed(1));
+  if (e.kind === "shake") return e.strength === "strong" ? names.strongShake : names.shake;
+  return names.flash;
 }

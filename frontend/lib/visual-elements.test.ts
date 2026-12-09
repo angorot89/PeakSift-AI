@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   assetTimeAt,
+  elementProblemKinds,
   elementProblems,
   elementRequest,
   fulfills,
@@ -10,8 +11,8 @@ import {
   newElement,
   visualsKey,
   opacityAt,
+  overlapProblemKinds,
   overlapProblems,
-  visualsSummary,
   type AssetFacts,
   type VisualElementDraft,
   type VisualLayout,
@@ -55,21 +56,25 @@ describe("visual elements", () => {
   });
 
   it("mirrors the server's checks", () => {
-    assert.deepEqual(elementProblems(el(), IMAGE, 20), []);
+    assert.deepEqual(elementProblemKinds(el(), IMAGE, 20), []);
+    assert.equal(elementProblemKinds(el({ end_seconds: 21 }), IMAGE, 20)[0], "endsAfterClip");
+    assert.equal(elementProblemKinds(el({ mode: "overlay" }), VIDEO, 20)[0], "overlayNeedsImage");
+    assert.equal(elementProblemKinds(el({ asset_offset_seconds: 4 }), VIDEO, 20)[0], "videoTooShort");
+    assert.deepEqual(elementProblemKinds(el({ asset_offset_seconds: 4, loop: true }), VIDEO, 20), []);
+    assert.equal(elementProblemKinds(el({ transition: "fade", transition_seconds: 0.5, end_seconds: 2.8 }), IMAGE, 20)[0], "fadeTooLong");
+    assert.equal(elementProblemKinds(el(), undefined, 20)[0], "missingAsset");
+    // The English wording kept for older callers.
     assert.match(elementProblems(el({ end_seconds: 21 }), IMAGE, 20)[0], /after the end of the clip/);
-    assert.match(elementProblems(el({ mode: "overlay" }), VIDEO, 20)[0], /Overlays use images/);
-    assert.match(elementProblems(el({ asset_offset_seconds: 4 }), VIDEO, 20)[0], /shorter than the visual/);
-    assert.deepEqual(elementProblems(el({ asset_offset_seconds: 4, loop: true }), VIDEO, 20), []);
-    assert.match(elementProblems(el({ transition: "fade", transition_seconds: 0.5, end_seconds: 2.8 }), IMAGE, 20)[0], /half the visual/);
-    assert.match(elementProblems(el(), undefined, 20)[0], /no longer in the project/);
   });
 
   it("allows one cutaway and one inset at a time", () => {
     const a = el({ key: "a" });
     const b = el({ key: "b", mode: "pip", start_seconds: 3, end_seconds: 6 });
     const c = el({ key: "c", start_seconds: 4, end_seconds: 6 });
-    assert.equal(overlapProblems([a, b]).size, 0);
-    assert.deepEqual([...overlapProblems([a, b, c]).keys()].sort(), ["a", "c"]);
+    assert.equal(overlapProblemKinds([a, b]).size, 0);
+    assert.deepEqual([...overlapProblemKinds([a, b, c]).keys()].sort(), ["a", "c"]);
+    assert.equal(overlapProblemKinds([a, b, c]).get("a"), "cutawayOverlap");
+    assert.equal(overlapProblems([a, b, c]).get("a"), "Two cutaways cannot overlap.");
   });
 
   it("ramps opacity like the renderer", () => {
@@ -103,11 +108,6 @@ describe("visual elements", () => {
     assert.notEqual(visualsKey(requested), visualsKey([{ ...stored[0], fit: "fit" }]));
     assert.equal(visualsKey([]), "");
   });
-
-  it("summarizes", () => {
-    assert.equal(visualsSummary(0), null);
-    assert.equal(visualsSummary(2), "2 visuals");
-  });
 });
 
 describe("suggestion use", () => {
@@ -130,8 +130,8 @@ describe("suggestion use", () => {
 describe("transparent video overlays", () => {
   it("are allowed as overlays, opaque videos are not", () => {
     const element = { ...newElement("a", { ...VIDEO, has_alpha: true }, 0, 10, "overlay"), size: "full" as const };
-    assert.deepEqual(elementProblems(element, { ...VIDEO, has_alpha: true }, 10), []);
-    assert.ok(elementProblems(element, VIDEO, 10).some((p) => p.includes("transparent videos")));
-    assert.ok(elementProblems({ ...element, mode: "pip" }, VIDEO, 10).includes("Only overlays can fill the frame."));
+    assert.deepEqual(elementProblemKinds(element, { ...VIDEO, has_alpha: true }, 10), []);
+    assert.ok(elementProblemKinds(element, VIDEO, 10).includes("overlayNeedsImage"));
+    assert.ok(elementProblemKinds({ ...element, mode: "pip" }, VIDEO, 10).includes("fullOnlyOverlay"));
   });
 });

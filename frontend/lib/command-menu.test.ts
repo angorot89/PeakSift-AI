@@ -11,6 +11,8 @@ import {
   RECENT_PROJECTS,
   shortcutLabel,
 } from "./command-menu.ts";
+import { copilot as frenchCopilot } from "./i18n/fr/copilot.ts";
+import { shell as frenchShell } from "./i18n/fr/shell.ts";
 
 const P1 = "11111111-1111-4111-8111-111111111111";
 const projects = Array.from({ length: 8 }, (_, i) => ({ id: `${i}0000000-0000-4000-8000-000000000000`, name: `Project ${i}` }));
@@ -103,6 +105,29 @@ describe("command menu filtering", () => {
   it("groups in order of first appearance", () => {
     const groups = groupCommands(filterCommands(commands, "ana"));
     assert.deepEqual(groups.map((g) => g.group), ["This project", "Go to", "Ask PeakSift"]);
+  });
+});
+
+describe("command menu in the interface language", () => {
+  const words = { nav: frenchShell.nav, menu: frenchCopilot.menu, questions: frenchCopilot.questions };
+  const commands = buildCommands({ ...inProject, words });
+
+  it("labels destinations, sections and questions in that language", () => {
+    assert.deepEqual(
+      commands.filter((c) => c.group === "This project").map((c) => c.label),
+      ["Vue d’ensemble", "Vidéo source", "Moments", "Ressources", "Statistiques"],
+    );
+    assert.equal(commands.find((c) => c.id === "go:new")?.label, "Nouveau projet");
+    assert.deepEqual(
+      commands.filter((c) => c.group === "Ask PeakSift").map((c) => c.run),
+      [{ kind: "ask", question: frenchCopilot.questions.doNext }, { kind: "ask", question: frenchCopilot.questions.shortIdeas }],
+    );
+  });
+
+  it("finds commands by their translated names and keywords", () => {
+    assert.equal(filterCommands(commands, "ressou")[0].label, "Ressources");
+    assert.equal(filterCommands(commands, "plans de coupe")[0].label, "Ressources");
+    assert.equal(filterCommands(commands, "statis")[0].label, "Statistiques");
   });
 });
 

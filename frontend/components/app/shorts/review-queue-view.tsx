@@ -4,6 +4,7 @@ import { CalendarClock, CheckCircle2, ChevronRight, Clock, SkipForward, Smartpho
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { PublishBody } from "@/components/app/editor/publish-dialog";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { PageHeader } from "@/components/app/page-header";
 import { PostingTimes } from "@/components/app/schedule/posting-times";
 import { formatWhen } from "@/components/app/schedule/scheduled-post";
@@ -33,10 +34,10 @@ import {
 } from "@/lib/shorts";
 import { useApi } from "@/lib/use-api";
 
-const OUTCOME: Record<ReviewOutcome, { label: string; tone: "success" | "waiting" | "neutral" }> = {
-  published: { label: "Publishing", tone: "success" },
-  scheduled: { label: "Scheduled", tone: "waiting" },
-  skipped: { label: "Skipped", tone: "neutral" },
+const OUTCOME_TONE: Record<ReviewOutcome, "success" | "waiting" | "neutral"> = {
+  published: "success",
+  scheduled: "waiting",
+  skipped: "neutral",
 };
 
 /** The rest of the queue as a strip of frames; the one under review is marked. */
@@ -51,8 +52,9 @@ function Filmstrip({
   outcomes: Record<string, ReviewOutcome>;
   onPick: (index: number) => void;
 }) {
+  const w = useMessages().shorts.review;
   return (
-    <nav aria-label="Shorts in this review">
+    <nav aria-label={w.filmstrip}>
       <ol className="flex gap-3 overflow-x-auto pb-2">
         {queue.map((item, position) => {
           const outcome = outcomes[item.id];
@@ -63,8 +65,8 @@ function Filmstrip({
                 type="button"
                 onClick={() => onPick(position)}
                 aria-current={current ? "true" : undefined}
-                aria-label={`${position + 1}. ${item.title}${outcome ? ` (${OUTCOME[outcome].label})` : ""}`}
-                className={`group block w-20 rounded-block text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-24 ${
+                aria-label={`${position + 1}. ${item.title}${outcome ? ` (${w.outcome[outcome]})` : ""}`}
+                className={`group block w-20 rounded-block text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-24 ${
                   current ? "ring-2 ring-accent ring-offset-2 ring-offset-background" : ""
                 }`}
               >
@@ -77,8 +79,8 @@ function Filmstrip({
                 >
                   {outcome ? (
                     <span className="absolute inset-x-1 bottom-1 flex justify-center">
-                      <StatusPill tone={OUTCOME[outcome].tone} overlay>
-                        {OUTCOME[outcome].label}
+                      <StatusPill tone={OUTCOME_TONE[outcome]} overlay>
+                        {w.outcome[outcome]}
                       </StatusPill>
                     </span>
                   ) : null}
@@ -94,27 +96,28 @@ function Filmstrip({
 
 /** Where the next post lands: the next free posting time, or a nudge to set them. */
 function SlotNote({ slot, hasSlots, onEdit }: { slot: string | null; hasSlots: boolean; onEdit: () => void }) {
+  const w = useMessages().shorts.review;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-block border border-border bg-surface-2/60 px-4 py-3 text-sm">
       <CalendarClock aria-hidden="true" className="size-4 shrink-0 text-accent-soft" />
       <p className="min-w-0 flex-1 text-muted">
         {slot ? (
           <>
-            Next free posting time:{" "}
+            {w.nextSlot}
             <time dateTime={slot} className="font-medium text-foreground">
               {formatWhen(new Date(slot))}
             </time>
-            . The form below is set to it; change it or publish now if you prefer.
+            {w.nextSlotAfter}
           </>
         ) : hasSlots ? (
-          "Your posting times for the next few weeks are taken. Pick a time below, or add more posting times."
+          w.slotsTaken
         ) : (
-          "Set the times you like to post at, and each Short you approve takes the next free one."
+          w.noSlots
         )}
       </p>
       <Button variant="ghost" size="sm" onClick={onEdit}>
         <Clock aria-hidden="true" />
-        {hasSlots ? "Posting times" : "Set posting times"}
+        {hasSlots ? w.postingTimes : w.setPostingTimes}
       </Button>
     </div>
   );
@@ -123,6 +126,8 @@ function SlotNote({ slot, hasSlots, onEdit }: { slot: string | null; hasSlots: b
 type Progress = { index: number; outcomes: Record<string, ReviewOutcome> };
 
 function Review({ queue, progress, onProgress }: { queue: ShortItem[]; progress: Progress; onProgress: (progress: Progress) => void }) {
+  const words = useMessages().shorts;
+  const w = words.review;
   const toast = useToast();
   const { data: posting, reload: reloadSlots } = useApi(getPostingSlots);
   const [taken, setTaken] = useState<string[]>([]);
@@ -142,11 +147,7 @@ function Review({ queue, progress, onProgress }: { queue: ShortItem[]; progress:
   function posted(job: PublishJob) {
     const outcome: ReviewOutcome = job.status === "scheduled" ? "scheduled" : "published";
     if (job.scheduled_at) setTaken((list) => [...list, job.scheduled_at as string]);
-    toast(
-      outcome === "scheduled" && job.scheduled_at
-        ? `Scheduled for ${formatWhen(new Date(job.scheduled_at))}.`
-        : "Publishing started. Its page shows the progress.",
-    );
+    toast(outcome === "scheduled" && job.scheduled_at ? w.scheduledFor(formatWhen(new Date(job.scheduled_at))) : w.publishingStarted);
     settle(outcome);
   }
 
@@ -160,14 +161,14 @@ function Review({ queue, progress, onProgress }: { queue: ShortItem[]; progress:
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted" aria-live="polite">
           <span className="font-semibold text-foreground">
-            Short {index + 1} of {queue.length}
+            {w.position(index + 1, queue.length)}
           </span>
-          {handled ? ` · ${reviewSummary(outcomes)}` : null}
+          {handled ? ` · ${reviewSummary(outcomes, words)}` : null}
         </p>
         <div className="flex gap-2">
           <Button variant="secondary" onClick={skip}>
             <SkipForward aria-hidden="true" />
-            {outcome ? "Next" : "Skip"}
+            {outcome ? w.next : w.skip}
           </Button>
         </div>
       </div>
@@ -181,7 +182,7 @@ function Review({ queue, progress, onProgress }: { queue: ShortItem[]; progress:
               controls
               playsInline
               preload="metadata"
-              aria-label={`Rendered Short: ${current.title}`}
+              aria-label={w.renderedLabel(current.title)}
               className="aspect-[9/16] w-full rounded-card border border-border bg-black object-contain shadow-card"
             />
           ) : null}
@@ -191,19 +192,19 @@ function Review({ queue, progress, onProgress }: { queue: ShortItem[]; progress:
             </p>
             <p className="mt-0.5 truncate text-small text-subtle">
               {current.project.name}
-              {current.version ? ` · Version ${current.version.number}` : null}
+              {current.version ? ` · ${words.versions.version(current.version.number)}` : null}
             </p>
             <Link
               href={shortHref(current.id)}
               className="mt-1 inline-flex min-h-11 items-center gap-1 text-small text-accent-soft underline-offset-2 hover:underline"
             >
-              Open this Short
+              {w.openShort}
               <ChevronRight aria-hidden="true" className="size-3.5" />
             </Link>
           </div>
         </div>
 
-        <section aria-label="Post this Short" className="min-w-0 space-y-4 rounded-card border border-border bg-surface p-5 shadow-card sm:p-6">
+        <section aria-label={w.postThis} className="min-w-0 space-y-4 rounded-card border border-border bg-surface p-5 shadow-card sm:p-6">
           <SlotNote slot={slot} hasSlots={Boolean(posting?.slots.length)} onEdit={() => setEditingTimes(true)} />
           {current.edit_id ? (
             <PublishBody
@@ -225,8 +226,8 @@ function Review({ queue, progress, onProgress }: { queue: ShortItem[]; progress:
       <Dialog
         open={editingTimes}
         onClose={() => setEditingTimes(false)}
-        title="Posting times"
-        description="The times you like to post at each week."
+        title={w.postingTimes}
+        description={w.postingTimesDescription}
       >
         {editingTimes && posting ? (
           <PostingTimes current={posting} onSaved={reloadSlots} onClose={() => setEditingTimes(false)} />
@@ -242,6 +243,9 @@ function Review({ queue, progress, onProgress }: { queue: ShortItem[]; progress:
  * creator's click, and the platforms' own rules still apply in each form.
  */
 export function ReviewQueueView() {
+  const m = useMessages();
+  const words = m.shorts;
+  const w = words.review;
   const { data, error, loading, reload } = useApi(getShorts);
   const [progress, setProgress] = useState<Progress>({ index: 0, outcomes: {} });
   const [queue, setQueue] = useState<ShortItem[] | null>(null);
@@ -262,33 +266,33 @@ export function ReviewQueueView() {
     <div>
       <PageHeader
         size="hero"
-        title="Review & post"
-        description="Your ready Shorts, one at a time: check it, then publish, schedule or skip."
-        back={{ href: "/shorts", label: "Shorts" }}
+        title={w.title}
+        description={w.description}
+        back={{ href: "/shorts", label: words.library.title }}
       />
       {loading && !queue ? (
         <div role="status" className="flex items-center gap-2 text-sm text-muted">
-          <Spinner /> Loading your ready Shorts…
+          <Spinner /> {w.loading}
         </div>
       ) : error || !queue ? (
-        <ErrorState title="Your Shorts couldn't be loaded" message={error ?? "Try again."} onRetry={reload} />
+        <ErrorState title={w.loadFailed} message={error ?? m.common.tryAgain} onRetry={reload} />
       ) : queue.length === 0 ? (
         <EmptyState
           icon={CheckCircle2}
-          title="Nothing waiting to be posted"
-          description="Every ready Short already has a post planned, or none is rendered yet. Finish a Short and it appears here."
-          action={<ButtonLink href="/shorts">Open your Shorts</ButtonLink>}
+          title={w.emptyTitle}
+          description={w.emptyText}
+          action={<ButtonLink href="/shorts">{w.openShorts}</ButtonLink>}
         />
       ) : done ? (
         <EmptyState
           icon={CheckCircle2}
-          title="All reviewed"
-          description={`${reviewSummary(progress.outcomes)}. Scheduled posts go out at their time; you can move or cancel them on the schedule.`}
+          title={w.doneTitle}
+          description={w.doneText(reviewSummary(progress.outcomes, words))}
           action={
             <div className="flex flex-wrap justify-center gap-2">
-              <ButtonLink href="/schedule">Open the schedule</ButtonLink>
+              <ButtonLink href="/schedule">{w.openSchedule}</ButtonLink>
               <ButtonLink href="/shorts" variant="secondary">
-                Back to Shorts
+                {w.backToShorts}
               </ButtonLink>
             </div>
           }

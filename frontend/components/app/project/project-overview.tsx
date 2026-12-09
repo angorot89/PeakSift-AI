@@ -16,6 +16,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useProject } from "@/components/app/project/project-frame";
 import { ProjectMarketControl } from "@/components/app/project/project-market";
 import { ErrorState } from "@/components/app/states";
+import { flowDetail, useRelativeTime } from "@/components/app/workspace-words";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { VideoUpload } from "@/components/app/video-upload";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
@@ -26,10 +28,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/status-pill";
 import { FrameTag, VideoFrame } from "@/components/ui/video-frame";
 import { errorMessage } from "@/lib/api";
+import type { Messages } from "@/lib/i18n/messages";
 import { editContentUrl } from "@/lib/edits";
 import { shortHref, statusLabel } from "@/lib/shorts";
 import { formatDuration } from "@/lib/format";
-import { categoryLabel } from "@/lib/moments";
+import { momentCategory } from "@/lib/moments";
 import { projectHref } from "@/lib/navigation";
 import { humanStatus } from "@/lib/status";
 import { getTranscriptPage, startTranscription, type TranscriptSegment } from "@/lib/transcription";
@@ -40,7 +43,6 @@ import {
   clock,
   getProjectSummary,
   momentLabel,
-  relativeTime,
   shortLabel,
   versionTag,
   workflowSteps,
@@ -49,35 +51,36 @@ import {
   type ProjectSummary,
 } from "@/lib/workspace";
 
-const TONE: Record<NextAction["tone"], { icon: LucideIcon | null; tile: string; eyebrow: string }> = {
-  attention: { icon: AlertTriangle, tile: "bg-danger/15 text-rose-200", eyebrow: "Needs attention" },
-  action: { icon: Sparkles, tile: "bg-accent/15 text-accent-soft", eyebrow: "Next best action" },
-  waiting: { icon: null, tile: "bg-violet/15 text-violet-200", eyebrow: "In progress" },
-  done: { icon: CheckCircle2, tile: "bg-success/15 text-emerald-200", eyebrow: "Done" },
+const TONE: Record<NextAction["tone"], { icon: LucideIcon | null; tile: string }> = {
+  attention: { icon: AlertTriangle, tile: "bg-danger/15 text-rose-200" },
+  action: { icon: Sparkles, tile: "bg-accent/15 text-accent-soft" },
+  waiting: { icon: null, tile: "bg-violet/15 text-violet-200" },
+  done: { icon: CheckCircle2, tile: "bg-success/15 text-emerald-200" },
 };
 
-const FLOW: Record<FlowState, { circle: string; label: string }> = {
-  done: { circle: "border-success/50 bg-success/15 text-emerald-200", label: "done" },
-  current: { circle: "border-accent bg-accent text-accent-ink", label: "next" },
-  working: { circle: "border-violet/60 bg-violet/15 text-violet-200", label: "in progress" },
-  attention: { circle: "border-danger/60 bg-danger/15 text-rose-200", label: "needs attention" },
-  upcoming: { circle: "border-border-strong bg-surface-2 text-subtle", label: "not started" },
+const FLOW: Record<FlowState, { circle: string }> = {
+  done: { circle: "border-success/50 bg-success/15 text-emerald-200" },
+  current: { circle: "border-accent bg-accent text-accent-ink" },
+  working: { circle: "border-violet/60 bg-violet/15 text-violet-200" },
+  attention: { circle: "border-danger/60 bg-danger/15 text-rose-200" },
+  upcoming: { circle: "border-border-strong bg-surface-2 text-subtle" },
 };
 
 /** Upload → Transcribe → Find moments → Create Short → Edit & publish, from real progress. */
 function Workflow({ summary }: { summary: ProjectSummary }) {
+  const words = useMessages().project.flow;
   const steps = workflowSteps(summary);
   return (
-    <nav aria-label="Project progress" className="rounded-card border border-border bg-surface px-3 py-3 shadow-card sm:px-5 sm:py-4">
+    <nav aria-label={words.progress} className="rounded-card border border-border bg-surface px-3 py-3 shadow-card sm:px-5 sm:py-4">
       <ol className="grid grid-cols-5 gap-1">
         {steps.map((step, index) => {
           const look = FLOW[step.state];
           return (
-            <li key={step.key} className="relative flex min-w-0 flex-col items-center gap-1.5 px-0.5 py-1 text-center lg:flex-row lg:items-center lg:gap-3 lg:px-1 lg:text-left">
+            <li key={step.key} className="relative flex min-w-0 flex-col items-center gap-1.5 px-0.5 py-1 text-center lg:flex-row lg:items-center lg:gap-3 lg:px-1 lg:text-start">
               {index > 0 ? (
                 <span
                   aria-hidden="true"
-                  className={`absolute top-1/2 -left-3 hidden h-px w-5 lg:block ${steps[index - 1].state === "done" ? "bg-success/50" : "bg-white/10"}`}
+                  className={`absolute top-1/2 -start-3 hidden h-px w-5 lg:block ${steps[index - 1].state === "done" ? "bg-success/50" : "bg-white/10"}`}
                 />
               ) : null}
               <span
@@ -96,10 +99,10 @@ function Workflow({ summary }: { summary: ProjectSummary }) {
               </span>
               <span className="min-w-0">
                 <span className={`block text-caption leading-tight font-semibold sm:text-small lg:text-sm ${step.state === "current" ? "text-accent-soft" : "text-foreground"}`}>
-                  {step.title}
-                  <span className="sr-only"> ({look.label})</span>
+                  {words.titles[step.key]}
+                  <span className="sr-only"> ({words.states[step.state]})</span>
                 </span>
-                <span className="hidden truncate text-caption text-subtle lg:block">{step.detail}</span>
+                <span className="hidden truncate text-caption text-subtle lg:block">{flowDetail(words, step)}</span>
               </span>
             </li>
           );
@@ -111,6 +114,8 @@ function Workflow({ summary }: { summary: ProjectSummary }) {
 
 /** The one next step: what it is, why, and the single primary action (or what is happening). */
 function NextStep({ summary, onChanged }: { summary: ProjectSummary; onChanged: () => void }) {
+  const m = useMessages();
+  const words = m.project.overview;
   const next = summary.next_action;
   const tone = TONE[next.tone];
   const [busy, setBusy] = useState(false);
@@ -142,7 +147,7 @@ function NextStep({ summary, onChanged }: { summary: ProjectSummary; onChanged: 
           {tone.icon ? <tone.icon aria-hidden="true" className="size-6" /> : <Spinner />}
         </span>
         <div className="min-w-0 flex-1">
-          <p className={`text-small font-medium ${next.tone === "attention" ? "text-rose-200" : next.tone === "action" ? "text-accent-soft" : "text-muted"}`}>{tone.eyebrow}</p>
+          <p className={`text-small font-medium ${next.tone === "attention" ? "text-rose-200" : next.tone === "action" ? "text-accent-soft" : "text-muted"}`}>{words.eyebrows[next.tone]}</p>
           <h2 id="next-heading" className="mt-1 text-section text-pretty" aria-live="polite">
             {next.title}
           </h2>
@@ -154,7 +159,7 @@ function NextStep({ summary, onChanged }: { summary: ProjectSummary; onChanged: 
           ) : next.key === "transcribe" ? (
             <div className="mt-5">
               <Button onClick={() => void transcribe()} disabled={busy}>
-                {busy ? "Starting…" : next.cta}
+                {busy ? words.starting : next.cta}
               </Button>
             </div>
           ) : next.cta ? (
@@ -167,12 +172,12 @@ function NextStep({ summary, onChanged }: { summary: ProjectSummary; onChanged: 
           ) : (
             <p className="mt-4 flex items-center gap-2 text-small text-subtle">
               <Spinner className="size-3.5" />
-              This page updates by itself.
+              {words.updatesItself}
             </p>
           )}
           {error ? (
             <div className="mt-4">
-              <InlineAlert title="That didn't start">{error}</InlineAlert>
+              <InlineAlert title={words.didNotStart}>{error}</InlineAlert>
             </div>
           ) : null}
         </div>
@@ -183,12 +188,14 @@ function NextStep({ summary, onChanged }: { summary: ProjectSummary; onChanged: 
 
 /** The source video: a real frame, its length and state; details live on the Source page. */
 function SourceCard({ summary }: { summary: ProjectSummary }) {
+  const m = useMessages();
+  const words = m.project.overview;
   const source = summary.source;
   if (!source) return null;
   const status = humanStatus(source.status);
   return (
     <section aria-labelledby="source-heading" className="rounded-card border border-border bg-surface p-4 shadow-card sm:p-5">
-      <SectionHeader as="h3" id="source-heading" title="Source video" />
+      <SectionHeader as="h3" id="source-heading" title={words.sourceTitle} />
       <Link
         href={projectHref(summary.id, "source")}
         className="group block rounded-block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -198,13 +205,13 @@ function SourceCard({ summary }: { summary: ProjectSummary }) {
           at={Math.min(5, (source.duration_seconds ?? 2) / 3)}
           className="rounded-block border border-border transition-[border-color] group-hover:border-border-strong"
         >
-          {source.duration_seconds ? <FrameTag className="right-2 bottom-2">{clock(source.duration_seconds)}</FrameTag> : null}
+          {source.duration_seconds ? <FrameTag className="end-2 bottom-2">{clock(source.duration_seconds)}</FrameTag> : null}
         </VideoFrame>
         <span className="mt-3 flex items-center justify-between gap-3">
           <span className="min-w-0 truncate text-sm font-medium text-foreground">{source.filename}</span>
-          <StatusPill tone={status.tone}>{status.label}</StatusPill>
+          <StatusPill tone={status.tone}>{m.status[status.kind]}</StatusPill>
         </span>
-        <span className="mt-0.5 block text-caption text-subtle">Open the source, transcript and technical details</span>
+        <span className="mt-0.5 block text-caption text-subtle">{words.sourceOpen}</span>
       </Link>
     </section>
   );
@@ -212,6 +219,7 @@ function SourceCard({ summary }: { summary: ProjectSummary }) {
 
 /** The first lines of the transcript, read-only; the full, searchable transcript is on Source. */
 function TranscriptPeek({ summary }: { summary: ProjectSummary }) {
+  const words = useMessages().project.overview;
   const source = summary.source;
   const ready = summary.transcript?.status === "completed" && !!source;
   const [lines, setLines] = useState<TranscriptSegment[] | null>(null);
@@ -232,19 +240,19 @@ function TranscriptPeek({ summary }: { summary: ProjectSummary }) {
       <SectionHeader
         as="h3"
         id="transcript-heading"
-        title="Transcript"
+        title={words.transcriptTitle}
         actions={
           <Link
             href={projectHref(summary.id, "source")}
             className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             <FileText aria-hidden="true" className="size-4" />
-            Full transcript
+            {words.fullTranscript}
           </Link>
         }
       />
       {lines === null ? (
-        <div className="space-y-2" role="status" aria-label="Loading the transcript">
+        <div className="space-y-2" role="status" aria-label={words.loadingTranscript}>
           <Skeleton className="h-10" />
           <Skeleton className="h-10" />
           <Skeleton className="h-10" />
@@ -268,7 +276,7 @@ function TranscriptPeek({ summary }: { summary: ProjectSummary }) {
           })}
         </ol>
       ) : (
-        <p className="text-sm text-muted">The transcript has no lines to show.</p>
+        <p className="text-sm text-muted">{words.noLines}</p>
       )}
     </section>
   );
@@ -276,6 +284,7 @@ function TranscriptPeek({ summary }: { summary: ProjectSummary }) {
 
 /** The best moments as visual cards: a real frame at the moment, its type, time and rank label. */
 function Moments({ summary }: { summary: ProjectSummary }) {
+  const words = useMessages().project;
   const top = summary.detection?.top ?? [];
   const source = summary.source;
   if (!top.length || !source) return null;
@@ -283,14 +292,14 @@ function Moments({ summary }: { summary: ProjectSummary }) {
     <section aria-labelledby="moments-heading">
       <SectionHeader
         id="moments-heading"
-        title="Clip moments"
-        description="Ranked by PeakSift's editorial judgement of the transcript — not a prediction of views."
+        title={words.overview.momentsTitle}
+        description={words.overview.momentsText}
         actions={
           <Link
             href={projectHref(summary.id, "clips")}
             className="inline-flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            View all moments
+            {words.overview.viewAllMoments}
             <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         }
@@ -303,19 +312,19 @@ function Moments({ summary }: { summary: ProjectSummary }) {
               className="group flex h-full flex-col overflow-hidden rounded-card border border-border bg-surface shadow-card transition-[border-color,background-color] hover:border-border-strong hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <VideoFrame src={videoContentUrl(source.id)} at={moment.start_time + 0.5} hoverPlay until={moment.end_time}>
-                <span className="absolute top-2 left-2">
+                <span className="absolute top-2 start-2">
                   <StatusPill tone="info" overlay>
-                    {categoryLabel(moment.category)}
+                    {words.categories[momentCategory(moment.category)]}
                   </StatusPill>
                 </span>
                 {moment.rank === 1 ? (
-                  <span className="absolute top-2 right-2">
+                  <span className="absolute top-2 end-2">
                     <StatusPill tone="accent" overlay>
-                      {momentLabel(moment.rank, moment.overall_score)}
+                      {words.momentLabels[momentLabel(moment.rank, moment.overall_score)]}
                     </StatusPill>
                   </span>
                 ) : null}
-                <FrameTag className="bottom-2 left-2">
+                <FrameTag className="bottom-2 start-2">
                   {clock(moment.start_time)} – {clock(moment.end_time)}
                 </FrameTag>
               </VideoFrame>
@@ -323,9 +332,9 @@ function Moments({ summary }: { summary: ProjectSummary }) {
                 <span className="text-title text-pretty">{moment.title}</span>
                 <span className="text-caption text-subtle">
                   {formatDuration(moment.duration_seconds)}
-                  {moment.rank === 1 ? "" : ` · ${momentLabel(moment.rank, moment.overall_score)}`}
+                  {moment.rank === 1 ? "" : ` · ${words.momentLabels[momentLabel(moment.rank, moment.overall_score)]}`}
                 </span>
-                <span className="mt-auto pt-3 text-small font-medium text-accent-soft">Review and create a Short</span>
+                <span className="mt-auto pt-3 text-small font-medium text-accent-soft">{words.overview.reviewMoment}</span>
               </span>
             </Link>
           </li>
@@ -335,27 +344,36 @@ function Moments({ summary }: { summary: ProjectSummary }) {
   );
 }
 
+/** What tells two versions of one clip apart: "Blur background · Minimal captions". */
+function versionLabel(words: Messages["project"], label: ReturnType<typeof shortLabel>): string {
+  const captions = label.captions === null ? words.captions.none : label.captions ? words.captions.styled(label.captions) : words.captions.plain;
+  return `${words.layouts[label.layout]} · ${captions}`;
+}
+
 /** The project's Shorts as vertical thumbnails with their state. */
 function Shorts({ summary }: { summary: ProjectSummary }) {
+  const m = useMessages();
+  const words = m.project.overview;
+  const ago = useRelativeTime();
   const shorts = summary.shorts.recent;
   if (!shorts.length) return null;
   return (
     <section aria-labelledby="overview-shorts-heading">
       <SectionHeader
         id="overview-shorts-heading"
-        title="Generated Shorts"
+        title={words.shortsTitle}
         actions={
           <Link
             href={`/shorts?q=${encodeURIComponent(summary.name)}`}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-control px-1 text-sm text-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            View in Shorts
+            {words.viewInShorts}
           </Link>
         }
       />
       <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         {shorts.map((short) => {
-          const status = statusLabel(short.short_status);
+          const status = statusLabel(short.short_status, m.shorts);
           const tag = versionTag(short.version);
           return (
             <li key={short.edit_id} className="min-w-0">
@@ -370,22 +388,22 @@ function Shorts({ summary }: { summary: ProjectSummary }) {
                   icon={short.status === "ready" ? Smartphone : Clapperboard}
                   className="rounded-card border border-border group-hover:border-border-strong"
                 >
-                  <span className="absolute top-2 left-2">
+                  <span className="absolute top-2 start-2">
                     <StatusPill tone={status.tone} overlay>
                       {status.label}
                     </StatusPill>
                   </span>
                   {tag ? (
-                    <FrameTag className="bottom-2 left-2">
-                      <span aria-hidden="true">{tag.short}</span>
-                      <span className="sr-only">{tag.full}</span>
+                    <FrameTag className="bottom-2 start-2">
+                      <span aria-hidden="true">v{tag.number}</span>
+                      <span className="sr-only">{m.ui.version(tag.number, tag.count)}</span>
                     </FrameTag>
                   ) : null}
-                  {short.duration_seconds ? <FrameTag className="right-2 bottom-2">{formatDuration(short.duration_seconds)}</FrameTag> : null}
+                  {short.duration_seconds ? <FrameTag className="end-2 bottom-2">{formatDuration(short.duration_seconds)}</FrameTag> : null}
                 </VideoFrame>
                 <span className="mt-2.5 line-clamp-2 text-sm font-medium text-foreground">{short.clip_title}</span>
                 <span className="mt-0.5 block truncate text-caption text-subtle">
-                  {shortLabel(short)} · {relativeTime(short.updated_at)}
+                  {versionLabel(m.project, shortLabel(short))} · {ago(short.updated_at)}
                 </span>
               </Link>
             </li>
@@ -398,6 +416,7 @@ function Shorts({ summary }: { summary: ProjectSummary }) {
 
 /** The project's landing page: where it is, the next step, its source, moments and Shorts. */
 export function ProjectOverview() {
+  const words = useMessages().project.overview;
   const { project, reload: reloadProject } = useProject();
   const load = useCallback(() => getProjectSummary(project.id), [project.id]);
   const { data, error, loading, reload } = useApi(load);
@@ -409,7 +428,7 @@ export function ProjectOverview() {
 
   if (loading && !summary) {
     return (
-      <div role="status" aria-label="Loading the overview" className="space-y-6">
+      <div role="status" aria-label={words.loading} className="space-y-6">
         <Skeleton className="h-20 rounded-card" />
         <div className="grid gap-6 lg:grid-cols-12">
           <Skeleton className="h-56 rounded-card lg:col-span-7" />
@@ -418,7 +437,7 @@ export function ProjectOverview() {
       </div>
     );
   }
-  if (error || !summary) return <ErrorState title="The overview could not be loaded" message={error ?? "Try again."} onRetry={reload} />;
+  if (error || !summary) return <ErrorState title={words.loadFailed} message={error ?? words.tryAgainText} onRetry={reload} />;
   const hasTranscript = summary.transcript?.status === "completed";
   return (
     <div className="space-y-8">

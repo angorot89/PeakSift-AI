@@ -23,6 +23,7 @@ import {
   type DailyMetric,
   type Insights,
 } from "./performance-rules.ts";
+import { analytics as frenchAnalytics } from "./i18n/fr/analytics.ts";
 
 const access = (overrides: Partial<AnalyticsAccess> = {}): AnalyticsAccess => ({
   enabled: true, connected: true, connection_status: "connected", analytics_access: true,
@@ -127,6 +128,21 @@ describe("insights copy", () => {
     const insight = { group_size: 6, comparison_size: 7, confidence: "limited" } as Parameters<typeof confidenceText>[0];
     assert.equal(confidenceText(insight), "Limited evidence · 6 vs 7 shorts");
     assert.equal(confidenceText({ ...insight, confidence: "moderate" }), "Moderate confidence · 6 vs 7 shorts");
+  });
+});
+
+describe("analytics wording in the interface language", () => {
+  const words = frenchAnalytics.rules;
+  it("stays observational in French too", () => {
+    const p = { metric: "engaged_views", window: "day_7", value: 300, median: 100 } as const;
+    assert.equal(positionText({ ...p, ratio: null, label: "above" }, words), "au-dessus de votre habitude");
+    assert.match(baselineText(undefined, words), /Pas encore de tendance fiable/);
+    const failed = analyticsOutcome(new URLSearchParams("analytics=error&reason=denied"), words);
+    assert.match(failed?.message ?? "", /la publication fonctionne comme avant/);
+    assert.match(analyticsOutcome(new URLSearchParams("analytics=error&reason=constructor"), words)?.message ?? "", /Réessayez/);
+    for (const text of [baselineText(undefined, words), positionText({ ...p, ratio: 1, label: "near" }, words)]) {
+      assert.doesNotMatch(text, /viral|garanti|va /i);
+    }
   });
 });
 

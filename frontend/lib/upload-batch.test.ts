@@ -10,7 +10,7 @@ describe("upload batches", () => {
     ]);
     assert.equal(summary.working, true);
     assert.equal(summary.percent, 63); // (150 + 100) / 400
-    assert.equal(summary.label, "Adding 2 files · 0 of 2 done");
+    assert.deepEqual([summary.total, summary.finished, summary.failed], [2, 0, 0]);
   });
 
   it("leaves failed files out of the progress and says how many were added", () => {
@@ -21,11 +21,13 @@ describe("upload batches", () => {
     ]);
     assert.equal(summary.working, false);
     assert.equal(summary.percent, 100);
-    assert.equal(summary.label, "2 files added · 1 couldn't be added");
+    assert.deepEqual([summary.added, summary.existing, summary.failed], [2, 1, 1]);
   });
 
   it("mentions files that were already in the project", () => {
-    assert.equal(batchSummary([{ size: 5, state: "existing", progress: 100 }]).label, "1 file added (1 already in this project)");
-    assert.equal(batchSummary([{ size: 5, state: "failed", progress: 0 }]).label, "1 couldn't be added");
+    const existing = batchSummary([{ size: 5, state: "existing", progress: 100 }]);
+    assert.deepEqual([existing.added, existing.existing, existing.failed, existing.working], [1, 1, 0, false]);
+    const failed = batchSummary([{ size: 5, state: "failed", progress: 0 }]);
+    assert.deepEqual([failed.added, failed.existing, failed.failed], [0, 0, 1]);
   });
 });

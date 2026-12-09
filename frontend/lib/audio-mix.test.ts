@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   audioFromConfiguration,
-  audioSummary,
+  audioParts,
   crossedCues,
   DEFAULT_MUSIC,
   musicLevelAt,
@@ -50,10 +50,12 @@ describe("audio section normalization", () => {
   });
 
   it("summarizes for version names", () => {
-    assert.equal(audioSummary(full), "Music · 2 sound effects");
-    assert.equal(audioSummary({ ...full, music: null, sfx: full.sfx.slice(0, 1) }), "1 sound effect");
-    assert.equal(audioSummary({ source_gain_db: -3, normalize: false, music: null, sfx: [] }), "Original audio −3 dB");
-    assert.equal(audioSummary(null), null);
+    assert.deepEqual(audioParts(full), [{ kind: "music" }, { kind: "soundEffects", count: 2 }]);
+    assert.deepEqual(audioParts({ ...full, music: null, sfx: full.sfx.slice(0, 1) }), [{ kind: "soundEffects", count: 1 }]);
+    assert.deepEqual(audioParts({ source_gain_db: -3, normalize: false, music: null, sfx: [] }), [
+      { kind: "originalAudio", level: "−3 dB" },
+    ]);
+    assert.equal(audioParts(null), null);
   });
 });
 

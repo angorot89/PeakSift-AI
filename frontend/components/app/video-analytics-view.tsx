@@ -6,6 +6,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useRefresh } from "@/components/app/analytics-view";
 import { DailyChart } from "@/components/app/analytics/daily-chart";
 import { PageHeader } from "@/components/app/page-header";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { ErrorState } from "@/components/app/states";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
@@ -18,7 +19,6 @@ import {
   metric,
   percent,
   positionText,
-  WINDOW_LABELS,
   reportingDay,
   seconds,
   seriesOf,
@@ -26,6 +26,7 @@ import {
   viewDefinition,
   type VideoPerformanceDetail,
 } from "@/lib/performance";
+import type { Messages } from "@/lib/i18n/messages";
 import { useApi } from "@/lib/use-api";
 import { usePolling } from "@/lib/use-polling";
 
@@ -33,23 +34,42 @@ type Provenance = Record<string, unknown>;
 const section = (p: Provenance, key: string) => (p[key] ?? {}) as Record<string, unknown>;
 
 /** How the short was made, from the normalized snapshot recorded when it was published. */
-export function provenanceRows(p: Provenance): [string, string][] {
+export function provenanceRows(p: Provenance, m: Pick<Messages, "analytics" | "brand">): [string, string][] {
+  const words = m.analytics.provenance;
+  const styles = m.brand.styles as Record<string, string>;
+  const recipes = m.brand.recipes as Record<string, string>;
+  const positions = m.brand.preview.srPositions as Record<string, string>;
+  const duckings = m.brand.builder.duckings as Record<string, string>;
   const rows: [string, string][] = [];
   const auto = section(p, "auto_edit");
-  rows.push(["Made with", auto.used ? `Auto Edit (${auto.planner === "local_ai" ? "local AI" : "rules"})` : "Editor, by hand"]);
-  if (p.recipe) rows.push(["Recipe", String(p.recipe)]);
-  if (p.layout) rows.push(["Framing", String(p.layout).replaceAll("_", " ")]);
+  rows.push([words.madeWith, auto.used ? words.autoEdit(auto.planner === "local_ai" ? words.localAi : words.rules) : words.byHand]);
+  if (p.recipe) rows.push([words.recipe, recipes[String(p.recipe)] ?? String(p.recipe)]);
+  if (p.layout) rows.push([words.framing, styles[String(p.layout)] ?? String(p.layout).replaceAll("_", " ")]);
   const captions = section(p, "captions");
-  rows.push(["Captions", captions.enabled ? [captions.preset, captions.position].filter(Boolean).join(", ") || "on" : "off"]);
+  const captionParts = [
+    captions.preset ? (styles[String(captions.preset)] ?? String(captions.preset)) : null,
+    captions.position ? (positions[String(captions.position)] ?? String(captions.position)) : null,
+  ].filter(Boolean);
+  rows.push([words.captions, captions.enabled ? captionParts.join(", ") || words.on : words.off]);
   const hook = section(p, "hook");
-  rows.push(["Opening hook", hook.enabled ? `${hook.length_chars} characters${hook.duration_seconds ? `, ${hook.duration_seconds} s` : ""}` : "none"]);
+  rows.push([
+    words.openingHook,
+    hook.enabled ? `${words.hookLength(Number(hook.length_chars))}${hook.duration_seconds ? words.hookSeconds(Number(hook.duration_seconds)) : ""}` : words.none,
+  ]);
   const visuals = section(p, "visuals");
-  rows.push(["Visuals", visuals.count ? `${visuals.count} (${visuals.cutaways} cutaways, ${visuals.pips} picture-in-picture, ${visuals.overlays} overlays)` : "none"]);
+  rows.push([
+    words.visuals,
+    visuals.count ? words.visualsValue(Number(visuals.count), Number(visuals.cutaways), Number(visuals.pips), Number(visuals.overlays)) : words.none,
+  ]);
   const audio = section(p, "audio");
-  rows.push(["Audio", [audio.music ? `music${audio.ducking ? `, ${audio.ducking} ducking` : ""}` : "no music", `${audio.sfx_count ?? 0} sound effects`].join(" · ")]);
+  const ducking = audio.ducking ? words.ducking((duckings[String(audio.ducking)] ?? String(audio.ducking)).toLowerCase()) : "";
+  rows.push([words.audio, [audio.music ? `${words.music}${ducking}` : words.noMusic, words.soundEffects(Number(audio.sfx_count ?? 0))].join(" · ")]);
   const candidate = section(p, "candidate");
   if (candidate.rank) {
-    rows.push(["Moment", `#${candidate.rank}${candidate.category ? `, ${candidate.category}` : ""}${candidate.score !== undefined && candidate.score !== null ? ` (editorial score ${candidate.score}/100)` : ""}`]);
+    rows.push([
+      words.moment,
+      `#${candidate.rank}${candidate.category ? `, ${candidate.category}` : ""}${candidate.score !== undefined && candidate.score !== null ? words.score(Number(candidate.score)) : ""}`,
+    ]);
   }
   return rows;
 }
@@ -67,6 +87,9 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
 }
 
 export function VideoAnalyticsView() {
+  const m = useMessages();
+  const words = m.analytics;
+  const detail = words.detail;
   const { contentId } = useParams<{ contentId: string }>();
   const load = useCallback(() => getVideoPerformance(contentId), [contentId]);
   const { data, error, loading, reload } = useApi(load);
@@ -80,73 +103,73 @@ export function VideoAnalyticsView() {
 
   if (loading && !video) {
     return (
-      <div role="status" aria-label="Loading analytics" className="space-y-3">
+      <div role="status" aria-label={words.loading} className="space-y-3">
         <Skeleton className="h-10 w-2/3 rounded-control" />
         <Skeleton className="h-40 w-full rounded-block" />
       </div>
     );
   }
-  if (error || !video) return <ErrorState title="Analytics couldn't be loaded" message={error ?? "Try again."} onRetry={reload} />;
+  if (error || !video) return <ErrorState title={words.loadError} message={error ?? m.common.tryAgain} onRetry={reload} />;
 
-  const sync = syncLabel(video.latest_sync);
+  const sync = syncLabel(video.latest_sync, words.rules);
   return (
     <>
       <PageHeader
         title={video.title}
-        back={{ href: "/analytics", label: "Analytics" }}
-        description={`Published ${formatDate(video.published_at)}${video.privacy ? ` · ${video.privacy}` : ""}`}
+        back={{ href: "/analytics", label: words.title }}
+        description={`${words.published(formatDate(video.published_at))}${video.privacy ? ` · ${words.privacy[video.privacy] ?? video.privacy}` : ""}`}
         action={
           <>
             {video.edit_id ? (
               <ButtonLink href={`/shorts/${video.edit_id}`} variant="secondary">
-                Open Short
+                {words.openShort}
               </ButtonLink>
             ) : null}
             {video.video_url ? (
               <a href={video.video_url} target="_blank" rel="noopener noreferrer"
                  className="inline-flex items-center gap-1 rounded-md px-3 py-2 text-sm text-muted hover:text-foreground">
-                Open on YouTube <ExternalLink aria-hidden="true" className="size-3.5" />
+                {words.openOnYouTube} <ExternalLink aria-hidden="true" className="size-3.5" />
               </a>
             ) : null}
             <Button variant="secondary" onClick={refresh} disabled={busy || refreshing}>
               <RefreshCw aria-hidden="true" />
-              {refreshing ? "Refreshing…" : "Refresh"}
+              {refreshing ? words.rules.refreshing : words.refresh}
             </Button>
           </>
         }
       />
       <div className="space-y-6">
         {video.simulated ? (
-          <InlineAlert tone="warning" title="Simulated metrics">
-            These figures come from PeakSift&apos;s deterministic test provider, not from YouTube.
+          <InlineAlert tone="warning" title={words.simulatedTitle}>
+            {words.simulatedShort}
           </InlineAlert>
         ) : null}
         {video.remote_status === "remote_missing" ? (
-          <InlineAlert tone="info" title="No longer on YouTube">
-            YouTube no longer returns this video (deleted or unavailable). Figures collected before are kept.
+          <InlineAlert tone="info" title={words.noLongerOnYouTube}>
+            {words.noLongerText}
           </InlineAlert>
         ) : null}
-        {sync && !refreshing ? <InlineAlert tone="warning" title="Last refresh did not complete">{sync}</InlineAlert> : null}
-        {message ? <InlineAlert tone="warning" title="Not refreshed">{message}</InlineAlert> : null}
+        {sync && !refreshing ? <InlineAlert tone="warning" title={words.lastRefreshFailed}>{sync}</InlineAlert> : null}
+        {message ? <InlineAlert tone="warning" title={words.notRefreshed}>{message}</InlineAlert> : null}
 
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          <Tile label="Views" value={metric(video.views)} note="Live public counter" />
-          <Tile label="Engaged views" value={metric(video.engaged_views)} note="Processed days" />
-          <Tile label="Avg. % viewed" value={percent(video.average_view_percentage)} note="Above 100% means replays" />
-          <Tile label="Likes" value={metric(video.likes)} />
-          <Tile label="Comments" value={metric(video.comments)} />
+          <Tile label={words.figures.views} value={metric(video.views)} note={words.figures.liveCounter} />
+          <Tile label={words.figures.engaged} value={metric(video.engaged_views)} note={words.figures.processedDays} />
+          <Tile label={words.figures.avgViewed} value={percent(video.average_view_percentage)} note={words.figures.replays} />
+          <Tile label={words.figures.likes} value={metric(video.likes)} />
+          <Tile label={words.figures.comments} value={metric(video.comments)} />
         </dl>
 
         <Panel
-          title="Early windows"
-          description="The same early windows for every short, in YouTube's reporting days from the day of publication (so “day of publication” is roughly the first 24 hours). Only complete windows are compared with your other shorts."
+          title={detail.earlyWindows}
+          description={detail.earlyText}
         >
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Early windows (scrolls sideways)">
-            <table className="w-full min-w-[520px] text-left text-sm">
-              <caption className="sr-only">Early windows</caption>
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={detail.earlyScroll}>
+            <table className="w-full min-w-[520px] text-start text-sm">
+              <caption className="sr-only">{detail.earlyWindows}</caption>
               <thead className="text-xs text-subtle">
                 <tr>
-                  {["Window", "Engaged views", "Avg. % viewed", "Likes", "Comments", "Status"].map((h) => (
+                  {Object.values(detail.windowColumns).map((h) => (
                     <th key={h} scope="col" className="px-2 py-1.5 font-medium">{h}</th>
                   ))}
                 </tr>
@@ -154,13 +177,13 @@ export function VideoAnalyticsView() {
               <tbody className="tabular">
                 {video.windows.map((w) => (
                   <tr key={w.key} className="border-t border-border">
-                    <th scope="row" className="px-2 py-1.5 font-normal text-muted">{WINDOW_LABELS[w.key]}</th>
+                    <th scope="row" className="px-2 py-1.5 font-normal text-muted">{words.rules.windows[w.key]}</th>
                     <td className="px-2 py-1.5">{metric(w.engaged_views)}</td>
                     <td className="px-2 py-1.5">{percent(w.average_view_percentage)}</td>
                     <td className="px-2 py-1.5">{metric(w.likes)}</td>
                     <td className="px-2 py-1.5">{metric(w.comments)}</td>
                     <td className="px-2 py-1.5 text-muted">
-                      {w.status === "complete" ? "Complete" : w.status === "open" ? `Processing (${w.days_reported}/${w.days_expected} days)` : "Days missing"}
+                      {w.status === "complete" ? detail.complete : w.status === "open" ? detail.processing(w.days_reported, w.days_expected) : detail.daysMissing}
                     </td>
                   </tr>
                 ))}
@@ -171,43 +194,35 @@ export function VideoAnalyticsView() {
             <ul className="mt-4 space-y-1 text-sm text-muted">
               {video.positions.map((p) => (
                 <li key={p.metric}>
-                  First-week {p.metric === "engaged_views" ? "engaged views" : "average % viewed"}: {positionText(p)}.
+                  {detail.firstWeekLine(p.metric === "engaged_views" ? detail.firstWeekEngaged : detail.firstWeekViewed, positionText(p, words.rules))}
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="mt-4 text-sm text-muted">
-              No comparison yet: a short is compared with your usual once its first week is complete and at least five of your shorts have a complete first week.
-            </p>
+            <p className="mt-4 text-sm text-muted">{detail.noComparison}</p>
           )}
         </Panel>
 
         <Panel
-          title="Daily"
-          description={
-            video.processed_through
-              ? `Processed by YouTube through ${reportingDay(video.processed_through)} (Pacific Time). Recent days may still change.`
-              : "YouTube has not processed analytics for this short yet (usually 2–3 days)."
-          }
+          title={detail.daily}
+          description={video.processed_through ? detail.dailyProcessed(reportingDay(video.processed_through)) : detail.dailyNotYet}
         >
           {video.daily.length ? (
             <div className="space-y-8">
               <div className="grid gap-8 lg:grid-cols-2">
-                <DailyChart title="Engaged views per day" points={seriesOf(video.daily, "engaged_views")} format={metric} />
-                <DailyChart title="Average % viewed per day" points={seriesOf(video.daily, "average_view_percentage")}
+                <DailyChart title={detail.engagedPerDay} points={seriesOf(video.daily, "engaged_views")} format={metric} />
+                <DailyChart title={detail.viewedPerDay} points={seriesOf(video.daily, "average_view_percentage")}
                             format={(v) => (v === null ? "—" : `${Math.round(v)}%`)} />
               </div>
               {versions.length > 1 ? (
-                <p className="text-xs text-subtle">
-                  YouTube changed how views are counted during this period; each day below shows the definition in force. Engaged views kept one definition throughout.
-                </p>
+                <p className="text-xs text-subtle">{detail.definitionChanged}</p>
               ) : null}
-              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Daily figures (scrolls sideways)">
-                <table className="w-full min-w-[560px] text-left text-sm">
-                  <caption className="sr-only">Daily figures</caption>
+              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={detail.dailyScroll}>
+                <table className="w-full min-w-[560px] text-start text-sm">
+                  <caption className="sr-only">{detail.dailyCaption}</caption>
                   <thead className="text-xs text-subtle">
                     <tr>
-                      {["Day", "Views", "Engaged", "Avg. % viewed", "Avg. duration", "Likes", "Comments", "Subscribers"].map((h) => (
+                      {Object.values(detail.dailyColumns).map((h) => (
                         <th key={h} scope="col" className="px-2 py-1.5 font-medium">{h}</th>
                       ))}
                     </tr>
@@ -215,7 +230,7 @@ export function VideoAnalyticsView() {
                   <tbody className="tabular">
                     {video.daily.map((day) => (
                       <tr key={`${day.date}-${day.metric_version}`} className="border-t border-border">
-                        <th scope="row" className="px-2 py-1.5 font-normal text-muted" title={viewDefinition(day.metric_version)}>
+                        <th scope="row" className="px-2 py-1.5 font-normal text-muted" title={viewDefinition(day.metric_version, words.rules)}>
                           {reportingDay(day.date)}
                         </th>
                         <td className="px-2 py-1.5">{metric(day.views)}</td>
@@ -232,16 +247,16 @@ export function VideoAnalyticsView() {
               </div>
             </div>
           ) : (
-            <p className="text-sm text-muted">No processed days yet. “—” means YouTube has not reported a figure; it is never shown as zero.</p>
+            <p className="text-sm text-muted">{detail.noDays}</p>
           )}
         </Panel>
 
-        <Panel title="How this Short was made" description="Recorded when it was published. Used later to compare your own Shorts with each other.">
+        <Panel title={detail.madeTitle} description={detail.madeText}>
           <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-            {provenanceRows(video.provenance).map(([label, value]) => (
+            {provenanceRows(video.provenance, m).map(([label, value]) => (
               <div key={label} className="flex justify-between gap-3 border-b border-border py-1.5">
                 <dt className="text-muted">{label}</dt>
-                <dd className="text-right text-foreground">{value}</dd>
+                <dd className="text-end text-foreground">{value}</dd>
               </div>
             ))}
           </dl>

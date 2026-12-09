@@ -2,6 +2,7 @@
 
 import { CheckCircle2, Info, X } from "lucide-react";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 
 type Toast = { id: number; message: string; tone: "success" | "info" };
 type ToastApi = (message: string, tone?: Toast["tone"]) => void;
@@ -18,6 +19,7 @@ export function useToast(): ToastApi {
 }
 
 function ToastItem({ toast, onDone }: { toast: Toast; onDone: (id: number) => void }) {
+  const words = useMessages().ui.toast;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const start = useCallback(() => {
     timer.current = setTimeout(() => onDone(toast.id), LIFETIME_MS);
@@ -34,13 +36,13 @@ function ToastItem({ toast, onDone }: { toast: Toast; onDone: (id: number) => vo
     <li
       onMouseEnter={stop}
       onMouseLeave={start}
-      className="pointer-events-auto flex animate-dialog-in items-center gap-3 rounded-block border border-border-strong bg-surface-2 py-2.5 pr-2 pl-3.5 text-sm text-foreground shadow-2xl"
+      className="pointer-events-auto flex animate-dialog-in items-center gap-3 rounded-block border border-border-strong bg-surface-2 py-2.5 pe-2 ps-3.5 text-sm text-foreground shadow-2xl"
     >
       <Icon aria-hidden="true" className={`size-4 shrink-0 ${toast.tone === "success" ? "text-emerald-300" : "text-muted"}`} />
       <span className="min-w-0 flex-1">{toast.message}</span>
       <button
         type="button"
-        aria-label="Dismiss"
+        aria-label={words.dismiss}
         onClick={() => onDone(toast.id)}
         className="inline-flex size-8 items-center justify-center rounded-control text-muted hover:bg-white/[0.06] hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent"
       >
@@ -51,6 +53,7 @@ function ToastItem({ toast, onDone }: { toast: Toast; onDone: (id: number) => vo
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const words = useMessages().ui.toast;
   const [toasts, setToasts] = useState<Toast[]>([]);
   const next = useRef(1);
   const show = useCallback<ToastApi>((message, tone = "success") => {
@@ -63,8 +66,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <ol
         aria-live="polite"
-        aria-label="Notifications"
-        className="pointer-events-none fixed inset-x-4 bottom-4 z-[70] flex flex-col items-center gap-2 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:items-end"
+        aria-label={words.notifications}
+        className="pointer-events-none fixed inset-x-4 bottom-4 z-[70] flex flex-col items-center gap-2 sm:inset-x-auto sm:end-6 sm:bottom-6 sm:items-end"
       >
         {toasts.map((toast) => (
           <ToastItem key={toast.id} toast={toast} onDone={done} />

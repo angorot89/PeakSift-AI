@@ -1,5 +1,6 @@
 "use client";
 
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Switch } from "@/components/ui/switch";
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
@@ -78,7 +79,7 @@ export function OptionCard({
       {badge ? (
       <span
         aria-hidden="true"
-        className={`absolute top-2 right-2 flex size-4 items-center justify-center rounded-full bg-accent text-background transition-[opacity,transform] duration-150 ${
+        className={`absolute top-2 end-2 flex size-4 items-center justify-center rounded-full bg-accent text-background transition-[opacity,transform] duration-150 ${
           checked ? "scale-100 opacity-100" : "scale-75 opacity-0"
         }`}
       >
@@ -139,21 +140,22 @@ export function LayoutPicker({
   onChange: (v: PickableLayout) => void;
   name: string;
 }) {
+  const words = useMessages().editor;
   return (
-    <ControlGroup legend="Layout">
+    <ControlGroup legend={words.controls.layout}>
       <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
-        {LAYOUT_OPTIONS.map((option) => (
+        {LAYOUT_OPTIONS.map(({ value: layout }) => ({ value: layout, ...words.layouts[layout] })).map((option) => (
           <OptionCard
             key={option.value}
             name={name}
             value={option.value}
-            label={`${option.label}: ${option.hint}`}
+            label={words.controls.optionLabel(option.label, option.hint)}
             checked={value === option.value}
             onChange={() => onChange(option.value)}
-            className="flex-row items-center gap-3 px-3 py-2.5 text-left"
+            className="flex-row items-center gap-3 px-3 py-2.5 text-start"
           >
             <LayoutDiagram layout={option.value} />
-            <span className="min-w-0 pr-3">
+            <span className="min-w-0 pe-3">
               <span className="block text-small leading-tight font-medium text-foreground">{option.label}</span>
               <span className="mt-0.5 block text-caption leading-snug text-subtle">{option.hint}</span>
             </span>
@@ -165,14 +167,15 @@ export function LayoutPicker({
 }
 
 export function CaptionSwitch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  const words = useMessages().editor.controls;
   return (
     <div className="flex items-center justify-between gap-4 rounded-block border border-border bg-surface-2 px-3.5 py-3">
       <div className="min-w-0">
         <p id="captions-switch-label" className="text-sm font-medium text-foreground">
-          Captions
+          {words.captions}
         </p>
         <p id="captions-switch-hint" className="text-xs text-subtle">
-          Burned in, with the spoken word emphasised
+          {words.captionsHint}
         </p>
       </div>
       <Switch checked={checked} onChange={onChange} labelledBy="captions-switch-label" describedBy="captions-switch-hint" />
@@ -211,15 +214,20 @@ export function PositionPicker({
   /** A position the hook already uses (captions and hook never overlap). */
   taken?: CaptionPosition | null;
 }) {
+  const words = useMessages().editor;
   return (
-    <ControlGroup legend="Caption position" hint={taken ? `${taken === "top" ? "Top" : "Center"} is used by the hook` : undefined} disabled={disabled}>
+    <ControlGroup
+      legend={words.controls.captionPosition}
+      hint={taken ? words.controls.usedByHook(words.positions[taken]) : undefined}
+      disabled={disabled}
+    >
       <div className="grid grid-cols-3 gap-2">
         {POSITION_OPTIONS.map((option) => (
           <OptionCard
             key={option.value}
             name={name}
             value={option.value}
-            label={option.label}
+            label={words.positions[option.value]}
             checked={value === option.value}
             onChange={() => onChange(option.value)}
             disabled={taken === option.value}
@@ -227,7 +235,7 @@ export function PositionPicker({
             badge={false}
           >
             <PositionGlyph position={option.value} />
-            <span className="text-small font-medium text-foreground">{option.label}</span>
+            <span className="text-small font-medium text-foreground">{words.positions[option.value]}</span>
             <InlineCheck on={value === option.value} />
           </OptionCard>
         ))}
