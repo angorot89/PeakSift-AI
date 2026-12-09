@@ -66,9 +66,10 @@ export function filterVisuals<T extends Pick<VisualAsset, "kind" | "display_name
   });
 }
 
-/** "rocket, space, launch" → ["rocket", "space", "launch"] (the server normalizes further). */
+/** "rocket, space, launch" → ["rocket", "space", "launch"] (the server normalizes further).
+ * The Arabic comma «،» separates tags too. */
 export function parseTagText(text: string): string[] {
-  return [...new Set(text.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))];
+  return [...new Set(text.split(/[,،]/).map((t) => t.trim().toLowerCase()).filter(Boolean))];
 }
 
 /** The chooser's filter when it opens: images when replacing an overlay's asset (overlays use

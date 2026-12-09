@@ -101,10 +101,10 @@ export const TAG_COUNT_MAX = 50;
 export const characters = (text: string) => Array.from(text).length; // code points, like Python
 export const bytes = (text: string) => new TextEncoder().encode(text).length;
 
-/** "a, two words ,b" → ["a", "two words", "b"]: commas separate tags. */
+/** "a, two words ,b" → ["a", "two words", "b"]: commas (and the Arabic comma «،») separate tags. */
 export function parseTags(text: string): string[] {
   return text
-    .split(",")
+    .split(/[,،]/)
     .map((tag) => tag.trim())
     .filter(Boolean);
 }

@@ -14,6 +14,7 @@ import { useEffectsPreview } from "@/lib/use-effects-preview";
 export function NineBySixteenFrame({ children, label }: { children: ReactNode; label: string }) {
   return (
     <div
+      dir="ltr"
       role="group"
       aria-label={label}
       // Sized by width with a locked 9:16 ratio, capped so the frame never exceeds
