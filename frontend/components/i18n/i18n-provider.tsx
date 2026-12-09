@@ -18,6 +18,9 @@ import { updateInterfaceLanguage } from "@/lib/i18n/preference";
 import { setRequestLanguage } from "@/lib/i18n/request-language";
 
 // English ships with the app; other catalogs are their own chunks, loaded only when chosen.
+const TAB_SUFFIX = " — PeakSift AI";
+const TAB_TITLE = /^(.*) — PeakSift AI$/;
+
 const CATALOGS: Record<Exclude<Locale, "en">, () => Promise<Messages>> = {
   fr: () => import("@/lib/i18n/fr").then((module) => module.fr),
   ar: () => import("@/lib/i18n/ar").then((module) => module.ar),
@@ -74,6 +77,22 @@ export function I18nProvider({ children, loading = null }: { children: ReactNode
     if (status === "authenticated" && localeFromCookie(document.cookie) !== locale) document.cookie = localeCookie(locale);
   }, [locale, messages, status]);
 
+  // Page titles are set by each page's metadata in English ("Settings — PeakSift AI"); the tab
+  // shows them in the interface language, whenever Next sets one.
+  useEffect(() => {
+    if (!messages) return;
+    const titles: Record<string, string> = messages.shell.tabTitles;
+    const translate = () => {
+      const match = TAB_TITLE.exec(document.title);
+      const local = match && Object.hasOwn(titles, match[1]) ? titles[match[1]] : null;
+      if (local && local !== match?.[1]) document.title = `${local}${TAB_SUFFIX}`;
+    };
+    translate();
+    const observer = new MutationObserver(translate);
+    observer.observe(document.head, { subtree: true, childList: true, characterData: true });
+    return () => observer.disconnect();
+  }, [messages]);
+
   const setLocale = useCallback(
     async (next: Locale) => {
       document.cookie = localeCookie(next);
@@ -87,7 +106,7 @@ export function I18nProvider({ children, loading = null }: { children: ReactNode
   // Formatting and the API's own words follow the language being rendered (module settings
   // read at call time).
   setFormatLocale(INTL_LOCALE[locale]);
-  setRequestLanguage(locale);
+  setRequestLanguage(locale, messages.common.network);
   return <I18nContext.Provider value={{ locale, messages, setLocale }}>{children}</I18nContext.Provider>;
 }
 

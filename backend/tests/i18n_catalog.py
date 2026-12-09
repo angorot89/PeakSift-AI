@@ -64,6 +64,21 @@ def collect(root: Path = APP) -> tuple[set[str], list[str]]:
     return templates, problems
 
 
+def collect_plural_pairs(root: Path = APP) -> set[tuple[str, str]]:
+    """Every literal ``(one, other)`` pair given to ``trn`` / ``trn_for`` under ``root``."""
+    pairs: set[tuple[str, str]] = set()
+    for path in sorted(root.rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            positions = {"trn": (1, 2), "trn_for": (2, 3)}.get(_name(node.func) or "")
+            if positions and positions[1] < len(node.args):
+                one, other = (_literal(node.args[i]) for i in positions)
+                if one is not None and other is not None:
+                    pairs.add((one, other))
+    return pairs
+
+
 def collect_file(path: Path) -> tuple[set[str], list[str]]:
     """(templates found, problems) for one module of ``app/``."""
     templates: set[str] = set()
@@ -133,6 +148,48 @@ def check(catalog: dict[str, str], templates: set[str]) -> list[str]:
             problems.append(f"straight apostrophe: {french!r}")
         if _MISSING_NBSP.search(french):
             problems.append(f"needs a no-break space before ?!:; : {french!r}")
+    return problems
+
+
+_ARABIC_LETTER = re.compile(r"[\u0600-\u06FF]")
+# Entries that are only values and punctuation, or names kept in Latin script.
+ARABIC_WITHOUT_LETTERS: frozenset[str] = frozenset()
+
+
+def check_arabic(
+    messages: dict[str, str],
+    plurals: dict[str, dict[str, str]],
+    templates: set[str],
+    pairs: set[tuple[str, str]],
+) -> list[str]:
+    """Every problem with the Arabic catalog: each template outside a plural pair has an entry,
+    each pair has its six forms (keyed by the English plural), placeholders match, the text is
+    Arabic, and the punctuation is Arabic."""
+    forms = ("zero", "one", "two", "few", "many", "other")
+    in_pairs = {template for pair in pairs for template in pair}
+    others = {other for _, other in pairs}
+    singles = {template for template in templates if template not in in_pairs}
+    problems = [f"missing: {t!r}" for t in sorted(singles - messages.keys())]
+    problems += [f"unused: {t!r}" for t in sorted(messages.keys() - templates)]
+    problems += [f"missing plural: {t!r}" for t in sorted(others - plurals.keys())]
+    problems += [f"unused plural: {t!r}" for t in sorted(plurals.keys() - others)]
+    texts = [(english, arabic) for english, arabic in messages.items()]
+    for english, written in plurals.items():
+        if sorted(written) != sorted(forms):
+            problems.append(f"plural forms: {english!r}")
+        texts += [(english, text) for text in written.values()]
+    for english, arabic in texts:
+        if not arabic.strip():
+            problems.append(f"empty: {english!r}")
+        # A form may leave the count out ("ثانيتان" for 2), never another value.
+        if placeholders(arabic) - placeholders(english) or (
+            placeholders(english) - {"n", "n:g"} - placeholders(arabic)
+        ):
+            problems.append(f"placeholders differ: {english!r}")
+        if not _ARABIC_LETTER.search(arabic) and english not in ARABIC_WITHOUT_LETTERS:
+            problems.append(f"not Arabic: {english!r}")
+        if re.search(r"[?;]", arabic):
+            problems.append(f"Latin punctuation (use ؟ ؛): {english!r}")
     return problems
 
 

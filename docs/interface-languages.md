@@ -66,11 +66,13 @@ language.
 
 - **The request's language.** `lib/api.ts` (and the upload requests) send `Accept-Language`
   with the interface language (`lib/i18n/request-language.ts`, set by `I18nProvider`).
-  `LanguageMiddleware` (`app/core/i18n.py`) negotiates it (q-values; `fr-MA` is French; a
-  language without a catalog, Arabic included for now, is English) into a context variable.
+  `LanguageMiddleware` (`app/core/i18n.py`) negotiates it (q-values; `fr-MA` is French, `ar-MA`
+  Arabic; a language without a catalog is English) into a context variable.
 - **Templates.** English is the source: `tr("… {name} …", name=…)` looks the sentence up in
-  the active catalog (`app/i18n/fr.py`, English → French) and fills in the values; `trn(n, one,
-  other)` picks the plural by the language's rule (French: from 2). Module-level constants are
+  the active catalog (`app/i18n/fr.py`, English → French; `app/i18n/ar/`, English → Arabic) and
+  fills in the values; `trn(n, one, other)` picks the plural by the language's rule (French: from
+  2). Arabic has six forms, so each pair is catalogued once in `ar.PLURALS`, keyed by the English
+  plural, with every form written out (`ar.form(n)` picks it). Module-level constants are
   `marked(…)` and translated where shown. Without a request (workers, emails) the language is
   explicit: `tr_for(user.interface_language, …)` or `with using_language(…)`.
 - **Errors.** The `HTTPException` handler translates a string `detail` (and each `msg` of a list
@@ -79,14 +81,16 @@ language.
   translated at read time (`schemas/translated.py`).
 - **What is stored keeps its language.** Auto Edit notes and explanations are written in the
   owner's interface language when the plan is made; Ask PeakSift's answers in the language of
-  the question; job failure messages, B-roll reasons and Find Clips rationales in English.
+  the question (a question in no clear language follows the interface language); job failure messages, B-roll reasons and Find Clips rationales in English.
   Insight sentences are stored in English and rebuilt from their figures in other languages.
   Keys, enums, fingerprints and snapshots never contain translated words.
 - **Checks.** `tests/test_server_language.py` reads the code (`tests/i18n_catalog.py`): every
   `tr`/`trn`/`marked` template and every literal `detail=` in `app/api` has a French entry,
   every entry is used, keeps its `{placeholders}` and follows the typography rules; an f-string
   `detail=` fails. `python -m tests.i18n_catalog [paths]` prints the same problems without the
-  test database.
+  test database. The Arabic catalog has the same check (`check_arabic`): every template has an
+  entry or, for a plural pair, all six forms; placeholders kept; Arabic letters; Arabic
+  punctuation (، ؛ ؟).
 
 ## French glossary
 

@@ -1,5 +1,5 @@
 import { API_URL, ApiError, apiFetch, messageFrom } from "@/lib/api";
-import { requestLanguage } from "@/lib/i18n/request-language";
+import { networkWords, requestLanguage } from "@/lib/i18n/request-language";
 
 export type AudioKind = "music" | "sfx";
 
@@ -73,8 +73,8 @@ export function uploadAudio(
       if (xhr.status >= 200 && xhr.status < 300) resolve(xhr.response as AudioAsset);
       else reject(new ApiError(xhr.status, messageFrom(xhr.response, xhr.status)));
     };
-    xhr.onerror = () => reject(new ApiError(0, "Could not reach the server. Check your connection and try again."));
-    xhr.onabort = () => reject(new ApiError(0, "Upload cancelled."));
+    xhr.onerror = () => reject(new ApiError(0, networkWords().unreachable));
+    xhr.onabort = () => reject(new ApiError(0, networkWords().uploadCancelled));
     const form = new FormData();
     form.append("file", file, file.name);
     form.append("kind", kind);

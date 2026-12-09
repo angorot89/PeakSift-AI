@@ -1,7 +1,7 @@
 """The language of the server's own words (see docs/interface-languages.md).
 
 A request's language comes from its ``Accept-Language`` header, which the frontend sets to the
-creator's interface language; only languages with a catalog are chosen (``en``, ``fr``), and
+creator's interface language; only languages with a catalog are chosen (``en``, ``fr``, ``ar``), and
 anything else is English. Work without a request (emails, background jobs) names the language
 explicitly: ``tr_for(user.interface_language, ...)`` or ``with using_language(...)``.
 
@@ -18,10 +18,10 @@ from contextlib import contextmanager
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app.i18n import fr
+from app.i18n import ar, fr
 
 DEFAULT_LANGUAGE = "en"
-CATALOGS: dict[str, dict[str, str]] = {"fr": fr.MESSAGES}
+CATALOGS: dict[str, dict[str, str]] = {"fr": fr.MESSAGES, "ar": ar.MESSAGES}
 SUPPORTED = frozenset({DEFAULT_LANGUAGE, *CATALOGS})
 
 _language: contextvars.ContextVar[str] = contextvars.ContextVar(
@@ -88,7 +88,13 @@ def plural_for(language: str | None, count: float) -> bool:
 
 
 def trn_for(language: str | None, count: float, one: str, other: str, /, **values: object) -> str:
-    """The singular or plural template for ``count`` in ``language`` (``{n}`` is the count)."""
+    """The singular or plural template for ``count`` in ``language`` (``{n}`` is the count).
+
+    Arabic has six forms: the pair is catalogued once, under its plural template, in
+    ``app.i18n.ar.PLURALS``.
+    """
+    if normalize(language) == "ar" and (forms := ar.PLURALS.get(other)):
+        return forms[ar.form(count)].format(n=count, **values)
     template = other if plural_for(language, count) else one
     return tr_for(language, template, n=count, **values)
 

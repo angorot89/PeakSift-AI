@@ -1,5 +1,5 @@
 import { API_URL, ApiError, apiFetch, messageFrom } from "@/lib/api";
-import { requestLanguage } from "@/lib/i18n/request-language";
+import { networkWords, requestLanguage } from "@/lib/i18n/request-language";
 import type { Project } from "@/lib/projects";
 
 export type VideoStatus = "uploaded" | "processing_metadata" | "ready" | "failed";
@@ -68,8 +68,8 @@ function postForm<T>(path: string, form: FormData, onProgress?: (percent: number
       }
     };
     xhr.onerror = () =>
-      reject(new ApiError(0, "Could not reach the server. Check your connection and try again."));
-    xhr.onabort = () => reject(new ApiError(0, "Upload cancelled."));
+      reject(new ApiError(0, networkWords().unreachable));
+    xhr.onabort = () => reject(new ApiError(0, networkWords().uploadCancelled));
 
     xhr.send(form);
   });
