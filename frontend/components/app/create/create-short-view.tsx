@@ -85,7 +85,7 @@ export function CreateShortView() {
   const words = m.project.create;
   const { id, clipId } = useParams<{ id: string; clipId: string }>();
   const load = useCallback(() => loadProjectClip(id, clipId), [id, clipId]);
-  const { data, error, loading, reload } = useApi(load);
+  const { data, error, status, loading, reload } = useApi(load);
   // The latest polled or retried state of the clip, once there is one.
   const [clip, setClip] = useState<GeneratedClip | null>(null);
   const [busy, setBusy] = useState(false);
@@ -134,7 +134,7 @@ export function CreateShortView() {
     );
   }
   if (error || !current) {
-    const notFound = error === "Clip not found" || error === "Project not found";
+    const notFound = status === 404;
     return notFound ? (
       <EmptyState
         icon={Clapperboard}

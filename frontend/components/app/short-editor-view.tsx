@@ -2227,7 +2227,7 @@ function Editor({ project, clip }: { project: Project; clip: GeneratedClip }) {
 export function ShortEditorView() {
   const { id, clipId } = useParams<{ id: string; clipId: string }>();
   const load = useCallback(() => loadProjectClip(id, clipId), [id, clipId]);
-  const { data, error, loading, reload } = useApi(load);
+  const { data, error, status, loading, reload } = useApi(load);
   const w = useMessages().editor.page;
 
   if (loading) {
@@ -2243,7 +2243,7 @@ export function ShortEditorView() {
     );
   }
   if (error || !data) {
-    const notFound = error === "Clip not found" || error === "Project not found";
+    const notFound = status === 404;
     return (
       <>
         <PageHeader back={{ href: isProjectId(id) ? `/projects/${id}/clips` : "/projects", label: w.moments }} title={w.title} />
