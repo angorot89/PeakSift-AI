@@ -17,7 +17,7 @@ from app.core.i18n import (
 )
 from app.i18n.fr import MESSAGES
 from app.services.next_action import next_action
-from tests.i18n_catalog import check, collect, placeholders
+from tests.i18n_catalog import check, check_arabic, collect, collect_plural_pairs, placeholders
 from tests.test_clip_edit_api import ready_clip, sign_up
 from tests.test_password_reset import outbox, sent  # noqa: F401 (fixture)
 
@@ -52,7 +52,8 @@ def test_the_request_language_is_negotiated(header, language):
 def test_templates_fall_back_to_english_and_take_their_values():
     assert tr("Project not found") == "Project not found"
     assert tr_for("fr", "Project not found") == "Projet introuvable"
-    assert tr_for("ar", "Project not found") == "Project not found"
+    assert tr_for("ar", "Project not found") == "المشروع غير موجود"
+    assert tr_for("es", "Project not found") == "Project not found"
     assert tr_for("fr", "Not in any catalog") == "Not in any catalog"
     assert tr_for("fr", "Too many requests. Try again in {wait}.", wait="2 minutes") == (
         "Trop de requêtes. Réessayez dans 2 minutes."
@@ -161,3 +162,45 @@ def test_the_catalog_check_catches_mistakes():
     assert check({"A": "Pourquoi ?"}, {"A"})[0].startswith("needs a no-break space")
     assert check({"A": "Pourquoi\u00a0?"}, {"A"}) == []
     assert placeholders("{n} of {total}") == {"n", "total"}
+
+
+def test_every_sentence_has_an_arabic_entry_and_every_count_six_forms():
+    from app.i18n import ar
+
+    templates, _ = collect()
+    assert check_arabic(ar.MESSAGES, ar.PLURALS, templates, collect_plural_pairs()) == []
+
+
+def test_arabic_counts_take_their_six_forms():
+    from app.i18n import ar
+
+    assert [ar.form(n) for n in (0, 1, 2, 3, 10, 11, 99, 100, 102, 103, 1.5)] == [
+        "zero",
+        "one",
+        "two",
+        "few",
+        "few",
+        "many",
+        "many",
+        "other",
+        "other",
+        "few",
+        "other",
+    ]
+    one, other = "{n} moment ready to review", "{n} moments ready to review"
+    texts = [trn_for("ar", n, one, other) for n in (1, 2, 5, 11)]
+    assert len(set(texts)) == 4  # four different forms
+    assert all(any("\u0600" <= c <= "\u06ff" for c in text) for text in texts)
+
+
+def test_the_arabic_check_catches_mistakes():
+    pairs = {("{n} file", "{n} files")}
+    problems = check_arabic(
+        {"Hello {name}": "مرحبا", "Why?": "لماذا?"},
+        {"{n} files": {"one": "ملف واحد"}},
+        {"Hello {name}", "Why?", "{n} file", "{n} files"},
+        pairs,
+    )
+    assert "placeholders differ: 'Hello {name}'" in problems
+    assert "Latin punctuation (use ؟ ؛): 'Why?'" in problems
+    assert "plural forms: '{n} files'" in problems
