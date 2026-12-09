@@ -1,6 +1,6 @@
 /** Minimal fetch wrapper for the PeakSift API. Cookies are always sent. */
 
-import { requestLanguage } from "@/lib/i18n/request-language";
+import { networkWords, requestLanguage } from "@/lib/i18n/request-language";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(
   /\/$/,
@@ -45,7 +45,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
       },
     });
   } catch {
-    throw new ApiError(0, "Could not reach the server. Check your connection and try again.");
+    throw new ApiError(0, networkWords().unreachable);
   }
 
   if (response.status === 204) return undefined as T;
@@ -61,5 +61,5 @@ export function postJson<T>(path: string, body: unknown): Promise<T> {
 
 /** A readable message for any thrown value. */
 export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Something went wrong.";
+  return error instanceof Error ? error.message : networkWords().failed;
 }

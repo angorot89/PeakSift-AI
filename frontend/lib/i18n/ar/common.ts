@@ -22,4 +22,10 @@ export const common: Messages["common"] = {
       many: "استخدم {n} حرفًا على الأقل.",
       other: "استخدم {n} حرف على الأقل.",
     }),
+  network: {
+    unreachable: "تعذّر الوصول إلى الخادم. تحقّق من اتصالك وأعد المحاولة.",
+    uploadCancelled: "أُلغي الرفع.",
+    unexpectedSignIn: "عنوان تسجيل دخول غير متوقع.",
+    failed: "حدث خطأ ما.",
+  },
 };

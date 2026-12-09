@@ -5,8 +5,10 @@
  * sounds are on the *Short's* timeline (what is left, back to back); `toOutput` / `toSource`
  * move between the two. Mirrors the server's normalization (backend
  * `services/clip_edit/cuts.py`), which validates again: rounded to a millisecond, sorted,
- * merged, slivers folded away, tiny cuts dropped. Pure, no imports: unit-tested with node --test.
+ * merged, slivers folded away, tiny cuts dropped. Pure (only `format.ts`): unit-tested with node --test.
  */
+
+import { currentFormatLocale } from "./format.ts";
 
 export type Range = [number, number];
 
@@ -199,5 +201,9 @@ export const cutsKey = (cuts: readonly Range[]) => JSON.stringify(normalizeCuts(
 
 /** "1.7 s shorter · 10 pauses" style summary pieces. */
 export function formatSeconds(seconds: number): string {
-  return seconds >= 10 ? `${Math.round(seconds)} s` : `${(Math.round(seconds * 10) / 10).toFixed(1)} s`;
+  const digits = seconds >= 10 ? 0 : 1;
+  const locale = currentFormatLocale();
+  if (locale.startsWith("en")) return digits ? `${(Math.round(seconds * 10) / 10).toFixed(1)} s` : `${Math.round(seconds)} s`;
+  // Other languages write their own unit and decimal sign ("1,5 s", "1,5 ث").
+  return new Intl.NumberFormat(locale, { style: "unit", unit: "second", unitDisplay: "short", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(seconds);
 }

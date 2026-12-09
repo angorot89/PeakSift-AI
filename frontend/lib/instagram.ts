@@ -1,3 +1,4 @@
+import { networkWords } from "@/lib/i18n/request-language";
 import { apiFetch, postJson } from "@/lib/api";
 import { isMetaConsentUrl } from "@/lib/instagram-rules";
 import type { PublishJob, PublishPanel } from "@/lib/publishing-rules";
@@ -25,6 +26,6 @@ export const publishToInstagram = (editId: string, title: string, caption: strin
 /** Open Meta's consent screen. Meta sends the browser back to Settings. */
 export async function connectInstagram(): Promise<void> {
   const { authorization_url } = await postJson<{ authorization_url: string }>("/publishing/instagram/connect", {});
-  if (!isMetaConsentUrl(authorization_url)) throw new Error("Unexpected sign-in address.");
+  if (!isMetaConsentUrl(authorization_url)) throw new Error(networkWords().unexpectedSignIn);
   window.location.assign(authorization_url);
 }

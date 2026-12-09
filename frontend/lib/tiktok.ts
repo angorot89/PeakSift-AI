@@ -1,3 +1,4 @@
+import { networkWords } from "@/lib/i18n/request-language";
 import { apiFetch, postJson } from "@/lib/api";
 import type { PublishJob, PublishPanel, YouTubeConnection } from "@/lib/publishing-rules";
 import { isTikTokConsentUrl, type TikTokCreator } from "@/lib/tiktok-rules";
@@ -33,6 +34,6 @@ export const publishToTikTok = (
 /** Open TikTok's consent screen. TikTok sends the browser back to Settings. */
 export async function connectTikTok(): Promise<void> {
   const { authorization_url } = await postJson<{ authorization_url: string }>("/publishing/tiktok/connect", {});
-  if (!isTikTokConsentUrl(authorization_url)) throw new Error("Unexpected sign-in address.");
+  if (!isTikTokConsentUrl(authorization_url)) throw new Error(networkWords().unexpectedSignIn);
   window.location.assign(authorization_url);
 }

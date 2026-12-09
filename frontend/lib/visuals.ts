@@ -1,6 +1,6 @@
 import type { AssetLabels } from "@/lib/asset-labels";
 import { API_URL, ApiError, apiFetch, messageFrom } from "@/lib/api";
-import { requestLanguage } from "@/lib/i18n/request-language";
+import { networkWords, requestLanguage } from "@/lib/i18n/request-language";
 import type { VisualAsset, VisualKind } from "@/lib/visual-rules";
 import { searchText, type VisualSearchResults } from "@/lib/visual-search";
 
@@ -81,8 +81,8 @@ export function uploadVisual(
         resolve({ asset: xhr.response as VisualAsset, existing: xhr.status === 200 });
       } else reject(new ApiError(xhr.status, messageFrom(xhr.response, xhr.status)));
     };
-    xhr.onerror = () => reject(new ApiError(0, "Could not reach the server. Check your connection and try again."));
-    xhr.onabort = () => reject(new ApiError(0, "Upload cancelled."));
+    xhr.onerror = () => reject(new ApiError(0, networkWords().unreachable));
+    xhr.onabort = () => reject(new ApiError(0, networkWords().uploadCancelled));
     const form = new FormData();
     form.append("file", file, file.name);
     xhr.send(form);

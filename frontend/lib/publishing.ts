@@ -1,3 +1,4 @@
+import { networkWords } from "@/lib/i18n/request-language";
 import { apiFetch, postJson } from "@/lib/api";
 import { isGoogleConsentUrl, safeReturnPath, type PublishJob, type PublishMetadata, type PublishPanel, type YouTubeStatus } from "@/lib/publishing-rules";
 
@@ -51,7 +52,7 @@ const RETURN_KEY = "peaksift.youtube.return";
 /** Start Google's consent and remember where to come back to (a Short or an editor of this app). */
 export async function connectYouTube(returnTo?: string): Promise<void> {
   const { authorization_url } = await startYouTubeConnection();
-  if (!isGoogleConsentUrl(authorization_url)) throw new Error("Unexpected sign-in address.");
+  if (!isGoogleConsentUrl(authorization_url)) throw new Error(networkWords().unexpectedSignIn);
   const back = safeReturnPath(returnTo);
   try {
     if (back) window.sessionStorage.setItem(RETURN_KEY, back);
