@@ -22,6 +22,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+from app.core.i18n import tr
 from app.services.clip_edit.cuts import CutsConfig
 from app.services.clip_render.renderer import RenderError, RenderOptions, run_ffmpeg
 from app.services.ffprobe import ProbeError, probe
@@ -63,23 +64,23 @@ class CensorConfig:
         if isinstance(value, CensorConfig):
             return value
         if not isinstance(value, dict):
-            raise ValueError("Censor needs a sound, a word timing track and words")
+            raise ValueError(tr("Censor needs a sound, a word timing track and words"))
         words = value.get("words") or []
         if not isinstance(words, list | tuple):
-            raise ValueError("Censored words are a list of word positions")
+            raise ValueError(tr("Censored words are a list of word positions"))
         if not words:
             return None
         if len(words) > MAX_CENSORED_WORDS:
-            raise ValueError(f"A Short can censor at most {MAX_CENSORED_WORDS} words")
+            raise ValueError(tr("A Short can censor at most {n} words", n=MAX_CENSORED_WORDS))
         if any(isinstance(i, bool) or not isinstance(i, int) or i < 0 for i in words):
-            raise ValueError("Censored words are positions in the word timing")
+            raise ValueError(tr("Censored words are positions in the word timing"))
         track = value.get("track_id")
         if track is None:
-            raise ValueError("Censoring needs the clip's word timing")
+            raise ValueError(tr("Censoring needs the clip's word timing"))
         try:
             track_id = str(uuid.UUID(str(track)))
         except ValueError:
-            raise ValueError("Censoring needs the clip's word timing") from None
+            raise ValueError(tr("Censoring needs the clip's word timing")) from None
         sound = CensorSound(value.get("sound") or CensorSound.BLEEP)
         return cls(sound, track_id, tuple(sorted(set(words))))
 
@@ -88,7 +89,7 @@ class CensorConfig:
         if snapshot is None:
             return None
         if not isinstance(snapshot, dict) or snapshot.get("version") != CENSOR_VERSION:
-            raise ValueError("Unsupported censor version")
+            raise ValueError(tr("Unsupported censor version"))
         return cls.create(snapshot)
 
     def snapshot(self) -> dict[str, Any]:
@@ -125,12 +126,12 @@ def check_words(
             continue
         start, end = float(start), float(end)
         if not (math.isfinite(start) and math.isfinite(end)) or start < 0 or end <= start:
-            raise ValueError("A censored word has no valid timing")
+            raise ValueError(tr("A censored word has no valid timing"))
         if end > clip_seconds + tolerance:
-            raise ValueError("A censored word ends after the clip")
+            raise ValueError(tr("A censored word ends after the clip"))
         found[index] = CensoredWord(start, min(end, clip_seconds), str(text))
     if len(found) != len(wanted):
-        raise ValueError("A censored word is not in this clip's word timing")
+        raise ValueError(tr("A censored word is not in this clip's word timing"))
     return [found[i] for i in censor.words]
 
 
@@ -231,10 +232,10 @@ def _n(value: float) -> str:
 def censor_graph(ranges: Sequence[tuple[float, float]], sound: CensorSound) -> str:
     """Silence the clip's audio over ``ranges`` (and lay a bleep over them)."""
     if not ranges:
-        raise ValueError("Nothing is censored")
+        raise ValueError(tr("Nothing is censored"))
     for start, end in ranges:
         if not (0 <= start < end) or not (math.isfinite(start) and math.isfinite(end)):
-            raise ValueError("Invalid censor range")
+            raise ValueError(tr("Invalid censor range"))
     inside = "+".join(f"between(t,{_n(s)},{_n(e)})" for s, e in ranges)
     shape = (
         f"aformat=sample_fmts=fltp:sample_rates={AUDIO_RATE}:channel_layouts=stereo,"

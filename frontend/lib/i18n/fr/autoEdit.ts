@@ -39,7 +39,7 @@ export const autoEdit: Messages["autoEdit"] = {
     `PeakSift examine le cadrage de ce clip, le minutage des mots et vos visuels, et choisit des options dans le style ${style}. Chaque choix est vérifié avant que vous le voyiez. Vous pouvez quitter cette page : la préparation continue.`,
   sections: { layout: "Cadrage", captions: "Sous-titres", hook: "Ouverture", visuals: "Visuels", audio: "Son" },
   madeFor: (market: string) =>
-    `Conçu pour le Mode ${market} : vos visuels locaux passent en premier quand ils correspondent aussi bien qu’un visuel Global. Global reste disponible.`,
+    `Conçu pour le Mode ${market} : vos visuels locaux passent en premier quand ils correspondent aussi bien qu’un visuel international. L’offre internationale reste disponible.`,
   planner: {
     localAi: "Préparé par l’IA locale, puis vérifié par PeakSift.",
     fallback: "L’IA locale était indisponible : PeakSift a donc préparé ce brouillon avec ses règles intégrées.",

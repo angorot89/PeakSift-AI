@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.i18n import marked, tr, trn
 from app.models import (
     CandidateDecision,
     Clip,
@@ -68,15 +69,15 @@ CATEGORY_STYLE = {
 }
 STYLES = ("clean", "punchy", "story", "minimal")
 CATEGORY_WORD = {
-    "insight": "insight",
-    "explanation": "explanation",
-    "story": "story",
-    "emotional": "emotional",
-    "conflict": "conflict",
-    "reaction": "reaction",
-    "humor": "funny",
-    "hot_take": "hot-take",
-    "other": "other",
+    "insight": marked("insight"),
+    "explanation": marked("explanation"),
+    "story": marked("story"),
+    "emotional": marked("emotional"),
+    "conflict": marked("conflict"),
+    "reaction": marked("reaction"),
+    "humor": marked("funny"),
+    "hot_take": marked("hot-take"),
+    "other": marked("other"),
 }
 RELEVANT_FEATURES = {"length", "clip_category", "recipe", "caption_style"}
 RECENT_PUBLISHED = 10
@@ -99,9 +100,9 @@ class MomentFacts:
     @property
     def note(self) -> str | None:
         if self.published:
-            return "Similar to a Short you've already published."
+            return tr("Similar to a Short you've already published.")
         if self.made:
-            return "You've already made a clip from this moment."
+            return tr("You've already made a clip from this moment.")
         return None
 
 
@@ -116,8 +117,10 @@ def _clock(seconds: float) -> str:
     return f"{total // 60}:{total % 60:02d}"
 
 
-def _plural(n: int, word: str) -> str:
-    return f"{n} {word}{'' if n == 1 else 's'}"
+def _kind(category: str) -> str:
+    """A kind of moment in the request's language (unknown categories as stored)."""
+    word = CATEGORY_WORD.get(category)
+    return tr(word) if word else category
 
 
 def project_strategy(db: Session, project: Project, source: str) -> Strategy:
@@ -144,13 +147,23 @@ def project_strategy(db: Session, project: Project, source: str) -> Strategy:
         if unused:
             # Kinds in ranking order (best-ranked unused moment first), so the note never reads
             # as a recommendation against the ranking.
-            kinds = list(dict.fromkeys(CATEGORY_WORD.get(m.category, m.category) for m in unused))
+            kinds = list(dict.fromkeys(_kind(m.category) for m in unused))
             strategy.notes.append(
-                f"You have {_plural(len(unused), 'moment')} in this video you haven't used yet"
-                + (f" ({', '.join(kinds)})." if len(kinds) > 1 else ".")
+                trn(
+                    len(unused),
+                    "You have {n} moment in this video you haven't used yet ({kinds}).",
+                    "You have {n} moments in this video you haven't used yet ({kinds}).",
+                    kinds=", ".join(kinds),
+                )
+                if len(kinds) > 1
+                else trn(
+                    len(unused),
+                    "You have {n} moment in this video you haven't used yet.",
+                    "You have {n} moments in this video you haven't used yet.",
+                )
             )
         else:
-            strategy.notes.append("You've already made clips from every ranked moment here.")
+            strategy.notes.append(tr("You've already made clips from every ranked moment here."))
     strategy.notes += _history_notes(db, project, unused, source)
     return strategy
 
@@ -213,8 +226,10 @@ def _history_notes(db: Session, project: Project, unused: list[MomentFacts], sou
     ).all()
     if not recent:
         notes.append(
-            "You haven't published from PeakSift yet, so there is no performance history to "
-            "learn from."
+            tr(
+                "You haven't published from PeakSift yet, so there is no performance history to "
+                "learn from."
+            )
         )
         return notes
     kinds = Counter(((c.provenance or {}).get("candidate") or {}).get("category") for c in recent)
@@ -224,9 +239,14 @@ def _history_notes(db: Session, project: Project, unused: list[MomentFacts], sou
         different = next((m for m in unused if m.category != top), None)
         if count >= 3 and different is not None:
             notes.append(
-                f"You've published {count} {CATEGORY_WORD.get(top, top)} Shorts recently. This "
-                f"video also has a {CATEGORY_WORD.get(different.category, different.category)} "
-                f"moment: “{different.title}”."
+                tr(
+                    "You've published {count} {kind} Shorts recently. This video also has a "
+                    "{other} moment: “{title}”.",
+                    count=count,
+                    kind=_kind(top),
+                    other=_kind(different.category),
+                    title=different.title,
+                )
             )
     insight_set = db.scalar(
         select(InsightSet).where(InsightSet.user_id == project.user_id, InsightSet.source == source)
@@ -236,8 +256,12 @@ def _history_notes(db: Session, project: Project, unused: list[MomentFacts], sou
 
         sample = insight_set.sample_size if insight_set else 0
         notes.append(
-            f"Your current sample isn't large enough to recommend a length, style or kind of "
-            f"moment yet ({sample} of {MIN_SAMPLE} comparable Shorts)."
+            tr(
+                "Your current sample isn't large enough to recommend a length, style or kind of "
+                "moment yet ({sample} of {minimum} comparable Shorts).",
+                sample=sample,
+                minimum=MIN_SAMPLE,
+            )
         )
         return notes
     relevant = db.scalars(
@@ -250,10 +274,17 @@ def _history_notes(db: Session, project: Project, unused: list[MomentFacts], sou
         .order_by(CreatorInsight.rank)
         .limit(2)
     ).all()
+    from app.services.performance.insights import statement
+
     for insight in relevant:
-        notes.append(f"{insight.statement} This is an observed pattern, not a prediction.")
+        notes.append(
+            tr(
+                "{statement} This is an observed pattern, not a prediction.",
+                statement=statement(insight),
+            )
+        )
     if not relevant:
-        notes.append("No reliable pattern about length, style or kind of moment yet.")
+        notes.append(tr("No reliable pattern about length, style or kind of moment yet."))
     return notes
 
 

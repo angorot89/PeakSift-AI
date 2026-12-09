@@ -19,6 +19,7 @@ from app.api.clip_edits import OwnedClip
 from app.api.deps import DbSession, Storage
 from app.api.media_streaming import object_present
 from app.core.config import get_settings
+from app.core.i18n import marked
 from app.core.rate_limit import per_user
 from app.models import (
     Clip,
@@ -127,7 +128,7 @@ def _enqueue_or_503(db: DbSession, analysis: ReframeAnalysis, *, created: bool) 
         else:
             analysis.status = ReframeStatus.FAILED
             analysis.error_code = "queue_unavailable"
-            analysis.error_message = "The job queue was unavailable; retry in a moment"
+            analysis.error_message = marked("The job queue was unavailable; retry in a moment")
         db.commit()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

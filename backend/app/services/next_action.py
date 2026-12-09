@@ -8,11 +8,15 @@ change it.
 
 Each step also names the Copilot action that opens it (``action``: type + target kind and id),
 so the assistant's button and the dashboard's button lead to the same page.
+
+Titles, descriptions and buttons are written in the request's language (``tr``); keys, tones,
+links and actions never change with it.
 """
 
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.core.i18n import tr, trn
 from app.services import routes
 
 WORKING = {
@@ -53,10 +57,6 @@ class NextAction:
         }
 
 
-def _plural(n: int, word: str) -> str:
-    return f"{n} {word}{'' if n == 1 else 's'}"
-
-
 def next_action(p: dict[str, Any]) -> NextAction:
     """The single most useful next step for one project summary."""
     pid = p["id"]
@@ -65,28 +65,28 @@ def next_action(p: dict[str, Any]) -> NextAction:
     if source is None:
         return NextAction(
             "upload",
-            "Add your long video",
-            "Upload a recording, stream, podcast or interview to start.",
+            tr("Add your long video"),
+            tr("Upload a recording, stream, podcast or interview to start."),
             routes.project(pid, "source"),
             "action",
-            "Upload a video",
+            tr("Upload a video"),
             project,
         )
     if source["status"] == "failed":
         return NextAction(
             "source-failed",
-            "This file couldn't be read as a video",
-            "Upload a different export (MP4, MOV or WebM).",
+            tr("This file couldn't be read as a video"),
+            tr("Upload a different export (MP4, MOV or WebM)."),
             routes.project(pid, "source"),
             "attention",
-            "Upload a different file",
+            tr("Upload a different file"),
             project,
         )
     if source["status"] != "ready":
         return NextAction(
             "source-working",
-            "Preparing your video",
-            "Reading the file. This usually takes a moment.",
+            tr("Preparing your video"),
+            tr("Reading the file. This usually takes a moment."),
             routes.project(pid, "source"),
             "waiting",
             None,
@@ -96,31 +96,34 @@ def next_action(p: dict[str, Any]) -> NextAction:
     if t is None:
         return NextAction(
             "transcribe",
-            "Transcribe your video",
-            "PeakSift needs the words to find the best moments.",
+            tr("Transcribe your video"),
+            tr("PeakSift needs the words to find the best moments."),
             routes.project(pid, "source"),
             "action",
-            "Start transcription",
+            tr("Start transcription"),
             project,
         )
     if t["status"] == "failed":
         return NextAction(
             "transcript-failed",
-            "Transcription needs attention",
-            "It stopped before finishing. You can try again.",
+            tr("Transcription needs attention"),
+            tr("It stopped before finishing. You can try again."),
             routes.project(pid, "source"),
             "attention",
-            "Review and retry",
+            tr("Review and retry"),
             project,
         )
     if t["status"] != "completed":
         return NextAction(
             "transcribing",
-            "Transcribing your video",
+            tr("Transcribing your video"),
             # Quick start: detection follows by itself (clip_detection/autostart.py).
-            "PeakSift finds your moments as soon as the words are ready. You can leave this page."
+            tr(
+                "PeakSift finds your moments as soon as the words are ready. "
+                "You can leave this page."
+            )
             if t.get("auto_find_moments")
-            else "You can leave this page; it keeps going.",
+            else tr("You can leave this page; it keeps going."),
             routes.project(pid, "source"),
             "waiting",
             None,
@@ -133,11 +136,11 @@ def next_action(p: dict[str, Any]) -> NextAction:
     if plan and p["shorts"]["total"] == 0:
         return NextAction(
             "plan-ready",
-            "Your Auto Edit draft is ready",
-            "See what PeakSift chose, then use it or adjust it.",
+            tr("Your Auto Edit draft is ready"),
+            tr("See what PeakSift chose, then use it or adjust it."),
             routes.auto_edit(pid, plan["clip_id"]),
             "action",
-            "Review the draft",
+            tr("Review the draft"),
             {"type": "open_auto_edit", "kind": "clip", "id": plan["clip_id"]},
         )
     recent = p["shorts"]["recent"]
@@ -147,18 +150,18 @@ def next_action(p: dict[str, Any]) -> NextAction:
     if failed:
         return NextAction(
             "short-failed",
-            "A Short needs attention",
-            f"“{failed['clip_title']}” didn't finish rendering.",
+            tr("A Short needs attention"),
+            tr("“{title}” didn't finish rendering.", title=failed["clip_title"]),
             routes.editor(pid, failed["clip_id"]),
             "attention",
-            "Open the editor",
+            tr("Open the editor"),
             {"type": "open_editor", "kind": "clip", "id": failed["clip_id"]},
         )
     if rendering:
         return NextAction(
             "rendering",
-            "Rendering your Short",
-            f"“{rendering['clip_title']}” will be ready soon.",
+            tr("Rendering your Short"),
+            tr("“{title}” will be ready soon.", title=rendering["clip_title"]),
             routes.editor(pid, rendering["clip_id"]),
             "waiting",
             None,
@@ -172,19 +175,19 @@ def next_action(p: dict[str, Any]) -> NextAction:
     if ready and not published and published_n["working"] == 0 and published_n["failed"] > 0:
         return NextAction(
             "upload-failed",
-            "A YouTube upload needs attention",
-            "Open the Short to see what happened and try again.",
+            tr("A YouTube upload needs attention"),
+            tr("Open the Short to see what happened and try again."),
             routes.short(ready["edit_id"]),
             "attention",
-            "Open the Short",
+            tr("Open the Short"),
             short_step,
         )
     if published_n["working"] > 0:
         href = routes.short(ready["edit_id"]) if ready else routes.project(pid, "clips")
         return NextAction(
             "uploading",
-            "Uploading to YouTube",
-            "You can leave this page; it keeps going.",
+            tr("Uploading to YouTube"),
+            tr("You can leave this page; it keeps going."),
             href,
             "waiting",
             None,
@@ -193,24 +196,24 @@ def next_action(p: dict[str, Any]) -> NextAction:
     if ready and not published:
         return NextAction(
             "short-ready",
-            "Your Short is ready",
-            "Publish it to YouTube or download it.",
+            tr("Your Short is ready"),
+            tr("Publish it to YouTube or download it."),
             routes.short(ready["edit_id"]),
             "action",
-            "Publish or download",
+            tr("Publish or download"),
             short_step,
         )
     if published:
         with_figures = published_n["with_analytics"] > 0
         return NextAction(
             "published",
-            "See how your Shorts are doing" if with_figures else "Your Short is on YouTube",
-            "Views, engagement and what seems to be working."
+            tr("See how your Shorts are doing") if with_figures else tr("Your Short is on YouTube"),
+            tr("Views, engagement and what seems to be working.")
             if with_figures
-            else "Figures appear once YouTube has processed them (2–3 days).",
+            else tr("Figures appear once YouTube has processed them (2–3 days)."),
             routes.project(pid, "analytics"),
             "done",
-            "View performance",
+            tr("View performance"),
             {**project, "type": "open_project_analytics"},
         )
     clips = p["clips"]
@@ -218,18 +221,21 @@ def next_action(p: dict[str, Any]) -> NextAction:
     if clips["latest_ready_id"]:
         return NextAction(
             "create-short",
-            "Make your clip a Short",
-            "Auto Edit prepares framing, captions, visuals and sound; you can change everything.",
+            tr("Make your clip a Short"),
+            tr(
+                "Auto Edit prepares framing, captions, visuals and sound; "
+                "you can change everything."
+            ),
             routes.create(pid, clips["latest_ready_id"]),
             "action",
-            "Create Short",
+            tr("Create Short"),
             {"type": "open_create", "kind": "clip", "id": clips["latest_ready_id"]},
         )
     if clips["working"] > 0:
         return NextAction(
             "clip-working",
-            "Preparing your clip",
-            "Cutting the moment from your video.",
+            tr("Preparing your clip"),
+            tr("Cutting the moment from your video."),
             routes.project(pid, "clips"),
             "waiting",
             None,
@@ -239,28 +245,28 @@ def next_action(p: dict[str, Any]) -> NextAction:
     if d is None:
         return NextAction(
             "find-clips",
-            "Find the best moments",
-            "PeakSift reads the transcript and ranks moments worth clipping.",
+            tr("Find the best moments"),
+            tr("PeakSift reads the transcript and ranks moments worth clipping."),
             routes.project(pid, "clips"),
             "action",
-            "Find moments",
+            tr("Find moments"),
             moments,
         )
     if d["status"] == "failed":
         return NextAction(
             "detection-failed",
-            "Finding moments needs attention",
-            "It stopped before finishing. You can try again.",
+            tr("Finding moments needs attention"),
+            tr("It stopped before finishing. You can try again."),
             routes.project(pid, "clips"),
             "attention",
-            "Review and retry",
+            tr("Review and retry"),
             moments,
         )
     if d["status"] != "completed":
         return NextAction(
             "finding",
-            "Finding the best moments",
-            "Reading the transcript and ranking moments.",
+            tr("Finding the best moments"),
+            tr("Reading the transcript and ranking moments."),
             routes.project(pid, "clips"),
             "waiting",
             None,
@@ -269,23 +275,23 @@ def next_action(p: dict[str, Any]) -> NextAction:
     if d["candidates"] == 0:
         return NextAction(
             "no-moments",
-            "No moments stood out",
-            "Try again, or with another model if one is available.",
+            tr("No moments stood out"),
+            tr("Try again, or with another model if one is available."),
             routes.project(pid, "clips"),
             "attention",
-            "Try again",
+            tr("Try again"),
             moments,
         )
     top = d["top"][0] if d.get("top") else None
     return NextAction(
         "review-clips",
-        f"{_plural(d['undecided'], 'moment')} ready to review"
+        trn(d["undecided"], "{n} moment ready to review", "{n} moments ready to review")
         if d["undecided"] > 0
-        else "Pick a moment to make into a Short",
-        "Preview the moments PeakSift found and choose one.",
+        else tr("Pick a moment to make into a Short"),
+        tr("Preview the moments PeakSift found and choose one."),
         routes.project(pid, "clips"),
         "action",
-        "Review moments",
+        tr("Review moments"),
         {"type": "create_short", "kind": "moment", "id": top["id"]} if top else moments,
     )
 

@@ -27,6 +27,7 @@ from app.api.deps import CurrentUser, DbSession, Storage
 from app.api.media_streaming import object_present
 from app.api.transcriptions import OwnedVideo
 from app.core.config import get_settings
+from app.core.i18n import tr
 from app.core.rate_limit import per_user
 from app.models import (
     ACTIVE_AUTO_EDIT_STATUSES,
@@ -120,7 +121,7 @@ def read_plan(plan: AutoEditPlan) -> AutoEditPlanRead:
         generation=plan.generation,
         recipe=plan.recipe,
         recipe_version=plan.recipe_version,
-        recipe_label=label,
+        recipe_label=tr(label),
         music_asset_id=uuid.UUID(music) if music else None,
         configuration=plan.configuration_snapshot,
         explanations=explanations,
@@ -278,8 +279,8 @@ def list_recipes(_: CurrentUser) -> list[AutoEditRecipeRead]:
         AutoEditRecipeRead(
             name=recipe.name,
             version=recipe.version,
-            label=recipe.label,
-            description=recipe.description,
+            label=tr(recipe.label),
+            description=tr(recipe.description),
         )  # fmt: skip
         for recipe in (current_recipe(name) for name in RECIPE_ORDER)
     ]

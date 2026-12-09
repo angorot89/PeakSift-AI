@@ -3,6 +3,8 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from app.schemas.translated import ShownMessage
+
 
 class ClipRead(BaseModel):
     """A generated clip. Polling-friendly; never storage keys, paths or task ids."""
@@ -28,7 +30,7 @@ class ClipRead(BaseModel):
     video_codec: str | None
     audio_codec: str | None
     error_code: str | None
-    error_message: str | None
+    error_message: ShownMessage
     created_at: datetime
     started_at: datetime | None
     completed_at: datetime | None

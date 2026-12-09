@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from app.core.i18n import tr
+
 MAX_SLOTS = 28  # four a day is already a lot to keep up with
 SAME_SLOT = timedelta(minutes=1)  # a post this close to a slot has taken it
 MIN_LEAD = timedelta(minutes=10)  # a slot this soon is not offered: no time to review
@@ -41,7 +43,7 @@ def timezone(name: str | None) -> ZoneInfo:
             raise ZoneInfoNotFoundError(name)
         return ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError, OSError):
-        raise SlotError("Unknown time zone") from None
+        raise SlotError(tr("Unknown time zone")) from None
 
 
 def normalize(raw: Iterable[object]) -> list[Slot]:
@@ -49,20 +51,20 @@ def normalize(raw: Iterable[object]) -> list[Slot]:
     slots: set[Slot] = set()
     for item in raw:
         if not isinstance(item, dict):
-            raise SlotError("Each posting time needs a weekday and a time")
+            raise SlotError(tr("Each posting time needs a weekday and a time"))
         weekday, clock = item.get("weekday"), item.get("time")
         if isinstance(weekday, bool) or not isinstance(weekday, int) or not 0 <= weekday <= 6:
-            raise SlotError("A weekday is a number from 0 (Monday) to 6 (Sunday)")
+            raise SlotError(tr("A weekday is a number from 0 (Monday) to 6 (Sunday)"))
         try:
             hour, minute = (int(part) for part in str(clock).split(":"))
             at = time(hour, minute)
         except (TypeError, ValueError):
-            raise SlotError("A time looks like 19:30") from None
+            raise SlotError(tr("A time looks like 19:30")) from None
         if len(str(clock)) != 5:
-            raise SlotError("A time looks like 19:30")
+            raise SlotError(tr("A time looks like 19:30"))
         slots.add(Slot(weekday, at))
     if len(slots) > MAX_SLOTS:
-        raise SlotError(f"Keep at most {MAX_SLOTS} posting times")
+        raise SlotError(tr("Keep at most {n} posting times", n=MAX_SLOTS))
     return sorted(slots)
 
 

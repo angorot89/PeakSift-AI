@@ -20,16 +20,21 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.i18n import marked, tr_for
 from app.models import SignupInvite, User
 from app.services.mail import MailFailed, MailUnavailable, send_mail
 
 logger = logging.getLogger(__name__)
 
-SUBJECT = "You're invited to PeakSift"
-CLOSED = "PeakSift isn't taking new sign-ups right now."
-INVITE_NEEDED = "PeakSift is invite-only for now: you need an invite link to create an account."
-INVALID = "This invite link isn't valid any more. Ask for a new one."
-OTHER_EMAIL = "This invite is for a different email address. Use the address it was sent to."
+SUBJECT = marked("You're invited to PeakSift")
+CLOSED = marked("PeakSift isn't taking new sign-ups right now.")
+INVITE_NEEDED = marked(
+    "PeakSift is invite-only for now: you need an invite link to create an account."
+)
+INVALID = marked("This invite link isn't valid any more. Ask for a new one.")
+OTHER_EMAIL = marked(
+    "This invite is for a different email address. Use the address it was sent to."
+)
 
 
 class SignupRefused(Exception):
@@ -80,20 +85,33 @@ def create(
     return NewInvite(invite=invite, link=invite_link(settings, secret))
 
 
-def message_text(settings: Settings, link: str) -> str:
+def message_text(settings: Settings, link: str, language: str | None = None) -> str:
+    """The invite's text in ``language`` (English if None)."""
     return (
-        "You're invited to PeakSift, which finds the moments worth clipping in your long videos"
-        " and turns them into Shorts.\n\n"
-        f"Create your account here (the link works once, for {settings.signup_invite_days} days,"
-        " and only with this email address):\n\n"
-        f"{link}\n"
+        tr_for(
+            language,
+            "You're invited to PeakSift, which finds the moments worth clipping in your long "
+            "videos and turns them into Shorts.",
+        )
+        + "\n\n"
+        + tr_for(
+            language,
+            "Create your account here (the link works once, for {days} days, and only with this "
+            "email address):",
+            days=settings.signup_invite_days,
+        )
+        + f"\n\n{link}\n"
     )
 
 
-def send(settings: Settings, email: str, link: str) -> bool:
-    """Email the invite. False (logged by type only) when it could not be sent."""
+def send(settings: Settings, email: str, link: str, language: str | None = None) -> bool:
+    """Email the invite in ``language``. The invited person has no account (so no interface
+    language) yet: the operator's CLI sends invites in English. False (logged by type only)
+    when it could not be sent."""
     try:
-        send_mail(settings, email, SUBJECT, message_text(settings, link))
+        send_mail(
+            settings, email, tr_for(language, SUBJECT), message_text(settings, link, language)
+        )
     except (MailUnavailable, MailFailed) as error:
         logger.warning("Invite email not sent: %s", type(error).__name__)
         return False

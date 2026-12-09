@@ -38,6 +38,7 @@ from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
+from app.core.i18n import marked
 from app.models import (
     AudioAsset,
     AutoEditPlan,
@@ -421,11 +422,11 @@ def run_data_export(
                 return  # a newer attempt or a deletion took over: store nothing
             size = storage.put_file(target, key)
     except StorageUnavailable:
-        _fail(db, export, task_id, "Storage was unavailable. Try again in a few minutes.")
+        _fail(db, export, task_id, marked("Storage was unavailable. Try again in a few minutes."))
         return
     except (StorageError, OSError, zipfile.BadZipFile) as error:
         logger.error("Data export failed: %s", type(error).__name__)
-        _fail(db, export, task_id, "The archive could not be made. Try again.")
+        _fail(db, export, task_id, marked("The archive could not be made. Try again."))
         return
     if not _owned_by_attempt(db, export, task_id):
         _remove(storage, [key])

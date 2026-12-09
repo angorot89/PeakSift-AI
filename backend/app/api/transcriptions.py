@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from app.api.deps import DbSession
 from app.api.videos import OwnedProject
 from app.core.config import get_settings
+from app.core.i18n import marked
 from app.core.rate_limit import per_user
 from app.models import (
     Transcription,
@@ -87,7 +88,7 @@ def _enqueue_or_503(db: DbSession, transcription: Transcription, *, created: boo
         else:
             transcription.status = TranscriptionStatus.FAILED
             transcription.error_code = "queue_unavailable"
-            transcription.error_message = "The job queue was unavailable; retry in a moment"
+            transcription.error_message = marked("The job queue was unavailable; retry in a moment")
         db.commit()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -194,9 +195,7 @@ def get_transcript(
     if transcription.status != TranscriptionStatus.COMPLETED:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=(
-                f"The transcript is not available while the transcription is {transcription.status}"
-            ),
+            detail=("The transcript is not available until the transcription has finished"),
         )
 
     segments = db.scalars(

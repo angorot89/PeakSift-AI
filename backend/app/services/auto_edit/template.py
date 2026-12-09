@@ -24,10 +24,17 @@ later never changes the plan.
 from dataclasses import replace
 from typing import Any
 
+from app.core.i18n import tr, trn
 from app.services.audio_mix.config import AudioMix, DuckingStrength
 from app.services.auto_edit.contract import AutoEditContext
 from app.services.auto_edit.recipes import MUSIC_LEVEL_DB, MusicLevel
-from app.services.auto_edit.validation import LAYOUT_LABELS, ValidatedPlan
+from app.services.auto_edit.validation import (
+    ValidatedPlan,
+    audio_choice,
+    captions_choice,
+    hook_choice,
+    layout_label,
+)
 from app.services.branding.template_config import BrollAmount, Framing, TemplateConfig
 from app.services.clip_edit.config import (
     WORD_TIMED_PRESETS,
@@ -77,8 +84,11 @@ def _framing(fields, template: TemplateConfig, context: AutoEditContext, notes) 
             fields["reframe_analysis_id"] = context.reframe_analysis_id
         else:
             notes.append(
-                "Your template prefers Smart Reframe, but this clip's framing isn't analyzed "
-                f"confidently yet, so {LAYOUT_LABELS[fields['layout']].lower()} was kept."
+                tr(
+                    "Your template prefers Smart Reframe, but this clip's framing isn't analyzed "
+                    "confidently yet, so {layout} was kept.",
+                    layout=layout_label(fields["layout"]).lower(),
+                )
             )
         return
     fields["layout"] = template.framing.value
@@ -94,7 +104,7 @@ def _captions(fields, template: TemplateConfig, context: AutoEditContext, notes)
         caps = context.capabilities
         if not caps.text_overlays or not (caps.word_timing or caps.phrase_timing):
             notes.append(
-                "Your template shows captions, but this clip has no transcript timing yet."
+                tr("Your template shows captions, but this clip has no transcript timing yet.")
             )
             return
         aligned = caps.word_timing and context.caption_track_id
@@ -118,9 +128,11 @@ def _captions(fields, template: TemplateConfig, context: AutoEditContext, notes)
             # One word / Reveal show words as they are spoken: never with estimated timing.
             fields["caption_style"] = DynamicPreset.FOCUS.value
             notes.append(
-                "Your template's caption style shows words as they are spoken, which needs word "
-                "sync; this clip has none yet, so Focus captions are used. Generate word sync "
-                "in the editor to switch."
+                tr(
+                    "Your template's caption style shows words as they are spoken, which needs "
+                    "word sync; this clip has none yet, so Focus captions are used. Generate word "
+                    "sync in the editor to switch."
+                )
             )
     if template.caption_position is not None:
         fields["caption_position"] = template.caption_position.value
@@ -133,8 +145,10 @@ def _hook(fields, template: TemplateConfig, notes) -> None:
         return
     if not fields["hook_enabled"]:
         notes.append(
-            "Your template shows an opening hook, but no line from this clip worked as one, "
-            "so there is none — add one in the editor if you like."
+            tr(
+                "Your template shows an opening hook, but no line from this clip worked as one, "
+                "so there is none — add one in the editor if you like."
+            )
         )
         return
     if template.hook_style is not None:
@@ -153,10 +167,10 @@ def _visuals(fields, template: TemplateConfig, notes) -> None:
     elements = visuals.elements if visuals else ()
     if template.broll == BrollAmount.NONE and elements:
         fields["visuals"] = None
-        notes.append("Your template uses no B-roll, so the suggested visuals were left out.")
+        notes.append(tr("Your template uses no B-roll, so the suggested visuals were left out."))
     elif template.broll == BrollAmount.LIGHT and len(elements) > 1:
         fields["visuals"] = VisualsConfig(elements[:1])
-        notes.append("Your template keeps B-roll light, so only the first visual was kept.")
+        notes.append(tr("Your template keeps B-roll light, so only the first visual was kept."))
 
 
 def _audio(fields, template: TemplateConfig) -> None:
@@ -192,58 +206,57 @@ def _same(before: dict[str, Any], after: dict[str, Any], key: str) -> bool:
 
 
 def _audio_choice(mix: AudioMix | None) -> str:
-    parts = ["Original audio" + (", normalized" if mix is None or mix.normalize else "")]
-    if mix is not None and mix.music is not None:
-        parts.append(f"music {mix.music.gain_db:g} dB with {mix.music.ducking.value} ducking")
-    if mix is not None and mix.sfx:
-        parts.append(f"{len(mix.sfx)} transition sound{'s' if len(mix.sfx) > 1 else ''}")
-    return ", ".join(parts)
+    music = mix.music if mix is not None else None
+    return audio_choice(
+        mix is None or mix.normalize,
+        (music.gain_db, music.ducking.value) if music is not None else None,
+        len(mix.sfx) if mix is not None else 0,
+    )
 
 
 def _describe(sections: dict, before: dict, after: dict, name: str) -> dict:
     """The plan's sections as rendered: a section the template changed is described from the
     final settings and credited to the template — never the planner's words about a setting it
     no longer has (e.g. "headline style" for a template's boxed hook)."""
-    reason = f"Set by your {name} template."
+    reason = tr("Set by your {name} template.", name=name)
     for section, keys in SECTION_FIELDS.items():
         if all(_same(before, after, key) for key in keys):
             continue
         old = sections.get(section) or {}
         if section == "layout":
-            sections[section] = {"choice": LAYOUT_LABELS[after["layout"]], "reason": reason}
+            sections[section] = {"choice": layout_label(after["layout"]), "reason": reason}
         elif section == "captions":
             if not after["captions_enabled"]:
-                sections[section] = {"choice": "No captions", "reason": reason}
+                sections[section] = {"choice": tr("No captions"), "reason": reason}
             else:
-                timing = (
-                    "word synced"
-                    if after["caption_timing"] == CaptionTiming.ALIGNED_WORD.value
-                    else "phrase timed"
-                )
                 sections[section] = {
-                    "choice": f"{after['caption_style'].title()} captions · "
-                    f"{after['caption_position']} · {timing}",
+                    "choice": captions_choice(
+                        after["caption_style"], after["caption_position"], after["caption_timing"]
+                    ),
                     "reason": reason,
                 }
         elif section == "hook":
             if not after["hook_enabled"]:
-                sections[section] = {"choice": "No hook", "reason": reason}
+                sections[section] = {"choice": tr("No hook"), "reason": reason}
             else:
                 sections[section] = {
-                    "choice": f"“{after['hook_text']}” · {after['hook_duration']:g} s · "
-                    f"{after['hook_position']}",
+                    "choice": hook_choice(
+                        after["hook_text"], after["hook_duration"], after["hook_position"]
+                    ),
                     # The words are still the clip's own; only how they look changed.
-                    "reason": f"The clip's own words, styled by your {name} template.",
+                    "reason": tr(
+                        "The clip's own words, styled by your {name} template.", name=name
+                    ),
                 }
         elif section == "visuals":
             visuals: VisualsConfig | None = after["visuals"]
             count = len(visuals.elements) if visuals else 0
             if not count:
-                sections[section] = {"choice": "No visuals", "reason": reason}
+                sections[section] = {"choice": tr("No visuals"), "reason": reason}
             else:
                 items = (old.get("items") or [])[:count]
                 sections[section] = {
-                    "choice": f"{count} visual{'s' if count > 1 else ''}",
+                    "choice": trn(count, "{n} visual", "{n} visuals"),
                     "reason": reason,
                     **({"items": items} if items else {}),
                 }
@@ -267,16 +280,18 @@ def apply_template(
     _audio(fields, settings)
     fields["brand"] = template.get("brand")
     explanations = dict(validated.explanations)
-    started = f"Started from your {template['name']} template."
+    started = tr("Started from your {name} template.", name=template["name"])
     if template.get("brand"):
-        started += f" Used your {template['brand']['name']} brand."
+        started += " " + tr("Used your {name} brand.", name=template["brand"]["name"])
     try:
         configuration = EditConfig.create(**fields)
     except ValueError:
         configuration = validated.configuration
         notes = [
-            "Some of your template's settings don't fit this clip, so Auto Edit's own choices "
-            "were kept."
+            tr(
+                "Some of your template's settings don't fit this clip, so Auto Edit's own "
+                "choices were kept."
+            )
         ]
     explanations["sections"] = _describe(
         dict(explanations.get("sections") or {}),

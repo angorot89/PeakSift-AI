@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.i18n import marked, tr
 from app.models import (
     ClipEdit,
     ClipEditStatus,
@@ -51,12 +52,12 @@ def validate_time(when: datetime, now: datetime | None = None) -> datetime:
     """A usable publish time in UTC, or :class:`ScheduleError`."""
     now = now or datetime.now(UTC)
     if when.tzinfo is None:
-        raise ScheduleError("Send the time with its time zone")
+        raise ScheduleError(tr("Send the time with its time zone"))
     when = when.astimezone(UTC).replace(microsecond=0)
     if when < now + MIN_LEAD:
-        raise ScheduleError("Pick a time at least a few minutes from now, or publish now")
+        raise ScheduleError(tr("Pick a time at least a few minutes from now, or publish now"))
     if when > now + MAX_AHEAD:
-        raise ScheduleError("Pick a time within the next year")
+        raise ScheduleError(tr("Pick a time within the next year"))
     return when
 
 
@@ -96,27 +97,37 @@ def release_due(
             _fail(
                 job,
                 "account_suspended",
-                "The account was suspended at the scheduled time, so this Short was not published.",
+                marked(
+                    "The account was suspended at the scheduled time, so this Short was not "
+                    "published."
+                ),
                 now,
             )
         elif now - job.scheduled_at > grace:
             _fail(
                 job,
                 "schedule_missed",
-                "PeakSift was not running at the scheduled time. Publish it now or pick a "
-                "new time.",
+                marked(
+                    "PeakSift was not running at the scheduled time. Publish it now or pick a "
+                    "new time."
+                ),
                 now,
             )
         elif edit is None or edit.status != ClipEditStatus.READY or not edit.storage_key:
             _fail(
-                job, "edit_not_ready", "The Short was no longer ready at the scheduled time.", now
+                job,
+                "edit_not_ready",
+                marked("The Short was no longer ready at the scheduled time."),
+                now,
             )
         elif connection is None or connection.status != ConnectionStatus.CONNECTED:
             _fail(
                 job,
                 "needs_reconnect",
-                "Your YouTube account was not connected at the scheduled time. Reconnect it, "
-                "then publish this Short.",
+                marked(
+                    "Your YouTube account was not connected at the scheduled time. Reconnect it, "
+                    "then publish this Short."
+                ),
                 now,
             )
         else:

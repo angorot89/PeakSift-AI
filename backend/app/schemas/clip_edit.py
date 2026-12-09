@@ -4,6 +4,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt
 
+from app.schemas.translated import ShownMessage
 from app.services.audio_mix.config import MAX_SFX_CUES, DuckingStrength
 from app.services.clip_edit.config import (
     AspectRatio,
@@ -334,7 +335,7 @@ class ClipEditRead(BaseModel):
     video_codec: str | None
     audio_codec: str | None
     error_code: str | None
-    error_message: str | None
+    error_message: ShownMessage
     created_at: datetime
     started_at: datetime | None
     completed_at: datetime | None

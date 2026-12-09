@@ -28,6 +28,7 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import get_settings
+from app.core.i18n import tr
 from app.core.rate_limit import per_user
 from app.models import AnalyticsSync, PerformanceDailyMetric, PerformanceSnapshot, PublishedContent
 from app.schemas.performance import (
@@ -211,7 +212,7 @@ def refresh_video_performance(content_id: uuid.UUID, current_user: CurrentUser, 
     except RefreshTooSoon as wait:
         return JSONResponse(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            content={"detail": "Metrics were refreshed moments ago; try again shortly"},
+            content={"detail": tr("Metrics were refreshed moments ago; try again shortly")},
             headers={"Retry-After": str(wait.retry_after_seconds)},
         )
     if sync is None:  # one is already running: report it
@@ -237,7 +238,7 @@ def _insight_read(insight, titles: dict[str, str]) -> InsightRead:
         group_size=insight.group_size, comparison_size=insight.comparison_size,
         group_median=insight.group_median, comparison_median=insight.comparison_median,
         ratio=insight.ratio, consistency=insight.consistency, confidence=insight.confidence,
-        statement=insight.statement, dismissed=insight.dismissed_at is not None,
+        statement=insight_engine.statement(insight), dismissed=insight.dismissed_at is not None,
         group=shorts(insight.evidence.get("group", [])),
         comparison=shorts(insight.evidence.get("comparison", [])),
     )  # fmt: skip

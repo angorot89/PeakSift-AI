@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
+from app.core.i18n import tr
 from app.services.audio_mix.config import AudioMix
 from app.services.clip_edit.caption_look import CaptionLook
 from app.services.clip_edit.censor import CensorConfig
@@ -106,9 +107,9 @@ FOCUS_DECIMALS = 3  # 0.1 % of the frame: finer slider noise must not create a n
 def _focus(value: float | None) -> float:
     """A focal coordinate in [0, 1], rounded so near-identical choices share one render."""
     if value is None or isinstance(value, bool) or not isinstance(value, int | float):
-        raise ValueError("Manual crop needs a focal point (x and y between 0 and 1)")
+        raise ValueError(tr("Manual crop needs a focal point (x and y between 0 and 1)"))
     if not math.isfinite(value) or not 0 <= value <= 1:
-        raise ValueError("The focal point must lie inside the frame (0 to 1)")
+        raise ValueError(tr("The focal point must lie inside the frame (0 to 1)"))
     return round(float(value), FOCUS_DECIMALS)
 
 
@@ -219,7 +220,7 @@ class EditConfig:
             branded = BrandConfig.create(brand)
 
         if not isinstance(hook_enabled, bool):
-            raise ValueError("hook_enabled must be a boolean")
+            raise ValueError(tr("hook_enabled must be a boolean"))
         hook = (
             HookConfig.create(
                 text=hook_text, style=hook_style, position=hook_position, duration=hook_duration
@@ -239,11 +240,11 @@ class EditConfig:
         ratio = AspectRatio(aspect_ratio)
         chosen_layout = Layout(layout)
         if not isinstance(captions_enabled, bool):
-            raise ValueError("captions_enabled must be a boolean")
+            raise ValueError(tr("captions_enabled must be a boolean"))
         analysis: str | None = None
         if chosen_layout == Layout.SMART_REFRAME:
             if reframe_analysis_id is None:
-                raise ValueError("Smart reframe needs a completed framing analysis")
+                raise ValueError(tr("Smart reframe needs a completed framing analysis"))
             analysis = str(uuid.UUID(str(reframe_analysis_id)))
         boxes = None
         if chosen_layout.value in FACECAM_LAYOUTS:
@@ -274,17 +275,19 @@ class EditConfig:
             CaptionPosition(caption_position) if caption_position else DEFAULT_CAPTION_POSITION
         )
         if hook is not None and hook.position.value == position.value:
-            raise ValueError("The hook and the captions cannot share the same position")
+            raise ValueError(tr("The hook and the captions cannot share the same position"))
         if branded is not None and not isinstance(style, DynamicPreset):
             branded = branded.without(emphasis=True)  # phrase captions have no spoken word
         timing, track = None, None
         if isinstance(style, DynamicPreset):  # caption_v2: timing (and its track) are explicit
             timing = CaptionTiming(caption_timing) if caption_timing else CaptionTiming.ALIGNED_WORD
             if style in WORD_TIMED_PRESETS and timing != CaptionTiming.ALIGNED_WORD:
-                raise ValueError("This caption style needs word timing; generate word sync first")
+                raise ValueError(
+                    tr("This caption style needs word timing; generate word sync first")
+                )
             if timing == CaptionTiming.ALIGNED_WORD:
                 if caption_track_id is None:
-                    raise ValueError("Word-synced captions need a completed word timing track")
+                    raise ValueError(tr("Word-synced captions need a completed word timing track"))
                 track = str(uuid.UUID(str(caption_track_id)))
         if not isinstance(style, DynamicPreset):
             look = None  # caption extras are drawn by the dynamic renderer only
@@ -299,7 +302,7 @@ class EditConfig:
     @classmethod
     def from_snapshot(cls, snapshot: dict[str, Any]) -> "EditConfig":
         if not isinstance(snapshot, dict) or snapshot.get("version") != CONFIG_VERSION:
-            raise ValueError("Unsupported edit configuration version")
+            raise ValueError(tr("Unsupported edit configuration version"))
         captions = snapshot.get("captions") or {}
         hook = snapshot.get("hook")
         return cls.create(

@@ -13,6 +13,7 @@ from typing import Any
 import openai
 
 from app.core.config import Settings
+from app.core.i18n import tr
 from app.services.clip_detection.contract import (
     AnalysisOutput,
     ClipAnalysisRequest,
@@ -61,7 +62,7 @@ class OpenAIClipProvider:
                 self._raise_mapped(error)
             except ClipProviderError as mapped:
                 return ProviderDiagnostics(available=False, detail=mapped.message)
-        return ProviderDiagnostics(available=True, detail="ready")
+        return ProviderDiagnostics(available=True, detail=tr("ready"))
 
     # --- analysis ---------------------------------------------------------------------------
 
@@ -100,34 +101,34 @@ class OpenAIClipProvider:
         """Translate SDK exceptions into contract errors with explicit retryability."""
         if isinstance(error, openai.AuthenticationError):
             raise ClipProviderConfigurationError(
-                "OpenAI rejected the API key", code="openai_authentication"
+                tr("OpenAI rejected the API key"), code="openai_authentication"
             ) from error
         if isinstance(error, openai.PermissionDeniedError | openai.NotFoundError):
             raise ClipProviderConfigurationError(
-                f"OpenAI model '{self.model}' is not available to this API key",
+                tr("OpenAI model '{model}' is not available to this API key", model=self.model),
                 code="openai_model_unavailable",
             ) from error
         if isinstance(error, openai.RateLimitError):
-            raise ClipProviderRateLimitError("OpenAI rate limit reached") from error
+            raise ClipProviderRateLimitError(tr("OpenAI rate limit reached")) from error
         if isinstance(error, openai.APITimeoutError):
-            raise ClipProviderTimeoutError("OpenAI did not answer in time") from error
+            raise ClipProviderTimeoutError(tr("OpenAI did not answer in time")) from error
         if isinstance(error, openai.APIConnectionError):
             raise ClipProviderUnavailableError(
-                "Could not reach OpenAI", code="openai_unreachable"
+                tr("Could not reach OpenAI"), code="openai_unreachable"
             ) from error
         if isinstance(error, openai.InternalServerError):
             raise ClipProviderUnavailableError(
-                "OpenAI returned a server error", code="openai_server_error"
+                tr("OpenAI returned a server error"), code="openai_server_error"
             ) from error
         if isinstance(error, openai.APIStatusError):
             raise ClipProviderError(
                 "openai_request_rejected",
-                f"OpenAI rejected the request (HTTP {error.status_code})",
+                tr("OpenAI rejected the request (HTTP {status})", status=error.status_code),
             ) from error
         # Type only: an SDK error message could echo request details (even the key).
         logger.warning("OpenAI SDK error (%s)", type(error).__name__)
         raise ClipProviderError(
-            "openai_error", f"OpenAI request failed ({type(error).__name__})"
+            "openai_error", tr("OpenAI request failed ({kind})", kind=type(error).__name__)
         ) from error
 
 

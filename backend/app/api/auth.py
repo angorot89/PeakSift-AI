@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentUser, DbSession, OptionalUser, Storage
 from app.core.config import get_settings
+from app.core.i18n import marked, tr
 from app.core.rate_limit import enforce, per_ip, per_user
 from app.core.security import (
     DUMMY_PASSWORD_HASH,
@@ -32,9 +33,9 @@ from app.services import account, email_verification, markets, password_reset, s
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-EMAIL_TAKEN = "An account with this email already exists"
-INVALID_CREDENTIALS = "Invalid email or password"
-SUSPENDED = "This account is suspended. Contact PeakSift support to find out why."
+EMAIL_TAKEN = marked("An account with this email already exists")
+INVALID_CREDENTIALS = marked("Invalid email or password")
+SUSPENDED = marked("This account is suspended. Contact PeakSift support to find out why.")
 
 
 def _set_auth_cookie(response: Response, token: str) -> None:
@@ -86,7 +87,9 @@ def register(
     _set_auth_cookie(response, create_access_token(user.id, user.session_version))
     if settings.mail_enabled:  # a confirmation link, sent after the response
         secret = email_verification.issue(db, settings, user)
-        background.add_task(email_verification.send, settings, user.email, secret)
+        background.add_task(
+            email_verification.send, settings, user.email, secret, user.interface_language
+        )
     return user
 
 
@@ -169,7 +172,7 @@ def session(user: OptionalUser) -> SessionRead:
     return SessionRead(user=UserRead.model_validate(user) if user else None)
 
 
-WRONG_PASSWORD = "That password is not right"
+WRONG_PASSWORD = marked("That password is not right")
 
 
 @router.post(
@@ -211,9 +214,9 @@ def delete_account(
 
 # --- forgotten passwords -------------------------------------------------------------------
 
-RESET_SENT = "If an account uses that email, a link to choose a new password is on its way."
-RESET_UNAVAILABLE = "Password reset by email is not set up on this server yet"
-RESET_INVALID = "This reset link is invalid or has expired. Ask for a new one."
+RESET_SENT = marked("If an account uses that email, a link to choose a new password is on its way.")
+RESET_UNAVAILABLE = marked("Password reset by email is not set up on this server yet")
+RESET_INVALID = marked("This reset link is invalid or has expired. Ask for a new one.")
 
 
 @router.get("/password-reset", response_model=PasswordResetAvailability)
@@ -240,8 +243,9 @@ def request_password_reset(
     enforce("reset_account", body.email.lower())
     secret = password_reset.request(db, settings, body.email)
     if secret is not None:
-        background.add_task(password_reset.send, settings, body.email, secret)
-    return {"detail": RESET_SENT}
+        language = password_reset.account_language(db, body.email)
+        background.add_task(password_reset.send, settings, body.email, secret, language)
+    return {"detail": tr(RESET_SENT)}
 
 
 @router.post(
@@ -259,9 +263,11 @@ def confirm_password_reset(body: PasswordResetConfirm, db: DbSession) -> None:
 
 # --- confirming the email address ----------------------------------------------------------
 
-VERIFY_INVALID = "This confirmation link is invalid or has expired. Send a new one from Settings."
-MAIL_UNAVAILABLE = "Email is not set up on this server yet"
-ALREADY_CONFIRMED = "Your email is already confirmed"
+VERIFY_INVALID = marked(
+    "This confirmation link is invalid or has expired. Send a new one from Settings."
+)
+MAIL_UNAVAILABLE = marked("Email is not set up on this server yet")
+ALREADY_CONFIRMED = marked("Your email is already confirmed")
 
 
 @router.post(
@@ -296,5 +302,11 @@ def resend_verification(
     if current_user.email_verified:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=ALREADY_CONFIRMED)
     secret = email_verification.issue(db, settings, current_user)
-    background.add_task(email_verification.send, settings, current_user.email, secret)
-    return {"detail": "A new confirmation link is on its way."}
+    background.add_task(
+        email_verification.send,
+        settings,
+        current_user.email,
+        secret,
+        current_user.interface_language,
+    )
+    return {"detail": tr("A new confirmation link is on its way.")}

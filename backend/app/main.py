@@ -47,6 +47,7 @@ from app.api.visual_assets import router as visual_assets_router
 from app.api.workspace import router as workspace_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
+from app.core.i18n import LanguageMiddleware
 from app.core.observability import RequestContextMiddleware, configure_logging
 from app.core.security_headers import SecurityHeadersMiddleware
 
@@ -126,6 +127,9 @@ def create_app(settings: Settings) -> FastAPI:
     for router in ROUTERS:
         application.include_router(router)
     application.add_middleware(SecurityHeadersMiddleware, hsts=settings.is_production)
+    # Around everything else, so error handlers and the 500 fallback write in the request's
+    # language (Accept-Language; English when the language has no catalog).
+    application.add_middleware(LanguageMiddleware)
     # Outermost: every response (errors and rejected hosts included) carries a request id.
     application.add_middleware(RequestContextMiddleware)
     return application

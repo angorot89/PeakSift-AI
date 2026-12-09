@@ -17,6 +17,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.i18n import marked, tr
 from app.models import Privacy, PublishingConnection
 from app.services.publishing import connections
 from app.services.publishing.factory import get_publishing_provider
@@ -40,7 +41,11 @@ _DISABLED = {
     "allow_duet": "duet_disabled",
     "allow_stitch": "stitch_disabled",
 }
-_WORD = {"allow_comment": "Comments", "allow_duet": "Duets", "allow_stitch": "Stitches"}
+_TURNED_OFF = {
+    "allow_comment": marked("Comments are turned off in your TikTok settings"),
+    "allow_duet": marked("Duets are turned off in your TikTok settings"),
+    "allow_stitch": marked("Stitches are turned off in your TikTok settings"),
+}
 
 
 def creator_info(db: Session, settings: Settings, connection: PublishingConnection) -> CreatorInfo:
@@ -57,7 +62,7 @@ def creator_info(db: Session, settings: Settings, connection: PublishingConnecti
 def _flag(options: Mapping[str, Any], name: str) -> bool:
     value = options.get(name, False)
     if not isinstance(value, bool):
-        raise MetadataError(name, "Choose yes or no")
+        raise MetadataError(name, tr("Choose yes or no"))
     return value
 
 
@@ -68,29 +73,32 @@ def choices(
     options stored with the job; raises :class:`MetadataError` naming the field."""
     level = options.get("privacy_level")
     if not level:
-        raise MetadataError("privacy_level", "Choose who can see this post")
+        raise MetadataError("privacy_level", tr("Choose who can see this post"))
     if level not in PRIVACY or level not in info.privacy_levels:
         raise MetadataError(
-            "privacy_level", "That visibility is not available for your TikTok account"
+            "privacy_level", tr("That visibility is not available for your TikTok account")
         )
     chosen: dict[str, Any] = {"privacy_level": level}
     for name in _SWITCHES:
         chosen[name] = _flag(options, name)
         if chosen[name] and getattr(info, _DISABLED[name]):
-            raise MetadataError(name, f"{_WORD[name]} are turned off in your TikTok settings")
+            raise MetadataError(name, tr(_TURNED_OFF[name]))
     organic, branded = _flag(options, "brand_organic"), _flag(options, "brand_content")
     if _flag(options, "commercial") and not (organic or branded):
-        raise MetadataError("commercial", "Choose your brand, branded content or both")
+        raise MetadataError("commercial", tr("Choose your brand, branded content or both"))
     if branded and level == "SELF_ONLY":
-        raise MetadataError("privacy_level", "Branded content cannot be visible only to you")
+        raise MetadataError("privacy_level", tr("Branded content cannot be visible only to you"))
     chosen["brand_organic"], chosen["brand_content"] = organic, branded
     if options.get("music_usage_confirmed") is not True:
-        raise MetadataError("music_usage_confirmed", "Confirm TikTok's music usage terms to post")
+        raise MetadataError(
+            "music_usage_confirmed", tr("Confirm TikTok's music usage terms to post")
+        )
     chosen["music_usage_confirmed"] = True
     limit = info.max_duration_seconds
     if limit and duration_seconds and duration_seconds > limit:
         raise MetadataError(
-            "duration", f"This Short is longer than the {limit} seconds TikTok allows you"
+            "duration",
+            tr("This Short is longer than the {limit} seconds TikTok allows you", limit=limit),
         )
     return chosen
 
@@ -100,12 +108,12 @@ def metadata(title: str, text: str, level: str) -> PublishMetadata:
     TikTok), the caption the creator wrote, and the visibility in PeakSift's words."""
     text = text.strip()
     if any(ord(char) < 32 and char not in "\n\r\t" for char in text):
-        raise MetadataError("description", "Remove control characters")
+        raise MetadataError("description", tr("Remove control characters"))
     if len(text.encode("utf-16-le")) // 2 > CAPTION_MAX_UTF16:
         raise MetadataError(
-            "description", f"A TikTok caption is at most {CAPTION_MAX_UTF16} characters"
+            "description", tr("A TikTok caption is at most {n} characters", n=CAPTION_MAX_UTF16)
         )
     if len(text.encode()) > DESCRIPTION_MAX_BYTES:
-        raise MetadataError("description", "The caption is too long to store")
+        raise MetadataError("description", tr("The caption is too long to store"))
     label = " ".join(title.split())[:100] or "TikTok post"
     return PublishMetadata(label, text, (), PRIVACY[level], False)

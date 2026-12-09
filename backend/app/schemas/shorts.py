@@ -7,6 +7,7 @@ from datetime import date, datetime
 from pydantic import BaseModel
 
 from app.schemas.performance import AnalyticsAccessRead
+from app.schemas.translated import ShownMessage
 
 
 class ShortProject(BaseModel):
@@ -122,7 +123,7 @@ class ShortVersionRead(BaseModel):
 
 
 class ShortRender(BaseModel):
-    error_message: str | None
+    error_message: ShownMessage
     file_size: int | None
     progress_percent: int
 

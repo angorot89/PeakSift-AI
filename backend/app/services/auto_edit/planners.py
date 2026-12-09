@@ -15,6 +15,7 @@ import logging
 from dataclasses import dataclass
 
 from app.core.config import Settings
+from app.core.i18n import tr
 from app.services.auto_edit.contract import (
     AutoEditContext,
     AutoEditPlanner,
@@ -47,11 +48,11 @@ def get_planner(settings: Settings, name: str, model: str) -> AutoEditPlanner:
         return FallbackAutoEditPlanner()
     if name == "ollama":
         if not model:
-            raise PlannerConfigurationError("No local model is configured for Auto Edit")
+            raise PlannerConfigurationError(tr("No local model is configured for Auto Edit"))
         from app.services.auto_edit.ollama import OllamaAutoEditPlanner  # lazy: no client at import
 
         return OllamaAutoEditPlanner(settings, model)
-    raise PlannerConfigurationError("The Auto Edit planner is not supported")
+    raise PlannerConfigurationError(tr("The Auto Edit planner is not supported"))
 
 
 @dataclass(frozen=True)

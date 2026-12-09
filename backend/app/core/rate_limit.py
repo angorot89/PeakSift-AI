@@ -22,6 +22,7 @@ from typing import Protocol
 from fastapi import Depends, HTTPException, Request, status
 
 from app.core.config import Settings, get_settings
+from app.core.i18n import tr, trn
 
 logger = logging.getLogger(__name__)
 
@@ -157,21 +158,20 @@ def enforce(name: str, subject: str) -> None:
     except RateLimited as limited:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Too many requests. Try again in {_wait(limited.retry_after)}.",
+            detail=tr("Too many requests. Try again in {wait}.", wait=_wait(limited.retry_after)),
             headers={"Retry-After": str(limited.retry_after)},
         ) from None
     except LimiterUnavailable:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="The service is temporarily unavailable. Please try again shortly.",
+            detail=tr("The service is temporarily unavailable. Please try again shortly."),
         ) from None
 
 
 def _wait(seconds: int) -> str:
     if seconds < 90:
-        return f"{seconds} second{'s' if seconds != 1 else ''}"
-    minutes = math.ceil(seconds / 60)
-    return f"{minutes} minutes"
+        return trn(seconds, "{n} second", "{n} seconds")
+    return trn(math.ceil(seconds / 60), "{n} minute", "{n} minutes")
 
 
 def client_address(request: Request) -> str:

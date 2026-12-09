@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, StrictBool
 
 from app.models.broll import BrollSuggestionStatus
+from app.schemas.translated import ShownMessage
 
 
 class BrollStartRequest(BaseModel):
@@ -31,7 +32,7 @@ class BrollAnalysisRead(BaseModel):
     suggestion_count: int | None
     rejected_count: int | None
     error_code: str | None
-    error_message: str | None
+    error_message: ShownMessage
     created_at: datetime
     started_at: datetime | None
     completed_at: datetime | None

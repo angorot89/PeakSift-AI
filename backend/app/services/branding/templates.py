@@ -13,6 +13,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.i18n import tr
 from app.models import ShortTemplate, User
 from app.models.short_template import (
     TEMPLATE_DESCRIPTION_MAX_LENGTH,
@@ -32,7 +33,7 @@ def _name(value: object) -> str:
     name = " ".join(str(value or "").split())
     if not 1 <= len(name) <= TEMPLATE_NAME_MAX_LENGTH:
         raise BrandProblem(
-            422, f"Give the template a name of 1–{TEMPLATE_NAME_MAX_LENGTH} characters"
+            422, tr("Give the template a name of 1–{n} characters", n=TEMPLATE_NAME_MAX_LENGTH)
         )
     return name
 
@@ -41,7 +42,11 @@ def _description(value: object) -> str:
     text = " ".join(str(value or "").split())
     if len(text) > TEMPLATE_DESCRIPTION_MAX_LENGTH:
         raise BrandProblem(
-            422, f"The description can be at most {TEMPLATE_DESCRIPTION_MAX_LENGTH} characters"
+            422,
+            tr(
+                "The description can be at most {n} characters",
+                n=TEMPLATE_DESCRIPTION_MAX_LENGTH,
+            ),
         )
     return text
 
@@ -50,7 +55,7 @@ def _recipe(value: object) -> str | None:
     if value is None:
         return None
     if value not in TEMPLATE_RECIPES:
-        raise BrandProblem(422, "Unknown starting style")
+        raise BrandProblem(422, tr("Unknown starting style"))
     return str(value)
 
 
@@ -58,7 +63,7 @@ def _market(value: object) -> str:
     try:
         return markets.market(str(value) if value else None).code
     except ValueError:
-        raise BrandProblem(422, "Unknown market") from None
+        raise BrandProblem(422, tr("Unknown market")) from None
 
 
 def config_of(data: object) -> dict:
@@ -91,7 +96,7 @@ def owned_template(db: Session, user: User, template_id: uuid.UUID) -> ShortTemp
         )
     )
     if template is None:
-        raise BrandProblem(404, "Template not found")
+        raise BrandProblem(404, tr("Template not found"))
     return template
 
 
@@ -113,9 +118,9 @@ def _commit(db: Session) -> None:
     except IntegrityError as error:
         db.rollback()
         if "uq_short_templates_name" in str(error.orig):
-            raise BrandProblem(409, "You already have a template with that name") from None
+            raise BrandProblem(409, tr("You already have a template with that name")) from None
         raise BrandProblem(
-            409, "Another change to your templates happened at the same time"
+            409, tr("Another change to your templates happened at the same time")
         ) from None
 
 
@@ -136,7 +141,7 @@ def create_template(db: Session, user: User, data: dict) -> ShortTemplate:
     """``data``: name, description, recipe, brand_profile_id, config (or ``start_from`` a
     recipe's defaults when no config is given), is_default."""
     if _count(db, user) >= MAX_TEMPLATES:
-        raise BrandProblem(409, f"You can have up to {MAX_TEMPLATES} templates")
+        raise BrandProblem(409, tr("You can have up to {n} templates", n=MAX_TEMPLATES))
     recipe = _recipe(data.get("recipe"))
     config = data.get("config")
     if config is None and recipe is not None:
@@ -250,7 +255,10 @@ def readable_config(template: ShortTemplate) -> TemplateConfig:
     except ValueError:
         raise BrandProblem(
             409,
-            f"“{template.name}” can't be used as it is; open it in Brand Studio and save it again",
+            tr(
+                "“{name}” can't be used as it is; open it in Brand Studio and save it again",
+                name=template.name,
+            ),
         ) from None
 
 

@@ -17,6 +17,7 @@ from app.api.storage_allowance import has_room
 from app.api.videos import OwnedProject
 from app.api.visual_assets import _read as read_visual
 from app.core.config import get_settings
+from app.core.i18n import marked, tr
 from app.core.rate_limit import per_user
 from app.schemas.audio_asset import AudioAssetRead
 from app.schemas.visual_asset import VisualAssetRead
@@ -26,7 +27,10 @@ from app.services.video_upload import UploadValidationError
 
 router = APIRouter(tags=["library"])
 
-LICENCE_LABELS = {"CC0-1.0": "CC0 (no rights reserved)", "MIT": "MIT licence"}
+LICENCE_LABELS = {
+    "CC0-1.0": marked("CC0 (no rights reserved)"),
+    "MIT": marked("MIT licence"),
+}
 KIND_LABELS = {
     "sfx": "Sound effects",
     "music": "Music",
@@ -84,7 +88,7 @@ def get_library(_user: CurrentUser) -> LibraryRead:
         name = item.source_name
         url = item.source_url if name != "OpenGameArt.org" else "https://opengameart.org"
         sources.setdefault(
-            name, LibrarySourceRead(name=name, url=url, licence=LICENCE_LABELS[item.licence])
+            name, LibrarySourceRead(name=name, url=url, licence=tr(LICENCE_LABELS[item.licence]))
         )
     return LibraryRead(
         available=library.installed(settings.library_dir),
@@ -96,7 +100,7 @@ def get_library(_user: CurrentUser) -> LibraryRead:
                 category=item.category,
                 tags=list(item.tags),
                 duration_seconds=item.duration_seconds,
-                licence=LICENCE_LABELS[item.licence],
+                licence=tr(LICENCE_LABELS[item.licence]),
                 credit=item.credit,
                 source_name=item.source_name,
                 source_url=item.source_url,

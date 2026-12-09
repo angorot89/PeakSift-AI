@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.i18n import tr
 from app.models import (
     ClipEdit,
     ClipEditStatus,
@@ -46,12 +47,19 @@ def request_publish(
 ) -> tuple[PublishJob, bool]:
     """``(job, created)``. Raises :class:`PublishRefused` for an unready edit or account."""
     if edit.status != ClipEditStatus.READY or not edit.storage_key:
-        raise PublishRefused("edit_not_ready", "Render the short before publishing it")
+        raise PublishRefused("edit_not_ready", tr("Render the short before publishing it"))
     if connection is None:
-        article = "an" if platform[:1].lower() in "aeiou" else "a"
-        raise PublishRefused("not_connected", f"Connect {article} {platform} account first")
+        if platform[:1].lower() in "aeiou":
+            raise PublishRefused(
+                "not_connected", tr("Connect an {platform} account first", platform=platform)
+            )
+        raise PublishRefused(
+            "not_connected", tr("Connect a {platform} account first", platform=platform)
+        )
     if connection.status != ConnectionStatus.CONNECTED:
-        raise PublishRefused("needs_reconnect", f"Reconnect your {platform} account to publish")
+        raise PublishRefused(
+            "needs_reconnect", tr("Reconnect your {platform} account to publish", platform=platform)
+        )
 
     options = dict(options or {})
     key = fingerprint(

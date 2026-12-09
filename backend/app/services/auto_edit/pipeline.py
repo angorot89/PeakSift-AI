@@ -26,6 +26,7 @@ from celery.exceptions import SoftTimeLimitExceeded
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
+from app.core.i18n import current_language, tr, using_language
 from app.models import AutoEditPlan, AutoEditStatus
 from app.services import markets
 from app.services.auto_edit import state
@@ -75,19 +76,22 @@ def run_auto_edit_plan(
             logger.exception("Could not record the failure of Auto Edit plan %s", plan_id)
             db.rollback()
 
-    try:
-        _execute(row, db, settings, planner, storage or media_storage(settings), task_id)
-    except state.PlanSuperseded:
-        logger.info("Auto Edit plan %s was taken over or removed; stopping", plan_id)
-    except (PipelineFailure, SourcesUnavailable, PlannerError, PlanRejected) as error:
-        fail(error.code, error.message)
-    except StorageUnavailable:
-        fail("storage_unavailable", "Media storage is unavailable; retry in a moment")
-    except SoftTimeLimitExceeded:
-        fail("time_limit", "Planning ran longer than the worker allows; retry it")
-    except Exception:
-        logger.exception("Unexpected error planning Auto Edit plan %s", plan_id)
-        fail("internal_error", "Unexpected error while planning the edit")
+    # The plan's notes, explanations and failure message are stored as text, so they are
+    # written in the owner's interface language at planning time (never part of a fingerprint).
+    with using_language(row.clip.video.project.owner.interface_language):
+        try:
+            _execute(row, db, settings, planner, storage or media_storage(settings), task_id)
+        except state.PlanSuperseded:
+            logger.info("Auto Edit plan %s was taken over or removed; stopping", plan_id)
+        except (PipelineFailure, SourcesUnavailable, PlannerError, PlanRejected) as error:
+            fail(error.code, error.message)
+        except StorageUnavailable:
+            fail("storage_unavailable", tr("Media storage is unavailable; retry in a moment"))
+        except SoftTimeLimitExceeded:
+            fail("time_limit", tr("Planning ran longer than the worker allows; retry it"))
+        except Exception:
+            logger.exception("Unexpected error planning Auto Edit plan %s", plan_id)
+            fail("internal_error", tr("Unexpected error while planning the edit"))
     return row
 
 
@@ -104,7 +108,7 @@ def _execute(
         recipe = recipe_version(request.recipe_version)
     except ValueError:
         raise PipelineFailure(
-            "config_invalid", "This Auto Edit plan's configuration is not supported"
+            "config_invalid", tr("This Auto Edit plan's configuration is not supported")
         ) from None
     clip = row.clip
     gathered = gather(clip, db, settings, storage, request)
@@ -156,7 +160,7 @@ def _with_context_notes(validated: ValidatedPlan, gathered: Gathered) -> dict:
     explanations = dict(validated.explanations)
     notes = list(explanations.get("notes", []))
     if gathered.music_missing:
-        notes.insert(0, "The music you chose is no longer available, so no music was added.")
+        notes.insert(0, tr("The music you chose is no longer available, so no music was added."))
     if gathered.market is not None:
         explanations["market"] = gathered.market  # frozen with the plan (and its Short)
         note = market_note(validated, gathered)
@@ -173,12 +177,18 @@ def market_note(validated: ValidatedPlan, gathered: Gathered) -> str | None:
     placed = {element.asset_id for element in visuals.elements} if visuals else set()
     if not placed:
         return None
-    local = markets.market(gathered.market["code"]).local_label or gathered.market["name"]
+    local = tr(markets.market(gathered.market["code"]).local_label or gathered.market["name"])
+    if current_language() == "fr":
+        local = local.lower()  # it follows a noun in French ("du marché marocain")
+    name = tr(gathered.market["name"])
     if placed & gathered.local_assets:
-        return f"{gathered.market['name']} Mode put your {local} visuals first for this Short."
-    return (
-        f"No strong {local} visual matched these moments, so PeakSift used one from your "
-        "Global library."
+        return tr(
+            "{market} Mode put your {local} visuals first for this Short.", market=name, local=local
+        )
+    return tr(
+        "No strong {local} visual matched these moments, so PeakSift used one from your "
+        "Global library.",
+        local=local,
     )
 
 

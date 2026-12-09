@@ -16,6 +16,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from app.core.i18n import tr
 from app.services.copilot.context import CopilotContext, Target
 from app.services.copilot.contract import ProposedAction, clean_text
 from app.services.strategy import ANGLES, CATEGORY_ANGLE, CATEGORY_STYLE, STYLES, idea_card
@@ -99,7 +100,7 @@ def check_ideas(raw: Any, context: CopilotContext) -> list[IdeaCard]:
                 continue
             time = f"{start}–{end}"
             overlaps = any(min(e, _seconds(end)) - max(s, _seconds(start)) > 0 for s, e in made)
-            note = "Overlaps a clip you've already made." if overlaps else None
+            note = tr("Overlaps a clip you've already made.") if overlaps else None
             action = None
         if not title or time in seen:
             continue

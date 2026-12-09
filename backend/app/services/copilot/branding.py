@@ -26,6 +26,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.i18n import current_language, marked, tr, trn
 from app.models import BrandProfile, ClipEdit, PublishedContent, ShortTemplate, User
 from app.services.branding.template_config import BrollAmount, TemplateConfig
 
@@ -72,25 +73,29 @@ def _norm(text: str) -> str:
     return " ".join(re.findall(r"\w+", text.lower()))
 
 
+BROLL_WORDS = {
+    "none": marked("no B-roll"),
+    "light": marked("light B-roll"),
+    "recipe": marked("B-roll as the style suggests"),
+}
+
+
 def _words(config: TemplateConfig) -> str:
+    """A template's settings in creator words (shown in PeakSift's answers; preset names stay)."""
     parts = []
-    parts.append(
-        f"{LABEL[config.caption_preset.value] if config.caption_preset else 'the style’s'} captions"
-        if config.captions
-        else "no captions"
-    )
-    parts.append(
-        f"{LABEL[config.hook_style.value]} hook"
-        if config.hook and config.hook_style
-        else ("no hook" if not config.hook else "a hook")
-    )
-    parts.append(
-        {"none": "no B-roll", "light": "light B-roll", "recipe": "B-roll as the style suggests"}[
-            config.broll.value
-        ]
-    )
+    if not config.captions:
+        parts.append(tr("no captions"))
+    elif config.caption_preset:
+        parts.append(tr("{preset} captions", preset=LABEL[config.caption_preset.value]))
+    else:
+        parts.append(tr("the style’s captions"))
+    if config.hook and config.hook_style:
+        parts.append(tr("{style} hook", style=LABEL[config.hook_style.value]))
+    else:
+        parts.append(tr("no hook") if not config.hook else tr("a hook"))
+    parts.append(tr(BROLL_WORDS[config.broll.value]))
     if config.end_card:
-        parts.append(f"end card +{config.end_card_seconds:g}s")
+        parts.append(tr("end card +{seconds}s", seconds=f"{config.end_card_seconds:g}"))
     return ", ".join(parts)
 
 
@@ -99,11 +104,18 @@ def differences(edit_config: dict, template: TemplateConfig) -> list[str]:
     out: list[str] = []
     captions = edit_config.get("captions") or {}
     if template.captions != bool(captions.get("enabled")):
-        out.append("captions are " + ("off" if not captions.get("enabled") else "on") + " here")
+        out.append(
+            tr("captions are off here")
+            if not captions.get("enabled")
+            else tr("captions are on here")
+        )
     elif template.caption_preset and captions.get("style") != template.caption_preset.value:
         out.append(
-            f"captions are {_label(captions.get('style'))} "
-            f"here (template: {LABEL[template.caption_preset.value]})"
+            tr(
+                "captions are {style} here (template: {template})",
+                style=_label(captions.get("style")),
+                template=LABEL[template.caption_preset.value],
+            )
         )
     hook = edit_config.get("hook")
     if (
@@ -113,21 +125,28 @@ def differences(edit_config: dict, template: TemplateConfig) -> list[str]:
         and hook.get("style") != template.hook_style.value
     ):
         out.append(
-            f"the hook is {_label(hook.get('style'))} here "
-            f"(template: {LABEL[template.hook_style.value]})"
+            tr(
+                "the hook is {style} here (template: {template})",
+                style=_label(hook.get("style")),
+                template=LABEL[template.hook_style.value],
+            )
         )
     if template.hook and not hook:
-        out.append("there is no opening hook here")
+        out.append(tr("there is no opening hook here"))
     count = len((edit_config.get("visuals") or {}).get("elements") or [])
     if template.broll == BrollAmount.NONE and count:
         out.append(
-            f"{count} visual{'s' if count != 1 else ''} were added here (template: no B-roll)"
+            trn(
+                count,
+                "{n} visual was added here (template: no B-roll)",
+                "{n} visuals were added here (template: no B-roll)",
+            )
         )
     brand = edit_config.get("brand") or {}
     if template.end_card and not brand.get("end_card"):
-        out.append("there is no end card here")
+        out.append(tr("there is no end card here"))
     if not template.end_card and brand.get("end_card"):
-        out.append("this Short has an end card (template: none)")
+        out.append(tr("this Short has an end card (template: none)"))
     return out
 
 
@@ -147,7 +166,9 @@ def branding_view(db: Session, user: User, handles, target_factory, edit: ClipEd
     for template in templates:
         handle = handles.add(
             "template",
-            target_factory("template", template.id, f"Template: {template.name[:48]}", {}),
+            target_factory(
+                "template", template.id, tr("Template: {name}", name=template.name[:48]), {}
+            ),
         )
         listed.append(
             {
@@ -209,52 +230,85 @@ def branding_answer(view: dict, text: str, *, has_clip: bool) -> tuple[str, str]
         if not current.get("template"):
             return (
                 "brand_studio",
-                "This Short didn't start from a template, so there is nothing to compare it with.",
+                tr(
+                    "This Short didn't start from a template, so there is nothing to compare it "
+                    "with."
+                ),
             )
         name = current["template"]
         if current.get("template_version_now") is None:
-            return "brand_studio", (
-                f"This Short started from “{name}”, which has since been deleted. Shorts keep the "
-                "settings they were made with."
+            return "brand_studio", tr(
+                "This Short started from “{name}”, which has since been deleted. Shorts keep the "
+                "settings they were made with.",
+                name=name,
             )
         parts = []
         if current["template_version_now"] != current.get("made_with_version"):
             parts.append(
-                f"“{name}” changed after this Short was made (version "
-                f"{current.get('made_with_version')} → {current['template_version_now']}); Shorts "
-                "keep the settings they were made with."
+                tr(
+                    "“{name}” changed after this Short was made (version {made} → {now}); Shorts "
+                    "keep the settings they were made with.",
+                    name=name,
+                    made=current.get("made_with_version"),
+                    now=current["template_version_now"],
+                )
             )
         diffs = current.get("differences") or []
         if diffs:
-            parts.append("Compared with the template now: " + "; ".join(diffs) + ".")
+            separator = "\u00a0; " if current_language() == "fr" else "; "
+            parts.append(
+                tr(
+                    "Compared with the template now: {differences}.",
+                    differences=separator.join(diffs),
+                )
+            )
         if not parts:
             parts.append(
-                f"It matches your “{name}” template. Changes you make in the editor apply to this "
-                "Short only."
+                tr(
+                    "It matches your “{name}” template. Changes you make in the editor apply to "
+                    "this Short only.",
+                    name=name,
+                )
             )
         return "none", " ".join(parts)
     if TEMPLATE_IN_USE.search(text):
         if current and current.get("template"):
-            brand = f" with your “{current['brand']}” brand" if current.get("brand") else ""
-            return "none", f"This Short started from your “{current['template']}” template{brand}."
-        if default:
-            return f"template:{default['handle']}", (
-                f"Your default template is “{default['name']}” ({default['settings']}). New Shorts "
-                "start from it; you can change anything for each Short."
+            if current.get("brand"):
+                return "none", tr(
+                    "This Short started from your “{template}” template with your “{brand}” brand.",
+                    template=current["template"],
+                    brand=current["brand"],
+                )
+            return "none", tr(
+                "This Short started from your “{template}” template.", template=current["template"]
             )
-        return "brand_studio", (
+        if default:
+            return f"template:{default['handle']}", tr(
+                "Your default template is “{name}” ({settings}). New Shorts start from it; you can "
+                "change anything for each Short.",
+                name=default["name"],
+                settings=default["settings"],
+            )
+        return "brand_studio", tr(
             "You don't have a default template yet. Templates save how your Shorts are edited — "
             "create one in Brand Studio."
         )
     if DEFAULT_BRAND.search(text):
         brand = next((b for b in branding.get("brands") or [] if b["default"]), None)
         if brand:
-            logo = " with a logo" if brand["has_logo"] else " (no logo yet)"
-            return "brand_studio", f"Yes — your default brand is “{brand['name']}”{logo}."
+            if brand["has_logo"]:
+                return "brand_studio", tr(
+                    "Yes — your default brand is “{name}” with a logo.", name=brand["name"]
+                )
+            return "brand_studio", tr(
+                "Yes — your default brand is “{name}” (no logo yet).", name=brand["name"]
+            )
         return (
             "brand_studio",
-            "You don't have a brand yet. Create one in Brand Studio: colours, logo and an end "
-            "card.",
+            tr(
+                "You don't have a brand yet. Create one in Brand Studio: colours, logo and an end "
+                "card."
+            ),
         )
     if WHICH_FITS.search(text) and templates:
         clip = (view.get("current") or {}).get("clip") or {}
@@ -268,16 +322,18 @@ def branding_answer(view: dict, text: str, *, has_clip: bool) -> tuple[str, str]
         if found is None:
             return (
                 "brand_studio",
-                "I can't find a template with that name. Your templates are in Brand Studio.",
+                tr("I can't find a template with that name. Your templates are in Brand Studio."),
             )
         if has_clip:
-            return f"use:{found['handle']}", (
-                f"Here's Auto Edit with your “{found['name']}” template for this clip — you can "
-                "still change anything before rendering."
+            return f"use:{found['handle']}", tr(
+                "Here's Auto Edit with your “{name}” template for this clip — you can still "
+                "change anything before rendering.",
+                name=found["name"],
             )
-        return f"template:{found['handle']}", (
-            f"Open a clip’s Create a Short to use “{found['name']}”, or set it as your default so "
-            "every new Short starts from it."
+        return f"template:{found['handle']}", tr(
+            "Open a clip’s Create a Short to use “{name}”, or set it as your default so every "
+            "new Short starts from it.",
+            name=found["name"],
         )
     return None
 
@@ -290,26 +346,44 @@ def _which_fits(templates: list[dict], clip: dict, published: int) -> tuple[str,
     default = next((t for t in templates if t["default"]), None)
     chosen = matching[0] if matching else (default or templates[0])
     seconds = clip.get("seconds")
-    about = (
-        f"this is a {seconds:g}s {kind} moment"
-        if kind and isinstance(seconds, int | float)
-        else (f"this is a {kind} moment" if kind else "it's your default")
-    )
-    if matching:
-        reason = (
-            f"“{chosen['name']}” is a reasonable fit because {about} and it starts from the "
-            f"{style.title()} style."
+    timed = isinstance(seconds, int | float)
+    values = {
+        "name": chosen["name"],
+        "kind": tr(str(kind)) if kind else kind,
+        "seconds": f"{seconds:g}" if timed else "",
+        "style": style.title() if style else "",
+    }
+    if matching and timed:
+        reason = tr(
+            "“{name}” is a reasonable fit because this is a {seconds}s {kind} moment and it "
+            "starts from the {style} style.",
+            **values,
+        )
+    elif matching:
+        reason = tr(
+            "“{name}” is a reasonable fit because this is a {kind} moment and it starts from the "
+            "{style} style.",
+            **values,
+        )
+    elif chosen is default and kind and timed:
+        reason = tr(
+            "“{name}”, your default, is a reasonable start — none of your templates is made for "
+            "a {seconds}s {kind} moment.",
+            **values,
+        )
+    elif chosen is default and kind:
+        reason = tr(
+            "“{name}”, your default, is a reasonable start — none of your templates is made for "
+            "a {kind} moment.",
+            **values,
         )
     elif chosen is default:
-        reason = (
-            f"“{chosen['name']}”, your default, is a reasonable start — none of your templates "
-            f"is made for {about.replace('this is ', '')}."
-        )
+        reason = tr("“{name}”, your default, is a reasonable start.", **values)
     else:
-        reason = f"“{chosen['name']}” is a reasonable start."
-    history = (
-        " Your performance history isn't large enough to prefer one statistically."
-        if published < ENOUGH_HISTORY
-        else ""
-    )
-    return f"use:{chosen['handle']}", f"{reason} This is a suggestion, not a prediction.{history}"
+        reason = tr("“{name}” is a reasonable start.", **values)
+    answer = f"{reason} {tr('This is a suggestion, not a prediction.')}"
+    if published < ENOUGH_HISTORY:
+        answer += " " + tr(
+            "Your performance history isn't large enough to prefer one statistically."
+        )
+    return f"use:{chosen['handle']}", answer

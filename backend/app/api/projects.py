@@ -34,11 +34,16 @@ def _market_fields(market: str | None, language: str | None) -> dict:
     try:
         if market is not None:
             fields["market"] = markets.market(market).code
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Unknown market"
+        ) from None
+    try:
         if language is not None:
             fields["content_language"] = markets.content_language(language)
-    except ValueError as error:
+    except ValueError:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Unknown content language"
         ) from None
     return fields
 

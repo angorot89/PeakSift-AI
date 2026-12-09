@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { ApiError, errorMessage } from "@/lib/api";
 
-type ApiState<T> = { data: T | null; error: string | null; loading: boolean };
+// `status` is the failed request's HTTP status (0 without a response): decide on it, never on
+// the error's words, which follow the interface language.
+type ApiState<T> = { data: T | null; error: string | null; status: number | null; loading: boolean };
 
 /**
  * Load data from the API with loading/error state and a `reload()`.
@@ -13,19 +15,24 @@ type ApiState<T> = { data: T | null; error: string | null; loading: boolean };
  */
 export function useApi<T>(load: () => Promise<T>) {
   const { setUser } = useAuth();
-  const [state, setState] = useState<ApiState<T>>({ data: null, error: null, loading: true });
+  const [state, setState] = useState<ApiState<T>>({ data: null, error: null, status: null, loading: true });
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     load()
       .then((data) => {
-        if (!cancelled) setState({ data, error: null, loading: false });
+        if (!cancelled) setState({ data, error: null, status: null, loading: false });
       })
       .catch((err: unknown) => {
         if (cancelled) return;
         if (err instanceof ApiError && err.status === 401) setUser(null);
-        setState({ data: null, error: errorMessage(err), loading: false });
+        setState({
+          data: null,
+          error: errorMessage(err),
+          status: err instanceof ApiError ? err.status : null,
+          loading: false,
+        });
       });
     return () => {
       cancelled = true;
@@ -33,7 +40,7 @@ export function useApi<T>(load: () => Promise<T>) {
   }, [load, version, setUser]);
 
   const reload = useCallback(() => {
-    setState((previous) => ({ ...previous, loading: true, error: null }));
+    setState((previous) => ({ ...previous, loading: true, error: null, status: null }));
     setVersion((v) => v + 1);
   }, []);
 

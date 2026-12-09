@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
+from app.core.i18n import tr
+
 if TYPE_CHECKING:  # config imports this module; the renderers are imported when drawing
     from app.services.clip_edit.safe_area import SafeArea
 
@@ -48,14 +50,14 @@ ALIGNMENT = {  # ASS numpad alignment
 def clean_handle(value: Any) -> str:
     """``@My.Channel`` → ``My.Channel``; refused unless it looks like a handle."""
     if not isinstance(value, str):
-        raise ValueError("The handle must be text")
+        raise ValueError(tr("The handle must be text"))
     handle = value.strip().removeprefix("@").strip()
     if not handle:
-        raise ValueError("Type your handle")
+        raise ValueError(tr("Type your handle"))
     if len(handle) > MAX_HANDLE_CHARS:
-        raise ValueError(f"A handle has at most {MAX_HANDLE_CHARS} characters")
+        raise ValueError(tr("A handle has at most {n} characters", n=MAX_HANDLE_CHARS))
     if not _HANDLE.match(handle):
-        raise ValueError("A handle has only letters, digits, dots, dashes and underscores")
+        raise ValueError(tr("A handle has only letters, digits, dots, dashes and underscores"))
     return handle
 
 
@@ -72,12 +74,12 @@ class HandleConfig:
         if isinstance(value, HandleConfig):
             return value
         if not isinstance(value, dict):
-            raise ValueError("The handle tag must be an object")
+            raise ValueError(tr("The handle tag must be an object"))
         try:
             corner = HandleCorner(value.get("corner") or HandleCorner.TOP_LEFT)
             timing = HandleTiming(value.get("timing") or HandleTiming.OPENING)
         except ValueError:
-            raise ValueError("Unknown handle tag option") from None
+            raise ValueError(tr("Unknown handle tag option")) from None
         return cls(clean_handle(value.get("text")), corner, timing)
 
     @classmethod
@@ -85,7 +87,7 @@ class HandleConfig:
         if snapshot is None:
             return None
         if not isinstance(snapshot, dict) or snapshot.get("version") != HANDLE_VERSION:
-            raise ValueError("Unsupported handle tag version")
+            raise ValueError(tr("Unsupported handle tag version"))
         return cls.create(snapshot)
 
     def snapshot(self) -> dict[str, Any]:

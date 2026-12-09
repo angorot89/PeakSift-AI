@@ -15,6 +15,7 @@ import {
 } from "@/lib/i18n/locales";
 import type { Messages } from "@/lib/i18n/messages";
 import { updateInterfaceLanguage } from "@/lib/i18n/preference";
+import { setRequestLanguage } from "@/lib/i18n/request-language";
 
 // English ships with the app; other catalogs are their own chunks, loaded only when chosen.
 const CATALOGS: Record<Exclude<Locale, "en">, () => Promise<Messages>> = {
@@ -83,8 +84,10 @@ export function I18nProvider({ children, loading = null }: { children: ReactNode
   );
 
   if (!messages) return <>{loading}</>;
-  // Formatting follows the language being rendered (a module setting read at call time).
+  // Formatting and the API's own words follow the language being rendered (module settings
+  // read at call time).
   setFormatLocale(INTL_LOCALE[locale]);
+  setRequestLanguage(locale);
   return <I18nContext.Provider value={{ locale, messages, setLocale }}>{children}</I18nContext.Provider>;
 }
 

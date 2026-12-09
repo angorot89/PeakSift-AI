@@ -13,6 +13,8 @@ never makes captions unreadable.
 
 import re
 
+from app.core.i18n import tr
+
 _HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 TEXT_CONTRAST = 4.5  # WCAG AA for normal text
 
@@ -20,7 +22,7 @@ TEXT_CONTRAST = 4.5  # WCAG AA for normal text
 def normalize_color(value: object) -> str:
     """``#RRGGBB`` uppercase, or ValueError."""
     if not isinstance(value, str) or not _HEX.fullmatch(value.strip()):
-        raise ValueError("Colours are hex values like #FF3A72")
+        raise ValueError(tr("Colours are hex values like #FF3A72"))
     digits = value.strip()[1:]
     if len(digits) == 3:
         digits = "".join(d * 2 for d in digits)

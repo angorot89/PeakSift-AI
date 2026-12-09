@@ -31,6 +31,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+from app.core.i18n import marked, tr
 from app.services.branding.colors import (
     emphasis_readable,
     normalize_color,
@@ -76,10 +77,12 @@ def _text(value: object, maximum: int, name: str, *, required: bool) -> str | No
     text = " ".join(str(value or "").split())
     if not text:
         if required:
-            raise ValueError(f"The {name} is missing")
+            raise ValueError(tr("The {name} is missing", name=tr(name)))
         return None
     if len(text) > maximum:
-        raise ValueError(f"The {name} can be at most {maximum} characters")
+        raise ValueError(
+            tr("The {name} can be at most {maximum} characters", name=tr(name), maximum=maximum)
+        )
     return text
 
 
@@ -119,15 +122,15 @@ class BrandConfig:
         if not data:
             return None
         if not isinstance(data, dict):
-            raise ValueError("The brand settings are not valid")
-        name = _text(data.get("name"), NAME_MAX, "brand name", required=True)
+            raise ValueError(tr("The brand settings are not valid"))
+        name = _text(data.get("name"), NAME_MAX, marked("brand name"), required=True)
         logo = None
         if data.get("logo"):
             raw = data["logo"]
             try:
                 asset = str(uuid.UUID(str(raw.get("asset_id"))))
             except (TypeError, ValueError, AttributeError):
-                raise ValueError("The logo must be one of your images") from None
+                raise ValueError(tr("The logo must be one of your images")) from None
             logo = BrandLogo(asset, LogoCorner(raw.get("corner")), LogoSize(raw.get("size")))
         emphasis = data.get("caption_emphasis")
         emphasis = normalize_color(emphasis) if emphasis else None
@@ -146,11 +149,11 @@ class BrandConfig:
                 or not isinstance(seconds, int | float)
                 or not END_CARD_SECONDS[0] <= seconds <= END_CARD_SECONDS[1]
             ):
-                raise ValueError("The end card lasts 1 to 3 seconds")
+                raise ValueError(tr("The end card lasts 1 to 3 seconds"))
             card = EndCard(
                 round(float(seconds), 1),
                 normalize_color(raw.get("background")),
-                _text(raw.get("text"), END_CARD_TEXT_MAX, "end-card line", required=False),
+                _text(raw.get("text"), END_CARD_TEXT_MAX, marked("end-card line"), required=False),
                 bool(raw.get("show_logo")) and logo is not None,
             )
         config = cls(name, logo, emphasis, accent, card)
@@ -182,7 +185,7 @@ class BrandConfig:
         if snapshot is None:
             return None
         if not isinstance(snapshot, dict) or snapshot.get("version") != BRAND_VERSION:
-            raise ValueError("Unsupported brand settings version")
+            raise ValueError(tr("Unsupported brand settings version"))
         return cls.create(snapshot)
 
     def without(self, *, emphasis: bool = False, accent: bool = False) -> "BrandConfig | None":

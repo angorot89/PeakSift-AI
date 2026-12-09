@@ -19,12 +19,13 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.i18n import marked, tr_for
 from app.models import EmailVerificationToken, User
 from app.services.mail import MailFailed, MailUnavailable, send_mail
 
 logger = logging.getLogger(__name__)
 
-SUBJECT = "Confirm your email for PeakSift"
+SUBJECT = marked("Confirm your email for PeakSift")
 
 
 def _digest(secret: str) -> str:
@@ -35,13 +36,19 @@ def verification_link(settings: Settings, secret: str) -> str:
     return f"{settings.frontend_url.rstrip('/')}/verify-email#token={secret}"
 
 
-def message_text(settings: Settings, link: str) -> str:
+def message_text(settings: Settings, link: str, language: str | None = None) -> str:
+    """The email's text in ``language`` (the account's interface language; English if None)."""
     return (
-        "Welcome to PeakSift.\n\n"
-        f"Confirm that this is your email address (the link works for "
-        f"{settings.email_verification_hours} hours):\n\n"
-        f"{link}\n\n"
-        "If you didn't create a PeakSift account, ignore this email.\n"
+        tr_for(language, "Welcome to PeakSift.")
+        + "\n\n"
+        + tr_for(
+            language,
+            "Confirm that this is your email address (the link works for {hours} hours):",
+            hours=settings.email_verification_hours,
+        )
+        + f"\n\n{link}\n\n"
+        + tr_for(language, "If you didn't create a PeakSift account, ignore this email.")
+        + "\n"
     )
 
 
@@ -61,11 +68,17 @@ def issue(db: Session, settings: Settings, user: User, *, now: datetime | None =
     return secret
 
 
-def send(settings: Settings, email: str, secret: str) -> None:
-    """Email the link (runs after the response). Failures are logged by type, never raised."""
+def send(settings: Settings, email: str, secret: str, language: str | None = None) -> None:
+    """Email the link (runs after the response) in ``language``, the account's interface
+    language. Failures are logged by type, never raised."""
     link = verification_link(settings, secret)
     try:
-        send_mail(settings, email, SUBJECT, message_text(settings, link))
+        send_mail(
+            settings,
+            email,
+            tr_for(language, SUBJECT),
+            message_text(settings, link, language),
+        )
         logger.info("Email confirmation handed to the mail server")
     except (MailUnavailable, MailFailed) as error:
         logger.warning("Email confirmation not sent: %s", type(error).__name__)

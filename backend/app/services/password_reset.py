@@ -23,13 +23,14 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.i18n import marked, tr_for
 from app.core.security import hash_password
 from app.models import PasswordResetToken, User
 from app.services.mail import MailFailed, MailUnavailable, send_mail
 
 logger = logging.getLogger(__name__)
 
-SUBJECT = "Reset your PeakSift password"
+SUBJECT = marked("Reset your PeakSift password")
 
 
 def _digest(secret: str) -> str:
@@ -40,14 +41,25 @@ def reset_link(settings: Settings, secret: str) -> str:
     return f"{settings.frontend_url.rstrip('/')}/reset-password#token={secret}"
 
 
-def message_text(settings: Settings, link: str) -> str:
+def message_text(settings: Settings, link: str, language: str | None = None) -> str:
+    """The email's text in ``language`` (the account's interface language; English if None)."""
     return (
-        "Someone asked to reset the password of your PeakSift account.\n\n"
-        f"Choose a new password here (the link works once, for {settings.password_reset_minutes}"
-        " minutes):\n\n"
-        f"{link}\n\n"
-        "If it wasn't you, ignore this email: your password stays the same.\n"
+        tr_for(language, "Someone asked to reset the password of your PeakSift account.")
+        + "\n\n"
+        + tr_for(
+            language,
+            "Choose a new password here (the link works once, for {minutes} minutes):",
+            minutes=settings.password_reset_minutes,
+        )
+        + f"\n\n{link}\n\n"
+        + tr_for(language, "If it wasn't you, ignore this email: your password stays the same.")
+        + "\n"
     )
+
+
+def account_language(db: Session, email: str) -> str | None:
+    """The interface language of the account with ``email`` (its reset email is written in it)."""
+    return db.scalar(select(User.interface_language).where(User.email == email))
 
 
 def request(
@@ -72,10 +84,17 @@ def request(
     return secret
 
 
-def send(settings: Settings, email: str, secret: str) -> None:
-    """Email the link (runs after the response). Failures are logged by type, never raised."""
+def send(settings: Settings, email: str, secret: str, language: str | None = None) -> None:
+    """Email the link (runs after the response) in ``language``, the account's interface
+    language. Failures are logged by type, never raised."""
+    link = reset_link(settings, secret)
     try:
-        send_mail(settings, email, SUBJECT, message_text(settings, reset_link(settings, secret)))
+        send_mail(
+            settings,
+            email,
+            tr_for(language, SUBJECT),
+            message_text(settings, link, language),
+        )
         logger.info("Password reset email handed to the mail server")
     except (MailUnavailable, MailFailed) as error:
         logger.warning("Password reset email not sent: %s", type(error).__name__)

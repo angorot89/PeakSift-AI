@@ -42,6 +42,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.i18n import current_language, marked, normalize, tr_for
 from app.models import CreatorInsight, InsightSet, InsightSetStatus
 from app.services.performance import normalization, summary
 
@@ -64,27 +65,55 @@ METRICS = ("engaged_views", "average_view_percentage")
 
 # feature → value → how the statement names the shorts that have it.
 PHRASES: dict[str, dict[str, str]] = {
-    "made_with": {"auto_edit": "made with Auto Edit", "editor": "edited by hand in the editor"},
-    "captions": {"on": "with captions", "off": "without captions"},
-    "hook": {"with_hook": "with an opening hook", "no_hook": "without an opening hook"},
-    "visuals": {"with_visuals": "with added B-roll or overlays",
-                "no_visuals": "without added visuals"},
-    "music": {"with_music": "with background music", "no_music": "without background music"},
-    "length": {"under_20s": "under 20 seconds long", "20_to_40s": "20–40 seconds long",
-               "over_40s": "over 40 seconds long"},
+    "made_with": {"auto_edit": marked("made with Auto Edit"),
+                  "editor": marked("edited by hand in the editor")},
+    "captions": {"on": marked("with captions"), "off": marked("without captions")},
+    "hook": {"with_hook": marked("with an opening hook"),
+             "no_hook": marked("without an opening hook")},
+    "visuals": {"with_visuals": marked("with added B-roll or overlays"),
+                "no_visuals": marked("without added visuals")},
+    "music": {"with_music": marked("with background music"),
+              "no_music": marked("without background music")},
+    "length": {"under_20s": marked("under 20 seconds long"),
+               "20_to_40s": marked("20–40 seconds long"),
+               "over_40s": marked("over 40 seconds long")},
 }  # fmt: skip
+# Features named by their value (a recipe, layout, caption style or clip category key).
+NAMED_PHRASES: dict[str, str] = {
+    "recipe": marked("made with the “{name}” recipe"),
+    "layout": marked("framed with “{name}”"),
+    "caption_style": marked("with “{name}” captions"),
+    "clip_category": marked("from “{name}” clip candidates"),
+}
+# (metric, direction) → the statement's fixed template: observational, never causal.
+STATEMENTS: dict[tuple[str, str], str] = {
+    ("engaged_views", "higher"): marked(
+        "In your recent uploads, shorts {who} have tended to get more engaged views in their "
+        "first week: median {group} vs {comparison} for your other shorts ({group_n} vs "
+        "{comparison_n} shorts)."
+    ),
+    ("engaged_views", "lower"): marked(
+        "In your recent uploads, shorts {who} have tended to get fewer engaged views in their "
+        "first week: median {group} vs {comparison} for your other shorts ({group_n} vs "
+        "{comparison_n} shorts)."
+    ),
+    ("average_view_percentage", "higher"): marked(
+        "In your recent uploads, shorts {who} have tended to be watched for a larger share of "
+        "their length in their first week: median {group} vs {comparison} for your other shorts "
+        "({group_n} vs {comparison_n} shorts)."
+    ),
+    ("average_view_percentage", "lower"): marked(
+        "In your recent uploads, shorts {who} have tended to be watched for a smaller share of "
+        "their length in their first week: median {group} vs {comparison} for your other shorts "
+        "({group_n} vs {comparison_n} shorts)."
+    ),
+}
 
 
-def _phrase(feature: str, value: str) -> str:
+def _phrase(feature: str, value: str, language: str) -> str:
     if feature in PHRASES:
-        return PHRASES[feature][value]
-    readable = value.replace("_", " ")
-    return {
-        "recipe": f"made with the “{readable}” recipe",
-        "layout": f"framed with “{readable}”",
-        "caption_style": f"with “{readable}” captions",
-        "clip_category": f"from “{readable}” clip candidates",
-    }[feature]
+        return tr_for(language, PHRASES[feature][value])
+    return tr_for(language, NAMED_PHRASES[feature], name=value.replace("_", " "))
 
 
 def features(provenance: dict, duration_seconds: float | None) -> dict[str, str]:
@@ -168,28 +197,57 @@ def _holds(group_median: float, comparison_median: float, higher: bool) -> bool:
     return abs(effect) >= MIN_EFFECT and (effect > 0) == higher
 
 
-def _fmt(metric: str, value: float) -> str:
+def _fmt(metric: str, value: float, language: str = "en") -> str:
+    french = normalize(language) == "fr"
     if metric == "average_view_percentage":
-        return f"{value:.0f}%"
-    return f"{value:,.0f}"
+        return f"{value:.0f}\u00a0%" if french else f"{value:.0f}%"
+    figure = f"{value:,.0f}"
+    return figure.replace(",", "\u202f") if french else figure
+
+
+def statement_for(
+    feature: str,
+    value: str,
+    metric: str,
+    direction: str,
+    group_median: float,
+    comparison_median: float,
+    group_size: int,
+    comparison_size: int,
+    language: str | None = None,
+) -> str:
+    """A pattern's fixed sentence in ``language`` (the request's when None)."""
+    language = normalize(language or current_language())
+    return tr_for(
+        language,
+        STATEMENTS[(metric, "higher" if direction == "higher" else "lower")],
+        who=_phrase(feature, value, language),
+        group=_fmt(metric, group_median, language),
+        comparison=_fmt(metric, comparison_median, language),
+        group_n=group_size,
+        comparison_n=comparison_size,
+    )
+
+
+def statement(insight: CreatorInsight) -> str:
+    """A stored insight's sentence in the request's language: in English, the ``statement``
+    column as written when it was found; in another language, rebuilt from its stored figures."""
+    if normalize(current_language()) == "en":
+        return insight.statement
+    return statement_for(
+        insight.feature, insight.value, insight.metric, insight.direction,
+        insight.group_median, insight.comparison_median,
+        insight.group_size, insight.comparison_size,
+    )  # fmt: skip
 
 
 def _statement(finding: Finding) -> str:
-    who = _phrase(finding.feature, finding.value)
-    if finding.metric == "engaged_views":
-        what = "more" if finding.direction == "higher" else "fewer"
-        tendency = f"have tended to get {what} engaged views in their first week"
-    else:
-        what = "larger" if finding.direction == "higher" else "smaller"
-        tendency = (
-            f"have tended to be watched for a {what} share of their length in their first week"
-        )
-    return (
-        f"In your recent uploads, shorts {who} {tendency}: median "
-        f"{_fmt(finding.metric, finding.group_median)} vs "
-        f"{_fmt(finding.metric, finding.comparison_median)} for your other shorts "
-        f"({len(finding.group)} vs {len(finding.comparison)} shorts)."
-    )
+    # Stored with the insight in English, whatever the language of the request computing it.
+    return statement_for(
+        finding.feature, finding.value, finding.metric, finding.direction,
+        finding.group_median, finding.comparison_median,
+        len(finding.group), len(finding.comparison), language="en",
+    )  # fmt: skip
 
 
 # --- the significance test ---------------------------------------------------------------------

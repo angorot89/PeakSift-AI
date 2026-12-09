@@ -29,6 +29,7 @@ named in the explanation.
 It is a sensible first draft, not a feature demo.
 """
 
+from app.core.i18n import marked, tr
 from app.services.auto_edit.contract import (
     AutoEditContext,
     AutoEditProposal,
@@ -50,19 +51,25 @@ def _layout(context: AutoEditContext) -> tuple[str, str]:
     caps = context.capabilities
     allowed = context.recipe.get("smart_reframe_confidence") or ()
     if caps.smart_reframe and caps.reframe_confidence in allowed:
-        return "smart_reframe", "Smart Reframe follows the speaker; framing confidence is good."
+        return "smart_reframe", tr("Smart Reframe follows the speaker; framing confidence is good.")
     if geometry_layout(context.source_orientation) == "center_crop":
-        return "center_crop", "The source is already close to vertical, so it fills the frame."
+        return "center_crop", tr("The source is already close to vertical, so it fills the frame.")
     reason = (
-        "Framing confidence was too low for Smart Reframe, so the whole frame is kept."
+        tr("Framing confidence was too low for Smart Reframe, so the whole frame is kept.")
         if caps.smart_reframe
-        else "Blur background keeps the whole landscape frame, so no one is cut off."
+        else tr("Blur background keeps the whole landscape frame, so no one is cut off.")
     )
     return "blur_background", reason
 
 
+EVIDENCE = {"limited": marked("limited evidence"), "moderate": marked("moderate evidence")}
+
+
 def _evidence(hint: dict) -> str:
-    return f"{hint['confidence']} evidence"
+    confidence = hint["confidence"]
+    if confidence in EVIDENCE:
+        return tr(EVIDENCE[confidence])
+    return tr("{confidence} evidence", confidence=confidence)
 
 
 def _hook(context: AutoEditContext) -> tuple[dict, str]:
@@ -74,36 +81,38 @@ def _hook(context: AutoEditContext) -> tuple[dict, str]:
     if without is not None and recipe.get("hook_allowed"):
         return (
             {"enabled": False, "text": "", "style": style, "duration_seconds": seconds},
-            "No opening hook: your shorts without one have tended to do better "
-            f"({_evidence(without)}).",
+            tr(
+                "No opening hook: your shorts without one have tended to do better ({evidence}).",
+                evidence=_evidence(without),
+            ),
         )
     if not recipe.get("hook_allowed") or not context.capabilities.text_overlays:
         return (
             {"enabled": False, "text": "", "style": style, "duration_seconds": seconds},
-            "No opening hook for this recipe.",
+            tr("No opening hook for this recipe."),
         )
     if not text or len(text) > MAX_HOOK_CHARS:
         return (
             {"enabled": False, "text": "", "style": style, "duration_seconds": seconds},
-            "No concise hook was available for this clip, so none was added.",
+            tr("No concise hook was available for this clip, so none was added."),
         )
     return (
         {"enabled": True, "text": text, "style": style, "duration_seconds": seconds},
-        "Uses the clip's own hook from the moment selection.",
+        tr("Uses the clip's own hook from the moment selection."),
     )
 
 
 def _visuals(context: AutoEditContext) -> tuple[list[dict], str]:
     recipe = context.recipe
     if not context.capabilities.visuals or "cutaway" not in recipe.get("visual_modes", ()):
-        return [], "No visuals for this recipe."
+        return [], tr("No visuals for this recipe.")
     if not recipe.get("max_visuals"):
-        return [], "No visuals for this recipe."
+        return [], tr("No visuals for this recipe.")
     without = favours(context.performance_hints, "visuals", "no_visuals")
     if without is not None:
-        return [], (
-            "No cutaway: your shorts without added visuals have tended to do better "
-            f"({_evidence(without)})."
+        return [], tr(
+            "No cutaway: your shorts without added visuals have tended to do better ({evidence}).",
+            evidence=_evidence(without),
         )
     assets = {asset.handle: asset for asset in context.visual_assets}
     for option in context.broll:
@@ -117,11 +126,14 @@ def _visuals(context: AutoEditContext) -> tuple[list[dict], str]:
                 continue
             return (
                 [{"suggestion": option.handle, "asset": handle, "mode": "cutaway"}],
-                f"One cutaway where a project visual strongly matches “{option.query}”.",
+                tr(
+                    "One cutaway where a project visual strongly matches “{query}”.",
+                    query=option.query,
+                ),
             )
     if context.broll:
-        return [], "No project visual strongly matched a B-roll suggestion, so none was added."
-    return [], "There were no B-roll suggestions for this clip."
+        return [], tr("No project visual strongly matched a B-roll suggestion, so none was added.")
+    return [], tr("There were no B-roll suggestions for this clip.")
 
 
 def _audio(context: AutoEditContext) -> tuple[dict, str]:
@@ -132,12 +144,12 @@ def _audio(context: AutoEditContext) -> tuple[dict, str]:
         return (
             {"use_music": True, "music_level": levels[0], "ducking": ducking,
              "transition_sounds": False},
-            "Your chosen music stays low under the voice, ducked while you speak.",
+            tr("Your chosen music stays low under the voice, ducked while you speak."),
         )  # fmt: skip
     note = (
-        "Original audio, normalized. Music for this recipe is off."
+        tr("Original audio, normalized. Music for this recipe is off.")
         if context.music is not None
-        else "Original audio, normalized. No music was chosen."
+        else tr("Original audio, normalized. No music was chosen.")
     )
     return (
         {"use_music": False, "music_level": levels[0] if levels else "quiet", "ducking": ducking,
@@ -166,17 +178,19 @@ class FallbackAutoEditPlanner:
         layout, layout_reason = _layout(context)
         captions_on = caps.text_overlays and (caps.word_timing or caps.phrase_timing)
         captions_reason = (
-            "Captions follow each spoken word."
+            tr("Captions follow each spoken word.")
             if captions_on and caps.word_timing
-            else "Captions follow the transcript phrases."
+            else tr("Captions follow the transcript phrases.")
             if captions_on
-            else "No captions: this clip has no transcript timing yet."
+            else tr("No captions: this clip has no transcript timing yet.")
         )
         preset, preset_hint = _caption_preset(context)
         if captions_on and preset_hint is not None:
-            captions_reason += (
-                f" The “{preset}” style is one your shorts have tended to do better with "
-                f"({_evidence(preset_hint)})."
+            captions_reason += " " + tr(
+                "The “{preset}” style is one your shorts have tended to do better with "
+                "({evidence}).",
+                preset=preset,
+                evidence=_evidence(preset_hint),
             )
         hook, hook_reason = _hook(context)
         visuals, visual_reason = _visuals(context)

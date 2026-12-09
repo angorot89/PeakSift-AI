@@ -23,6 +23,7 @@ from app.api.media_streaming import object_present, stream_object
 from app.api.storage_allowance import has_room
 from app.api.videos import OwnedProject
 from app.core.config import get_settings
+from app.core.i18n import tr, trn
 from app.core.rate_limit import per_user
 from app.models import VisualAsset, VisualAssetKind
 from app.schemas.project import MediaDeletionRead
@@ -304,15 +305,21 @@ def delete_visual(asset: OwnedVisual, db: DbSession, storage: Storage) -> MediaD
     if users:
         raise HTTPException(
             status_code=http_status.HTTP_409_CONFLICT,
-            detail=f"This visual is used by {users} edit{'s' if users != 1 else ''}; "
-            "delete those edits first",
+            detail=trn(
+                users,
+                "This visual is used by {n} edit; delete that edit first",
+                "This visual is used by {n} edits; delete those edits first",
+            ),
         )
     brands = brands_using_logo(db, asset)
     if brands:
         raise HTTPException(
             status_code=http_status.HTTP_409_CONFLICT,
-            detail=f"This image is the logo of your brand “{brands[0]}”; choose another logo "
-            "in Brand Studio first",
+            detail=tr(
+                "This image is the logo of your brand “{brand}”; choose another logo in "
+                "Brand Studio first",
+                brand=brands[0],
+            ),
         )
     report = delete_visual_asset(db, storage, asset)
     return MediaDeletionRead(

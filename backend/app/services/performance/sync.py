@@ -40,6 +40,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import ObjectDeletedError
 
 from app.core.config import Settings, get_settings
+from app.core.i18n import marked
 from app.models import (
     ACTIVE_SYNC_STATUSES,
     AnalyticsSync,
@@ -82,14 +83,14 @@ MISSING_RECHECK = timedelta(hours=24)
 BACKFILL_START_LIMIT = 20
 
 MESSAGES = {
-    "stalled": "The metrics refresh stopped responding; it will run again",
-    "not_connected": "Connect YouTube to see metrics",
-    "reconnect_required": "YouTube needs you to reconnect your account",
-    "analytics_not_connected": "Analytics access is not connected",
-    "token_unreadable": "YouTube needs you to reconnect your account",
-    "queue_unavailable": "The metrics refresh could not start; it will run again",
-    "time_limit": "The metrics refresh took too long; it will run again",
-    "internal_error": "Unexpected error while refreshing metrics; it will run again",
+    "stalled": marked("The metrics refresh stopped responding; it will run again"),
+    "not_connected": marked("Connect YouTube to see metrics"),
+    "reconnect_required": marked("YouTube needs you to reconnect your account"),
+    "analytics_not_connected": marked("Analytics access is not connected"),
+    "token_unreadable": marked("YouTube needs you to reconnect your account"),
+    "queue_unavailable": marked("The metrics refresh could not start; it will run again"),
+    "time_limit": marked("The metrics refresh took too long; it will run again"),
+    "internal_error": marked("Unexpected error while refreshing metrics; it will run again"),
 }
 
 # Failures worth retrying on their own later (with a backoff); others wait for the creator.

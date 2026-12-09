@@ -1,4 +1,5 @@
 import { API_URL, ApiError, apiFetch, messageFrom } from "@/lib/api";
+import { requestLanguage } from "@/lib/i18n/request-language";
 import type { Project } from "@/lib/projects";
 
 export type VideoStatus = "uploaded" | "processing_metadata" | "ready" | "failed";
@@ -51,6 +52,7 @@ function postForm<T>(path: string, form: FormData, onProgress?: (percent: number
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `${API_URL}${path}`);
     xhr.withCredentials = true;
+    xhr.setRequestHeader("Accept-Language", requestLanguage());
     xhr.responseType = "json";
 
     xhr.upload.onprogress = (event) => {

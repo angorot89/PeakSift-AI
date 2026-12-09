@@ -12,6 +12,7 @@ from sqlalchemy import select
 from app.api.deps import CurrentUser, DbSession, Storage
 from app.api.media_streaming import stream_object
 from app.core.config import get_settings
+from app.core.i18n import marked
 from app.core.rate_limit import per_user
 from app.models import ACTIVE_EXPORT_STATUSES, DataExport, DataExportStatus
 from app.schemas.data_export import DataExportRead
@@ -63,7 +64,7 @@ def start_export(current_user: CurrentUser, db: DbSession, response: Response) -
         return _read(current)
     if current and current.status in ACTIVE_EXPORT_STATUSES:  # stalled: let it go
         current.status = DataExportStatus.FAILED
-        current.error_message = "This archive took too long and was stopped."
+        current.error_message = marked("This archive took too long and was stopped.")
         current.celery_task_id = None
     export = DataExport(user_id=current_user.id, celery_task_id=new_task_id())
     db.add(export)
@@ -72,7 +73,7 @@ def start_export(current_user: CurrentUser, db: DbSession, response: Response) -
         enqueue_data_export(export.id, task_id=export.celery_task_id)
     except JobQueueUnavailable:
         export.status = DataExportStatus.FAILED
-        export.error_message = "PeakSift is busy. Try again in a few minutes."
+        export.error_message = marked("PeakSift is busy. Try again in a few minutes.")
         db.commit()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

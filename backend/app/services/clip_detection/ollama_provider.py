@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 
 from app.core.config import Settings
+from app.core.i18n import marked, tr
 from app.services.clip_detection.contract import (
     ClipAnalysisRequest,
     ClipAnalysisResult,
@@ -29,7 +30,7 @@ from app.services.clip_detection.prompt import SYSTEM_PROMPT, user_prompt
 
 logger = logging.getLogger(__name__)
 
-UNREACHABLE = "The local inference server is not reachable"
+UNREACHABLE = marked("The local inference server is not reachable")
 TIMED_OUT = "The local inference server did not answer in time"
 
 
@@ -64,17 +65,21 @@ class OllamaClipProvider:
             response.raise_for_status()
             installed = [m.get("name", "") for m in response.json().get("models", [])]
         except (httpx.ConnectError, httpx.TimeoutException):
-            return ProviderDiagnostics(available=False, detail=UNREACHABLE)
+            return ProviderDiagnostics(available=False, detail=tr(UNREACHABLE))
         except (httpx.HTTPError, ValueError, AttributeError):
             return ProviderDiagnostics(
-                available=False, detail="The local inference server returned an unexpected answer"
+                available=False,
+                detail=tr("The local inference server returned an unexpected answer"),
             )
         if not any(_same_model(name, self.model) for name in installed):
             return ProviderDiagnostics(
                 available=False,
-                detail=f"Model '{self.model}' is not installed on the local inference server",
+                detail=tr(
+                    "Model '{model}' is not installed on the local inference server",
+                    model=self.model,
+                ),
             )
-        return ProviderDiagnostics(available=True, detail="ready")
+        return ProviderDiagnostics(available=True, detail=tr("ready"))
 
     # --- analysis ---------------------------------------------------------------------------
 

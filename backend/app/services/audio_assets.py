@@ -29,6 +29,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.core.i18n import marked, tr, trn
 from app.models import AudioAsset, AudioAssetKind, Project
 from app.services.ffprobe import ProbeError, run_ffprobe
 from app.services.storage import FileTooLarge, StorageProvider, copy_limited
@@ -79,12 +80,16 @@ def validate_audio_upload(filename: str | None, content_type: str | None) -> tup
     extension = PurePosixPath(safe_name).suffix.lower()
     if extension not in ALLOWED_AUDIO_TYPES:
         raise UploadValidationError(
-            415, f"Unsupported audio type. Use one of: {', '.join(ACCEPTED_EXTENSIONS)}"
+            415,
+            tr(
+                "Unsupported audio type. Use one of: {types}",
+                types=", ".join(ACCEPTED_EXTENSIONS),
+            ),
         )
     declared = (content_type or "").split(";", 1)[0].strip().lower()
     accepted = ALLOWED_AUDIO_TYPES[extension][1]
     if declared not in accepted and declared not in GENERIC_CONTENT_TYPES:
-        raise UploadValidationError(415, "The file's content type does not match its extension")
+        raise UploadValidationError(415, tr("The file's content type does not match its extension"))
     return safe_name, extension, accepted[0]
 
 
@@ -114,21 +119,21 @@ def parse_audio_probe(data: dict[str, Any], extension: str) -> AudioProbe:
     format_names = str(container.get("format_name") or "").split(",")
     family = ALLOWED_AUDIO_TYPES[extension][0]
     if family not in format_names:
-        raise UploadValidationError(415, "The file's contents do not match its extension")
+        raise UploadValidationError(415, tr("The file's contents do not match its extension"))
     pictures = {id(s) for s in streams if (s.get("disposition") or {}).get("attached_pic") == 1}
     if any(s.get("codec_type") == "video" and id(s) not in pictures for s in streams):
-        raise UploadValidationError(415, "This file contains video. Upload an audio file")
+        raise UploadValidationError(415, tr("This file contains video. Upload an audio file"))
     audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
     if audio is None:
-        raise UploadValidationError(415, "The file does not contain an audio stream")
+        raise UploadValidationError(415, tr("The file does not contain an audio stream"))
     codec = str(audio.get("codec_name") or "")
     if codec not in ALLOWED_CODECS and not codec.startswith("pcm_"):
-        raise UploadValidationError(415, "This audio codec is not supported")
+        raise UploadValidationError(415, tr("This audio codec is not supported"))
     duration = _positive_float(container.get("duration")) or _positive_float(audio.get("duration"))
     sample_rate = _positive_int(audio.get("sample_rate"))
     channels = _positive_int(audio.get("channels"))
     if duration is None or sample_rate is None or channels is None:
-        raise UploadValidationError(422, "The audio could not be read (no duration or format)")
+        raise UploadValidationError(422, tr("The audio could not be read (no duration or format)"))
     return AudioProbe(
         container=family,
         codec=codec[:64],
@@ -145,9 +150,9 @@ def probe_audio_asset(path: Path, extension: str, *, ffprobe_path: str) -> Audio
         raw = run_ffprobe(path, ffprobe_path=ffprobe_path)
         data = json.loads(raw)
     except (ProbeError, ValueError):
-        raise UploadValidationError(422, "The audio file could not be read") from None
+        raise UploadValidationError(422, tr("The audio file could not be read")) from None
     if not isinstance(data, dict):
-        raise UploadValidationError(422, "The audio file could not be read")
+        raise UploadValidationError(422, tr("The audio file could not be read"))
     return parse_audio_probe(data, extension)
 
 
@@ -177,7 +182,7 @@ def compute_waveform(
                 command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=stderr
             )
         except OSError:
-            raise UploadValidationError(422, "The audio file could not be decoded") from None
+            raise UploadValidationError(422, tr("The audio file could not be decoded")) from None
         # A watchdog kills a stuck decoder at the deadline, which ends the blocking read below.
         expired = threading.Event()
 
@@ -209,9 +214,9 @@ def compute_waveform(
         finally:
             watchdog.cancel()
         if expired.is_set():
-            raise UploadValidationError(422, "Reading the audio took too long")
+            raise UploadValidationError(422, tr("Reading the audio took too long"))
         if process.returncode != 0 or position == 0:
-            raise UploadValidationError(422, "The audio file could not be decoded")
+            raise UploadValidationError(422, tr("The audio file could not be decoded"))
     return [min(100, round(int(p) * 100 / 32768)) for p in peaks]
 
 
@@ -292,7 +297,7 @@ def _store(
     keep = False
     try:
         if size == 0:
-            raise UploadValidationError(400, "The uploaded file is empty")
+            raise UploadValidationError(400, tr("The uploaded file is empty"))
         digest = reader.digest.hexdigest()
         existing = _existing(db, project, kind, digest)
         if existing is not None:
@@ -300,10 +305,12 @@ def _store(
         probed = probe_audio_asset(path, extension, ffprobe_path=settings.ffprobe_path)
         limit = max_duration_for(kind, settings)
         if probed.duration_seconds > limit:
-            label = "Sound effects" if kind == AudioAssetKind.SFX else "Audio files"
-            raise UploadValidationError(
-                413, f"{label} can be at most {_duration_label(limit)} long"
+            message = (
+                marked("Sound effects can be at most {duration} long")
+                if kind == AudioAssetKind.SFX
+                else marked("Audio files can be at most {duration} long")
             )
+            raise UploadValidationError(413, tr(message, duration=_duration_label(limit)))
         peaks = compute_waveform(path, probed.duration_seconds, ffmpeg_path=settings.ffmpeg_path)
         asset = AudioAsset(
             project_id=project.id,
@@ -339,6 +346,5 @@ def _store(
 
 def _duration_label(seconds: float) -> str:
     if seconds >= 60 and seconds % 60 == 0:
-        minutes = int(seconds // 60)
-        return f"{minutes} minute{'s' if minutes != 1 else ''}"
-    return f"{seconds:g} seconds"
+        return trn(int(seconds // 60), "{n} minute", "{n} minutes")
+    return tr("{n:g} seconds", n=seconds)

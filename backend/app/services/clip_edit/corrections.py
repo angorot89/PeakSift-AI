@@ -20,6 +20,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from app.core.i18n import tr
 from app.services.clip_edit.censor import MASK_SEARCH_SECONDS, fold
 
 CORRECTIONS_VERSION = "corrections_v1"
@@ -31,14 +32,14 @@ _SPACES = re.compile(r"(\s+)")
 def clean_text(value: Any) -> str:
     """A correction's text: whitespace collapsed, 1–40 characters, no control characters."""
     if not isinstance(value, str):
-        raise ValueError("A correction must be text")
+        raise ValueError(tr("A correction must be text"))
     text = " ".join(value.split())
     if not text:
-        raise ValueError("A correction cannot be empty")
+        raise ValueError(tr("A correction cannot be empty"))
     if len(text) > MAX_TEXT_CHARS:
-        raise ValueError(f"A correction has at most {MAX_TEXT_CHARS} characters")
+        raise ValueError(tr("A correction has at most {n} characters", n=MAX_TEXT_CHARS))
     if any(unicodedata.category(ch) == "Cc" for ch in text):
-        raise ValueError("A correction cannot contain control characters")
+        raise ValueError(tr("A correction cannot contain control characters"))
     return text
 
 
@@ -55,25 +56,25 @@ class CorrectionsConfig:
         if isinstance(value, CorrectionsConfig):
             return value
         if not isinstance(value, dict):
-            raise ValueError("Corrections must be an object")
+            raise ValueError(tr("Corrections must be an object"))
         items = value.get("words")
         if not items:
             return None
         if not isinstance(items, list | tuple):
-            raise ValueError("Corrections must list words")
+            raise ValueError(tr("Corrections must list words"))
         if len(items) > MAX_CORRECTIONS:
-            raise ValueError(f"A Short can correct at most {MAX_CORRECTIONS} words")
+            raise ValueError(tr("A Short can correct at most {n} words", n=MAX_CORRECTIONS))
         try:
             track = str(uuid.UUID(str(value.get("track_id"))))
         except ValueError:
-            raise ValueError("Corrections need a word timing track") from None
+            raise ValueError(tr("Corrections need a word timing track")) from None
         words: dict[int, str] = {}
         for item in items:
             if not isinstance(item, dict):
-                raise ValueError("Each correction is a word and its text")
+                raise ValueError(tr("Each correction is a word and its text"))
             index = item.get("i")
             if isinstance(index, bool) or not isinstance(index, int) or index < 0:
-                raise ValueError("A corrected word must be a position in the word timing")
+                raise ValueError(tr("A corrected word must be a position in the word timing"))
             words[index] = clean_text(item.get("text"))
         return cls(track, tuple(sorted(words.items())))
 
@@ -82,7 +83,7 @@ class CorrectionsConfig:
         if snapshot is None:
             return None
         if not isinstance(snapshot, dict) or snapshot.get("version") != CORRECTIONS_VERSION:
-            raise ValueError("Unsupported corrections version")
+            raise ValueError(tr("Unsupported corrections version"))
         return cls.create(snapshot)
 
     def snapshot(self) -> dict[str, Any]:
@@ -123,12 +124,12 @@ def check_corrections(
             continue
         start, end = float(start), float(end)
         if not (math.isfinite(start) and math.isfinite(end)) or start < 0 or end <= start:
-            raise ValueError("A corrected word has no valid timing")
+            raise ValueError(tr("A corrected word has no valid timing"))
         if end > clip_seconds + tolerance:
-            raise ValueError("A corrected word ends after the clip")
+            raise ValueError(tr("A corrected word ends after the clip"))
         found[index] = CorrectedWord(index, start, min(end, clip_seconds), str(text), wanted[index])
     if len(found) != len(wanted):
-        raise ValueError("A corrected word is not in this clip's word timing")
+        raise ValueError(tr("A corrected word is not in this clip's word timing"))
     return [found[i] for i, _ in corrections.words]
 
 

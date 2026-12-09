@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+from app.core.i18n import marked, tr
+
 EFFECTS_VERSION = "effects_v1"
 MAX_EFFECTS = 40
 DECIMALS = 2  # times to 10 ms, levels and points to 1 %
@@ -58,14 +60,14 @@ class ShakeStrength(StrEnum):
 
 def _number(value: Any, what: str) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
-        raise ValueError(f"{what} must be a number")
+        raise ValueError(tr("{what} must be a number", what=tr(what)))
     return round(float(value), DECIMALS)
 
 
 def _fraction(value: Any, what: str) -> float:
     number = _number(0.5 if value is None else value, what)
     if not 0 <= number <= 1:
-        raise ValueError(f"{what} must lie inside the frame (0 to 1)")
+        raise ValueError(tr("{what} must lie inside the frame (0 to 1)", what=tr(what)))
     return number
 
 
@@ -83,49 +85,57 @@ class Effect:
     @classmethod
     def create(cls, value: Any) -> "Effect":
         if not isinstance(value, dict):
-            raise ValueError("Each effect must be an object")
+            raise ValueError(tr("Each effect must be an object"))
         try:
             kind = EffectKind(value.get("kind"))
         except ValueError:
-            raise ValueError("Unknown effect") from None
+            raise ValueError(tr("Unknown effect")) from None
         if kind == EffectKind.FLASH:
-            at = _number(value.get("at"), "A flash's time")
+            at = _number(value.get("at"), marked("A flash's time"))
             if at < 0:
-                raise ValueError("A flash must be inside the Short")
+                raise ValueError(tr("A flash must be inside the Short"))
             return cls(kind, at, round(at + FLASH_SECONDS, DECIMALS))
-        start = _number(value.get("start"), "An effect's start")
-        end = _number(value.get("end"), "An effect's end")
+        start = _number(value.get("start"), marked("An effect's start"))
+        end = _number(value.get("end"), marked("An effect's end"))
         if start < 0 or end <= start:
-            raise ValueError("An effect must end after it starts, inside the Short")
+            raise ValueError(tr("An effect must end after it starts, inside the Short"))
         if kind == EffectKind.ZOOM:
             if end - start < MIN_ZOOM_SECONDS:
-                raise ValueError(f"A zoom lasts at least {MIN_ZOOM_SECONDS:g} seconds")
-            level = _number(value.get("level", DEFAULT_ZOOM_LEVEL), "A zoom level")
+                raise ValueError(tr("A zoom lasts at least {n:g} seconds", n=MIN_ZOOM_SECONDS))
+            level = _number(value.get("level", DEFAULT_ZOOM_LEVEL), marked("A zoom level"))
             if not ZOOM_LEVELS[0] <= level <= ZOOM_LEVELS[1]:
                 raise ValueError(
-                    f"A zoom level is between {ZOOM_LEVELS[0]:g}× and {ZOOM_LEVELS[1]:g}×"
+                    tr(
+                        "A zoom level is between {low:g}× and {high:g}×",
+                        low=ZOOM_LEVELS[0],
+                        high=ZOOM_LEVELS[1],
+                    )
                 )
             try:
                 style = ZoomStyle(value.get("style") or ZoomStyle.SMOOTH)
             except ValueError:
-                raise ValueError("Unknown zoom style") from None
+                raise ValueError(tr("Unknown zoom style")) from None
             return cls(
                 kind,
                 start,
                 end,
                 level=level,
-                x=_fraction(value.get("x"), "The zoom point"),
-                y=_fraction(value.get("y"), "The zoom point"),
+                x=_fraction(value.get("x"), marked("The zoom point")),
+                y=_fraction(value.get("y"), marked("The zoom point")),
                 style=style,
             )
         if not MIN_SHAKE_SECONDS <= end - start <= MAX_SHAKE_SECONDS:
             raise ValueError(
-                f"A shake lasts {MIN_SHAKE_SECONDS:g} to {MAX_SHAKE_SECONDS:g} seconds"
+                tr(
+                    "A shake lasts {low:g} to {high:g} seconds",
+                    low=MIN_SHAKE_SECONDS,
+                    high=MAX_SHAKE_SECONDS,
+                )
             )
         try:
             strength = ShakeStrength(value.get("strength") or ShakeStrength.LIGHT)
         except ValueError:
-            raise ValueError("Unknown shake strength") from None
+            raise ValueError(tr("Unknown shake strength")) from None
         return cls(kind, start, end, strength=strength)
 
     def snapshot(self) -> dict[str, Any]:
@@ -166,17 +176,21 @@ class EffectsConfig:
         if items is None:
             return None
         if not isinstance(items, list | tuple):
-            raise ValueError("Effects must be a list")
+            raise ValueError(tr("Effects must be a list"))
         if len(items) > MAX_EFFECTS:
-            raise ValueError(f"A Short can have at most {MAX_EFFECTS} effects")
+            raise ValueError(tr("A Short can have at most {n} effects", n=MAX_EFFECTS))
         effects = sorted(
             (Effect.create(item) for item in items), key=lambda e: (e.start, e.kind.value, e.end)
         )
-        for kind, noun in ((EffectKind.ZOOM, "Zooms"), (EffectKind.SHAKE, "Shakes")):
+        overlap = {
+            EffectKind.ZOOM: marked("Zooms cannot overlap"),
+            EffectKind.SHAKE: marked("Shakes cannot overlap"),
+        }
+        for kind, problem in overlap.items():
             same = [e for e in effects if e.kind == kind]
             for before, after in zip(same, same[1:], strict=False):
                 if after.start < before.end:
-                    raise ValueError(f"{noun} cannot overlap")
+                    raise ValueError(tr(problem))
         return cls(tuple(effects)) if effects else None
 
     @classmethod
@@ -184,7 +198,7 @@ class EffectsConfig:
         if snapshot is None:
             return None
         if not isinstance(snapshot, dict) or snapshot.get("version") != EFFECTS_VERSION:
-            raise ValueError("Unsupported effects version")
+            raise ValueError(tr("Unsupported effects version"))
         return cls.create(snapshot.get("items"))
 
     def snapshot(self) -> dict[str, Any]:
@@ -195,10 +209,10 @@ class EffectsConfig:
         A flash may run past the end: it is simply cut there."""
         for effect in self.items:
             if effect.start >= short_seconds:
-                raise ValueError("An effect starts after the end of the Short")
+                raise ValueError(tr("An effect starts after the end of the Short"))
             late = effect.end > short_seconds + END_TOLERANCE_SECONDS
             if effect.kind != EffectKind.FLASH and late:
-                raise ValueError("An effect runs past the end of the Short")
+                raise ValueError(tr("An effect runs past the end of the Short"))
 
     def of(self, kind: EffectKind) -> list[Effect]:
         return [e for e in self.items if e.kind == kind]
@@ -275,7 +289,7 @@ def flash_expression(effects: EffectsConfig) -> str | None:
 def effects_graph(effects: EffectsConfig, fps: float, width: int, height: int) -> str:
     """The filter chain between ``[base]`` and ``[framed]`` (no labels inside)."""
     if not math.isfinite(fps) or fps <= 0:
-        raise ValueError("A frame rate is needed for effects")
+        raise ValueError(tr("A frame rate is needed for effects"))
     rate = _n(round(fps, 3))
     filters: list[str] = []
     zoom = zoom_expressions(effects)

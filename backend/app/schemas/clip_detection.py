@@ -4,6 +4,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.translated import ShownMessage
+
 
 class ProviderOptionRead(BaseModel):
     """A provider the user may choose, with its allowed models. Never endpoints or keys."""
@@ -45,7 +47,7 @@ class DetectionRunRead(BaseModel):
     transcript_current: bool | None
     config: dict[str, Any]
     error_code: str | None
-    error_message: str | None
+    error_message: ShownMessage
     created_at: datetime
     started_at: datetime | None
     completed_at: datetime | None

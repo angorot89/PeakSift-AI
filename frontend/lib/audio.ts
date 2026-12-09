@@ -1,4 +1,5 @@
 import { API_URL, ApiError, apiFetch, messageFrom } from "@/lib/api";
+import { requestLanguage } from "@/lib/i18n/request-language";
 
 export type AudioKind = "music" | "sfx";
 
@@ -63,6 +64,7 @@ export function uploadAudio(
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `${API_URL}${base(projectId)}`);
     xhr.withCredentials = true;
+    xhr.setRequestHeader("Accept-Language", requestLanguage());
     xhr.responseType = "json";
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && onProgress) onProgress(Math.round((event.loaded / event.total) * 100));

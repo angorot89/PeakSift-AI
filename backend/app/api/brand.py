@@ -16,6 +16,7 @@ from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
+from app.core.i18n import tr
 from app.models import BrandProfile, Project, ShortTemplate, VisualAsset
 from app.schemas.brand import (
     BrandCreate,
@@ -247,7 +248,8 @@ def template_starters(
         out.append(
             TemplateStarterRead(
                 key=starter.key, market=starter.market, recipe=starter.recipe,
-                label=starter.label, description=starter.description, config=starter.config(),
+                label=tr(starter.label), description=tr(starter.description),
+                config=starter.config(),
             )
         )  # fmt: skip
     for name in templates.STARTERS:
@@ -256,8 +258,8 @@ def template_starters(
             TemplateStarterRead(
                 key=name,
                 recipe=name,
-                label=recipe.label,
-                description=recipe.description,
+                label=tr(recipe.label),
+                description=tr(recipe.description),
                 config=templates.starter_config(name),
             )
         )

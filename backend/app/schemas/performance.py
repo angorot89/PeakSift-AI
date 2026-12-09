@@ -6,6 +6,8 @@ from datetime import date, datetime
 
 from pydantic import BaseModel
 
+from app.schemas.translated import ShownMessage
+
 
 class AnalyticsAccessRead(BaseModel):
     # The server offers analytics (operator setting).
@@ -23,7 +25,7 @@ class SyncRead(BaseModel):
     kind: str
     status: str
     error_code: str | None
-    error_message: str | None
+    error_message: ShownMessage
     created_at: datetime
     completed_at: datetime | None
 

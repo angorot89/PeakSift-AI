@@ -28,6 +28,7 @@ from dataclasses import asdict, dataclass
 from enum import StrEnum
 from typing import Any
 
+from app.core.i18n import marked, tr
 from app.services.audio_mix.config import DuckingStrength
 from app.services.auto_edit.recipes import MusicLevel, Recipe
 from app.services.clip_edit.config import CaptionPosition, DynamicPreset
@@ -58,14 +59,14 @@ def _enum(kind: type[StrEnum], value: object, name: str) -> Any:
     try:
         return kind(value)
     except ValueError:
-        raise ValueError(f"Unsupported {name}") from None
+        raise ValueError(tr("Unsupported {name}", name=tr(name))) from None
 
 
 def _bool(value: object, name: str, default: bool) -> bool:
     if value is None:
         return default
     if not isinstance(value, bool):
-        raise ValueError(f"{name} must be true or false")
+        raise ValueError(tr("{name} must be true or false", name=tr(name)))
     return value
 
 
@@ -73,10 +74,17 @@ def _seconds(value: object, bounds: tuple[float, float], name: str) -> float | N
     if value is None:
         return None
     if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
-        raise ValueError(f"{name} must be a number of seconds")
+        raise ValueError(tr("{name} must be a number of seconds", name=tr(name)))
     low, high = bounds
     if not low <= value <= high:
-        raise ValueError(f"{name} must be between {low:g} and {high:g} seconds")
+        raise ValueError(
+            tr(
+                "{name} must be between {low:g} and {high:g} seconds",
+                name=tr(name),
+                low=low,
+                high=high,
+            )
+        )
     return round(float(value), 1)
 
 
@@ -105,40 +113,43 @@ class TemplateConfig:
         data = dict(data or {})
         unknown = set(data) - set(cls.__dataclass_fields__) - {"version"}
         if unknown:
-            raise ValueError("Unknown template setting")
-        captions = _bool(data.get("captions"), "Captions", True)
-        hook = _bool(data.get("hook"), "Opening hook", True)
-        end_card = _bool(data.get("end_card"), "End card", False)
+            raise ValueError(tr("Unknown template setting"))
+        captions = _bool(data.get("captions"), marked("Captions"), True)
+        hook = _bool(data.get("hook"), marked("Opening hook"), True)
+        end_card = _bool(data.get("end_card"), marked("End card"), False)
         config = cls(
-            framing=_enum(Framing, data.get("framing"), "framing") or Framing.AUTO,
+            framing=_enum(Framing, data.get("framing"), marked("framing")) or Framing.AUTO,
             captions=captions,
-            caption_preset=_enum(DynamicPreset, data.get("caption_preset"), "caption style")
+            caption_preset=_enum(DynamicPreset, data.get("caption_preset"), marked("caption style"))
             if captions
             else None,
             caption_position=_enum(
-                CaptionPosition, data.get("caption_position"), "caption position"
+                CaptionPosition, data.get("caption_position"), marked("caption position")
             )
             if captions
             else None,
             hook=hook,
-            hook_style=_enum(HookStyle, data.get("hook_style"), "hook style") if hook else None,
-            hook_position=_enum(HookPosition, data.get("hook_position"), "hook position")
+            hook_style=_enum(HookStyle, data.get("hook_style"), marked("hook style"))
+            if hook
+            else None,
+            hook_position=_enum(HookPosition, data.get("hook_position"), marked("hook position"))
             if hook
             else None,
             hook_seconds=_seconds(
-                data.get("hook_seconds"), (MIN_HOOK_SECONDS, MAX_HOOK_SECONDS), "The hook"
+                data.get("hook_seconds"), (MIN_HOOK_SECONDS, MAX_HOOK_SECONDS), marked("The hook")
             )
             if hook
             else None,
-            broll=_enum(BrollAmount, data.get("broll"), "B-roll amount") or BrollAmount.RECIPE,
-            music_level=_enum(MusicLevel, data.get("music_level"), "music level"),
-            ducking=_enum(DuckingStrength, data.get("ducking"), "ducking"),
-            sound_effects=_bool(data.get("sound_effects"), "Sound effects", True),
-            normalize_loudness=_bool(data.get("normalize_loudness"), "Loudness", True),
-            logo=_bool(data.get("logo"), "Logo", True),
+            broll=_enum(BrollAmount, data.get("broll"), marked("B-roll amount"))
+            or BrollAmount.RECIPE,
+            music_level=_enum(MusicLevel, data.get("music_level"), marked("music level")),
+            ducking=_enum(DuckingStrength, data.get("ducking"), marked("ducking")),
+            sound_effects=_bool(data.get("sound_effects"), marked("Sound effects"), True),
+            normalize_loudness=_bool(data.get("normalize_loudness"), marked("Loudness"), True),
+            logo=_bool(data.get("logo"), marked("Logo"), True),
             end_card=end_card,
             end_card_seconds=(
-                _seconds(data.get("end_card_seconds"), END_CARD_SECONDS, "The end card")
+                _seconds(data.get("end_card_seconds"), END_CARD_SECONDS, marked("The end card"))
                 or DEFAULT_END_CARD_SECONDS
             )
             if end_card
@@ -149,13 +160,13 @@ class TemplateConfig:
             and config.hook_position is not None
             and config.caption_position.value == config.hook_position.value
         ):
-            raise ValueError("The hook and the captions cannot share the same position")
+            raise ValueError(tr("The hook and the captions cannot share the same position"))
         return config
 
     @classmethod
     def from_snapshot(cls, snapshot: dict[str, Any]) -> "TemplateConfig":
         if not isinstance(snapshot, dict) or snapshot.get("version") != TEMPLATE_CONFIG_VERSION:
-            raise ValueError("Unsupported template version")
+            raise ValueError(tr("Unsupported template version"))
         return cls.create({k: v for k, v in snapshot.items() if k != "version"})
 
     @classmethod

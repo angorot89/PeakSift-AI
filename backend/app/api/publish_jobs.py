@@ -30,6 +30,7 @@ from sqlalchemy import func, select
 from app.api.deps import CurrentUser, DbSession, Storage
 from app.api.media_streaming import object_present
 from app.core.config import get_settings
+from app.core.i18n import marked, tr
 from app.core.rate_limit import per_user
 from app.models import (
     ClipEdit,
@@ -148,7 +149,7 @@ def _enqueue_or_503(db: DbSession, job: PublishJob, *, created: bool) -> None:
         else:
             job.status = PublishStatus.FAILED
             job.error_code = "queue_unavailable"
-            job.error_message = "The job queue was unavailable; retry in a moment"
+            job.error_message = marked("The job queue was unavailable; retry in a moment")
         db.commit()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -277,7 +278,7 @@ def publish(
     if not target.enabled(settings):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"{target.label} publishing is not enabled on this server",
+            detail=tr("{platform} publishing is not enabled on this server", platform=target.label),
         )
     connection = connections.get_connection(db, current_user.id, target.key)
     options: dict = {}
@@ -352,7 +353,7 @@ def calendar(
     if end - start > timedelta(days=MAX_CALENDAR_DAYS):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=f"A calendar range covers at most {MAX_CALENDAR_DAYS} days",
+            detail=tr("A calendar range covers at most {n} days", n=MAX_CALENDAR_DAYS),
         )
     at = func.coalesce(
         PublishJob.scheduled_at,
@@ -460,9 +461,9 @@ def retry_publish_job(
         )
     if not _retryable(job):
         if job.attempt >= get_settings().publish_max_attempts:
-            detail = "This publish has been retried too many times"
+            detail = marked("This publish has been retried too many times")
         else:
-            detail = "Only a failed or stalled publish can be retried"
+            detail = marked("Only a failed or stalled publish can be retried")
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
     edit = db.get(ClipEdit, job.edit_id)
     if edit is None or not _ready(edit, storage):

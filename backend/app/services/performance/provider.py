@@ -24,6 +24,7 @@ from datetime import date
 from enum import StrEnum
 from typing import Protocol
 
+from app.core.i18n import marked
 from app.services.publishing.provider import ProviderAuth
 
 # How many ids one counters call may carry (YouTube's videos.list limit).
@@ -47,18 +48,24 @@ RETRYABLE = frozenset(
 )  # fmt: skip
 
 USER_MESSAGES = {
-    PerformanceErrorCode.AUTHENTICATION_REQUIRED: "YouTube needs you to reconnect your account",
+    PerformanceErrorCode.AUTHENTICATION_REQUIRED: marked(
+        "YouTube needs you to reconnect your account"
+    ),
     PerformanceErrorCode.ANALYTICS_NOT_AUTHORIZED: (
-        "Analytics access is not connected for this YouTube account"
+        marked("Analytics access is not connected for this YouTube account")
     ),
     PerformanceErrorCode.API_NOT_ENABLED: (
-        "YouTube analytics is not available on this server's Google project"
+        marked("YouTube analytics is not available on this server's Google project")
     ),
-    PerformanceErrorCode.QUOTA_EXCEEDED: "YouTube's daily quota is used up; metrics will resume",
-    PerformanceErrorCode.RATE_LIMITED: "YouTube asked us to slow down; metrics will resume",
-    PerformanceErrorCode.NETWORK_ERROR: "YouTube could not be reached; metrics will resume",
-    PerformanceErrorCode.PROVIDER_ERROR: "YouTube had a problem; metrics will resume",
-    PerformanceErrorCode.INVALID_RESPONSE: "YouTube returned metrics PeakSift could not verify",
+    PerformanceErrorCode.QUOTA_EXCEEDED: marked(
+        "YouTube's daily quota is used up; metrics will resume"
+    ),
+    PerformanceErrorCode.RATE_LIMITED: marked("YouTube asked us to slow down; metrics will resume"),
+    PerformanceErrorCode.NETWORK_ERROR: marked("YouTube could not be reached; metrics will resume"),
+    PerformanceErrorCode.PROVIDER_ERROR: marked("YouTube had a problem; metrics will resume"),
+    PerformanceErrorCode.INVALID_RESPONSE: marked(
+        "YouTube returned metrics PeakSift could not verify"
+    ),
 }
 
 
