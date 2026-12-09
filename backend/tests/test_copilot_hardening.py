@@ -279,6 +279,17 @@ def test_answers_are_asked_for_in_the_questions_language(question, language):
     assert answer_language(question) == language
 
 
+def test_a_question_in_no_clear_language_follows_the_interface_language():
+    from app.core.i18n import using_language
+
+    with using_language("ar"):
+        assert answer_language("ok") == "Arabic"
+        assert answer_language("What is the best moment?") == "English"
+    with using_language("fr"):
+        assert answer_language("ok") == "French"
+    assert answer_language("ok") == "English"
+
+
 def test_the_language_is_stated_next_to_the_question(client, db_session):
     data = hostile_project(client, db_session, "lang2@example.com")
     context = build_context(

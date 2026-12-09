@@ -139,8 +139,11 @@ def answer_language(question: str) -> str:
     if french >= 2 and french > len(_ENGLISH.findall(question)):
         return "French"
     # A question in no clear language ("ok", a title) follows the creator's interface language.
-    if current_language() == "fr" and not _ENGLISH.search(question):
-        return "French"
+    if not _ENGLISH.search(question):
+        if current_language() == "fr":
+            return "French"
+        if current_language() == "ar":
+            return "Arabic"
     return "English"
 
 
