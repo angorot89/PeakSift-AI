@@ -1,7 +1,7 @@
 # Interface languages
 
-PeakSift's screens can be shown in **English** and **French**, and **Arabic** (Modern Standard
-Arabic, right to left) is being added. Built from 9 December 2026 at the creator's instruction to
+PeakSift's screens can be shown in **English**, **French** and **Arabic** (Modern Standard
+Arabic, right to left). Built from 9 December 2026 at the creator's instruction to
 make Morocco Mode ready for Moroccan creators. The interface language is separate from everything
 else: a project's market, the language of its videos and the captions never change with it.
 
@@ -42,6 +42,22 @@ else: a project's market, the language of its videos and the captions never chan
   no-break space before `? ! : ;`. `lib/i18n/locales.test.ts`: the language rules;
   `lib/format.test.ts`: units per language.
 
+## Arabic and right to left
+
+- `lib/i18n/ar/` has the same shape as English. Counts use `plural()` (`ar/plural.ts`) with the six
+  CLDR forms (zero, one, two, few 3–10, many 11–99, other). Digits stay Western (0–9), as in
+  Morocco; Arabic punctuation (، ؛ ؟) and « ». Buttons use verbal nouns ("حفظ", "رفع فيديو").
+- `<html dir="rtl" lang="ar">` mirrors the layout: components use logical classes, side sheets slide
+  in from their own side (`globals.css`), the switch knob mirrors (`rtl:`). Time and video do not
+  mirror: the editor's timeline and the 9:16 preview are `dir="ltr"` (time runs left to right;
+  positions on the picture stay where they are).
+- The interface face for Arabic is IBM Plex Sans Arabic (`--font-arabic-face`, loaded only when
+  needed; it carries Latin letters too), with normal letter spacing for titles.
+- Lists are joined with «، » (`joinList`), and tags split on «،» as well as ",".
+- `catalog.test.ts` checks the Arabic catalog: same entries and parameters, every parameter used,
+  Arabic letters in every entry (except value-only patterns listed in the test), Arabic
+  punctuation.
+
 ## French glossary
 
 Formal *vous*. Product and platform names stay as they are (PeakSift, YouTube, TikTok, Instagram,
@@ -71,6 +87,61 @@ Shorts, Reels).
 | Tighten / Censor / Effects | Resserrer / Censurer / Effets |
 | Morocco Mode / market | Mode Maroc / marché |
 | Waiting / Ready / Needs attention | En attente / Prêt / À vérifier |
+
+## Arabic glossary
+
+Product and platform names stay in Latin script (PeakSift, YouTube, TikTok, Instagram, Reels).
+
+| English | Arabic |
+|---|---|
+| Short / Shorts (a vertical video) | مقطع قصير / المقاطع القصيرة |
+| Home | الرئيسية |
+| Projects | المشاريع |
+| Schedule | الجدولة |
+| Analytics | الإحصاءات |
+| Brand Studio | استوديو العلامة |
+| brand / template | العلامة / قالب (قوالب) |
+| Settings | الإعدادات |
+| Ask PeakSift | اسأل PeakSift |
+| upload (verb / noun) | رفع |
+| moment(s) | لحظة / لحظات |
+| clip | مقطع |
+| captions | الترجمة النصية |
+| transcript | النص المفرَّغ |
+| source video | الفيديو الأصلي |
+| render (noun / verb) | الإخراج / إخراج |
+| rendered | جاهز / تم إخراجه |
+| draft | مسودة |
+| version | نسخة |
+| publish / published | نشر / منشور |
+| schedule a post | جدولة منشور |
+| visuals / B-roll | المرئيات / لقطات داعمة |
+| image / video / sound / music | صورة / فيديو / صوت / موسيقى |
+| sound effects | مؤثرات صوتية |
+| starter library | المكتبة المبدئية |
+| hook (opening line) | الافتتاحية |
+| preview | معاينة |
+| timeline | الخط الزمني |
+| editor | المحرر |
+| Auto Edit | المونتاج التلقائي |
+| Tighten | شدّ الإيقاع |
+| Censor | الحجب |
+| Effects | المؤثرات |
+| end card | بطاقة الختام |
+| facecam | كاميرا الوجه |
+| framing / crop | التأطير / القص |
+| logo | الشعار |
+| Assets (project tab) | الموارد |
+| Overview | نظرة عامة |
+| Morocco Mode | وضع المغرب |
+| market / Global / Morocco | السوق / عالمي / المغرب |
+| content language | لغة المحتوى |
+| Darija / Arabic / French / English | الدارجة / العربية / الفرنسية / الإنجليزية |
+| Waiting / Ready / Needs attention | في الانتظار / جاهز / يحتاج إلى مراجعة |
+| Log in / Log out / Sign up | تسجيل الدخول / تسجيل الخروج / إنشاء حساب |
+| email / password | البريد الإلكتروني / كلمة المرور |
+| views / engaged views | المشاهدات / المشاهدات الفعلية |
+| Try again | إعادة المحاولة |
 
 ## Review before launch
 

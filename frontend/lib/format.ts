@@ -9,6 +9,11 @@ export function currentFormatLocale(): string {
   return formatLocale;
 }
 
+/** "a, b, c" — with the Arabic comma when the interface is in Arabic. */
+export function joinList(items: readonly string[]): string {
+  return items.join(formatLocale.startsWith("ar") ? "، " : ", ");
+}
+
 /** Format dates in the interface language (set by the language provider; English by default). */
 export function setFormatLocale(tag: string): void {
   const next = tag === "en" ? "en-US" : tag;

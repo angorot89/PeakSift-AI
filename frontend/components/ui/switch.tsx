@@ -44,7 +44,7 @@ export function Switch({
       >
         <span
           className={`inline-block size-[18px] rounded-full bg-white shadow transition-transform duration-150 motion-reduce:transition-none ${
-            checked ? "translate-x-[22px]" : "translate-x-[2px]"
+            checked ? "translate-x-[22px] rtl:-translate-x-[22px]" : "translate-x-[2px] rtl:-translate-x-[2px]"
           }`}
         />
       </span>

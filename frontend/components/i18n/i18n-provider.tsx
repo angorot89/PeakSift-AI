@@ -19,7 +19,7 @@ import { updateInterfaceLanguage } from "@/lib/i18n/preference";
 // English ships with the app; other catalogs are their own chunks, loaded only when chosen.
 const CATALOGS: Record<Exclude<Locale, "en">, () => Promise<Messages>> = {
   fr: () => import("@/lib/i18n/fr").then((module) => module.fr),
-  ar: () => Promise.resolve(en), // offered once its catalog exists (AVAILABLE_LOCALES)
+  ar: () => import("@/lib/i18n/ar").then((module) => module.ar),
 };
 
 type I18nValue = {

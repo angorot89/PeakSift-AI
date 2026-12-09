@@ -386,7 +386,7 @@ function Shell({ children }: { children: ReactNode }) {
       </aside>
 
       {/* On very wide screens an open Ask PeakSift panel sits beside the page instead of over it. */}
-      <div className={`flex min-w-0 flex-1 flex-col transition-[padding] duration-200 lg:py-2 lg:pr-2 ${copilot.open ? "2xl:pr-[28rem]" : ""}`}>
+      <div className={`flex min-w-0 flex-1 flex-col transition-[padding] duration-200 lg:py-2 lg:pe-2 ${copilot.open ? "2xl:pe-[28rem]" : ""}`}>
         <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border bg-chrome px-3 lg:hidden">
           <IconButton aria-label={words.openNavigation} aria-haspopup="dialog" aria-expanded={drawer} onClick={() => setDrawer(true)}>
             <MenuIcon aria-hidden="true" />

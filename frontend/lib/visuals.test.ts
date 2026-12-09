@@ -39,6 +39,7 @@ describe("visual asset rules", () => {
     ];
     assert.deepEqual(filterVisuals(assets, "all", "rocket launch").map((a) => a.display_name), ["clip-7.mp4"]);
     assert.deepEqual(parseTagText(" Rocket, space ,, rocket,Launch "), ["rocket", "space", "launch"]);
+    assert.deepEqual(parseTagText("صاروخ، فضاء,إطلاق"), ["صاروخ", "فضاء", "إطلاق"]);
   });
 });
 

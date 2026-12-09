@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/progress";
 import { StatusPill } from "@/components/ui/status-pill";
 import { describeEdit, editContentUrl, editDownloadUrl, isEditActive, layoutName, type ClipEdit } from "@/lib/edits";
-import { formatDateTime, formatDuration } from "@/lib/format";
+import { formatDateTime, formatDuration, joinList } from "@/lib/format";
 import { summaryChanges, versionNumbers } from "@/lib/version-diff";
 
 function VersionStatus({ edit }: { edit: ClipEdit }) {
@@ -33,9 +33,9 @@ function Changes({ added, removed, first }: { added: string[]; removed: string[]
   if (!added.length && !removed.length) return <p className="mt-1 text-xs text-subtle">{words.sameTools}</p>;
   return (
     <p className="mt-1 text-xs text-pretty text-accent-soft">
-      {added.length ? words.added(added.join(", ")) : ""}
+      {added.length ? words.added(joinList(added)) : ""}
       {added.length && removed.length ? " · " : ""}
-      {removed.length ? words.removed(removed.join(", ")) : ""}
+      {removed.length ? words.removed(joinList(removed)) : ""}
     </p>
   );
 }
