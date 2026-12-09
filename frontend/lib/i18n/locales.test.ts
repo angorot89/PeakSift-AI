@@ -11,6 +11,8 @@ describe("interface languages", () => {
   });
 
   it("unknown or not-yet-offered languages fall back to English", () => {
+    assert.equal(supported("ar"), "ar");
+    assert.equal(supported("fr"), "fr");
     assert.equal(supported("es"), "en");
     assert.equal(supported("darija"), "en");
     assert.equal(supported(42), "en");

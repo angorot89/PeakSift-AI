@@ -48,6 +48,7 @@ describe("YouTube metadata rules (mirrors the API)", () => {
 
   it("parses comma-separated tags and counts them like YouTube", () => {
     assert.deepEqual(parseTags(" a, two words ,, b "), ["a", "two words", "b"]);
+    assert.deepEqual(parseTags("مراكش، طبخ, سفر"), ["مراكش", "طبخ", "سفر"]);
     assert.equal(tagsLength(["one", "two words"]), 3 + 11 + 1);
     assert.equal(tagsLength([]), 0);
     assert.match(metadataProblems(meta({ tags: ["x".repeat(499), "y"] }), W).tags ?? "", /501 \/ 500/);

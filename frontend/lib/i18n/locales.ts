@@ -11,7 +11,7 @@ export type Locale = "en" | "fr" | "ar";
 export const LOCALES: readonly Locale[] = ["en", "fr", "ar"];
 
 /** Languages whose catalog is complete enough to offer. */
-export const AVAILABLE_LOCALES: readonly Locale[] = ["en", "fr"];
+export const AVAILABLE_LOCALES: readonly Locale[] = ["en", "fr", "ar"];
 
 /** Each language named in itself, as pickers show it. */
 export const LOCALE_NAMES: Record<Locale, string> = {

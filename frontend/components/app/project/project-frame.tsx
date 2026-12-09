@@ -73,7 +73,7 @@ export function ProjectFrame({ children }: { children: ReactNode }) {
     if (!validId) return Promise.reject(new ApiError(404, "Project not found"));
     return getProject(id);
   }, [id, validId]);
-  const { data: project, error, loading, reload } = useApi(load);
+  const { data: project, error, status, loading, reload } = useApi(load);
   const inClip = !!projectLocation(pathname)?.clipId;
   const [deleting, setDeleting] = useState(false);
 
@@ -87,7 +87,7 @@ export function ProjectFrame({ children }: { children: ReactNode }) {
     );
   }
   if (error || !project) {
-    const notFound = !validId || error === "Project not found";
+    const notFound = !validId || status === 404;
     return notFound ? (
       <EmptyState
         icon={FolderX}

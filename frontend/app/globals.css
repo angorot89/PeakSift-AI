@@ -589,3 +589,19 @@ time,
   transform: translateY(2px);
   box-shadow: 0 1px 0 rgb(14 18 34 / 0.35);
 }
+
+/* Right to left (Arabic): side sheets slide in from the side they sit on. */
+:root[dir="rtl"] {
+  --animate-sheet-left: sheet-right 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-sheet-right: sheet-left 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Arabic interface: one face for text and titles (it carries Latin letters as well). Arabic has no
+   capitals or tight tracking, so titles keep normal letter spacing. */
+:root[lang="ar"] {
+  --font-ui: var(--font-arabic-face), system-ui, sans-serif;
+  --font-display-face: var(--font-arabic-face), system-ui, sans-serif;
+}
+:root[lang="ar"] :is(h1, h2, h3, .text-display, .text-page, .text-section) {
+  letter-spacing: normal;
+}

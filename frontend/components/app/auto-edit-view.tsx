@@ -792,7 +792,7 @@ export function AutoEditView() {
   const words = m.autoEdit;
   const { id, clipId } = useParams<{ id: string; clipId: string }>();
   const load = useCallback(() => loadProjectClip(id, clipId), [id, clipId]);
-  const { data, error, loading, reload } = useApi(load);
+  const { data, error, status, loading, reload } = useApi(load);
 
   if (loading) {
     return (
@@ -804,7 +804,7 @@ export function AutoEditView() {
     );
   }
   if (error || !data) {
-    const notFound = error === "Clip not found" || error === "Project not found";
+    const notFound = status === 404;
     return (
       <>
         <PageHeader back={{ href: isProjectId(id) ? `/projects/${id}/clips` : "/projects", label: words.backToMoments }} title={words.title} />
