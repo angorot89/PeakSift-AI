@@ -8,11 +8,13 @@ export type User = {
   default_market?: string;
   /** The creator opened the confirmation link sent to this address. */
   email_verified?: boolean;
+  /** The interface language ("en", "fr" or "ar"). */
+  interface_language?: string;
 };
 
 export type Credentials = { email: string; password: string };
 /** Signing up may carry an invite link's secret (while sign-ups are invite-only). */
-export type SignUp = Credentials & { invite?: string };
+export type SignUp = Credentials & { invite?: string; interface_language?: string };
 
 /** Where to send people once they are signed in. */
 export const AFTER_AUTH_PATH = "/home";

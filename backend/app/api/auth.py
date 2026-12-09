@@ -67,7 +67,11 @@ def register(
     if db.scalar(select(User.id).where(User.email == payload.email)) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=EMAIL_TAKEN)
 
-    user = User(email=payload.email, password_hash=hash_password(payload.password))
+    user = User(
+        email=payload.email,
+        password_hash=hash_password(payload.password),
+        interface_language=payload.interface_language or "en",
+    )
     db.add(user)
     try:
         if invite is not None:  # spent in the same commit as the account
@@ -144,7 +148,8 @@ def me(current_user: CurrentUser) -> User:
 
 @router.patch("/me", response_model=UserRead)
 def update_preferences(body: PreferencesUpdate, current_user: CurrentUser, db: DbSession) -> User:
-    """Change the creator's preferences (the default market for new projects)."""
+    """Change the creator's preferences (the default market for new projects, the interface
+    language)."""
     if body.default_market is not None:
         try:
             current_user.default_market = markets.market(body.default_market).code
@@ -152,6 +157,8 @@ def update_preferences(body: PreferencesUpdate, current_user: CurrentUser, db: D
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Unknown market"
             ) from None
+    if body.interface_language is not None:
+        current_user.interface_language = body.interface_language
     db.commit()
     return current_user
 

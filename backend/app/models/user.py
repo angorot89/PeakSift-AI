@@ -16,6 +16,9 @@ class User(Base):
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint("default_market IN ('global', 'ma')", name="ck_users_default_market"),
+        CheckConstraint(
+            "interface_language IN ('en', 'fr', 'ar')", name="ck_users_interface_language"
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -33,6 +36,9 @@ class User(Base):
     default_market: Mapped[str] = mapped_column(
         String(8), default="global", server_default="global"
     )
+    # The language PeakSift's interface is shown in (English, French or Arabic). A preference of
+    # the interface only: it never changes a project's content language or market.
+    interface_language: Mapped[str] = mapped_column(String(8), default="en", server_default="en")
     # Posting times (Schedule & Post): the weekly slots the creator likes to post at, as
     # [{"weekday": 0-6 (Monday first), "time": "HH:MM"}] in ``posting_timezone`` (an IANA name).
     # A preference only: nothing is ever scheduled from it without the creator choosing to.

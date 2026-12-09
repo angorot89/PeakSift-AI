@@ -1,5 +1,17 @@
-const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
-const dateTimeFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const DATE: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
+const DATE_TIME: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
+let formatLocale = "en-US";
+let dateFormat = new Intl.DateTimeFormat(formatLocale, DATE);
+let dateTimeFormat = new Intl.DateTimeFormat(formatLocale, DATE_TIME);
+
+/** Format dates in the interface language (set by the language provider; English by default). */
+export function setFormatLocale(tag: string): void {
+  const next = tag === "en" ? "en-US" : tag;
+  if (next === formatLocale) return;
+  formatLocale = next;
+  dateFormat = new Intl.DateTimeFormat(next, DATE);
+  dateTimeFormat = new Intl.DateTimeFormat(next, DATE_TIME);
+}
 
 /** "Dec 2, 2:03 PM" from an ISO timestamp (when a version was made). */
 export function formatDateTime(iso: string): string {

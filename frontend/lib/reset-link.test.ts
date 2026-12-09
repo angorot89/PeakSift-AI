@@ -13,8 +13,8 @@ describe("password reset links", () => {
   });
 
   it("words the login page's notices", () => {
-    assert.equal(loginNotice(new URLSearchParams("account=deleted"))?.title, "Your account was deleted");
-    assert.equal(loginNotice(new URLSearchParams("password=reset"))?.title, "Your password was changed");
+    assert.equal(loginNotice(new URLSearchParams("account=deleted")), "deleted");
+    assert.equal(loginNotice(new URLSearchParams("password=reset")), "reset");
     assert.equal(loginNotice(new URLSearchParams("next=/home")), null);
   });
 });

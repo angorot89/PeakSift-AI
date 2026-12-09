@@ -13,9 +13,9 @@ export function inviteFrom(hash: string): string | null {
 export type SignupView =
   | { kind: "loading" }
   | { kind: "form"; email: string | null; invite: string | null }
-  | { kind: "closed"; title: string; text: string }
-  | { kind: "invite-needed"; title: string; text: string }
-  | { kind: "invite-invalid"; title: string; text: string };
+  | { kind: "closed" }
+  | { kind: "invite-needed" }
+  | { kind: "invite-invalid" };
 
 /**
  * `invited` is the address the server gave for the invite: undefined while it is being asked,
@@ -24,27 +24,9 @@ export type SignupView =
 export function signupView(mode: SignupMode | null, invite: string | null, invited: string | null | undefined): SignupView {
   if (mode === null) return { kind: "loading" };
   if (mode === "open") return { kind: "form", email: null, invite: null };
-  if (mode === "closed") {
-    return {
-      kind: "closed",
-      title: "Sign-ups are closed for now",
-      text: "PeakSift isn't taking new accounts at the moment. If you already have one, log in.",
-    };
-  }
-  if (!invite) {
-    return {
-      kind: "invite-needed",
-      title: "PeakSift is invite-only for now",
-      text: "You need an invite link to create an account. If someone sent you one, open it from that email.",
-    };
-  }
+  if (mode === "closed") return { kind: "closed" };
+  if (!invite) return { kind: "invite-needed" };
   if (invited === undefined) return { kind: "loading" };
-  if (invited === null) {
-    return {
-      kind: "invite-invalid",
-      title: "This invite link isn't valid any more",
-      text: "It may have been used already, replaced by a newer one, or expired. Ask for a new invite.",
-    };
-  }
+  if (invited === null) return { kind: "invite-invalid" };
   return { kind: "form", email: invited, invite };
 }

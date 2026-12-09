@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { FormError } from "@/components/ui/form-error";
@@ -13,24 +14,26 @@ import { useApi } from "@/lib/use-api";
 /** Ask for a reset link by email. The answer never says whether an account exists. */
 export function ForgotPasswordForm() {
   const { data: availability } = useApi(getPasswordResetAvailability);
+  const m = useMessages();
+  const words = m.auth.forgot;
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!email.trim() || busy) {
-      setError("Enter the email you signed up with.");
+      setError(words.enterEmail);
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      const answer = await requestPasswordReset(email.trim());
-      setSent(answer.detail);
+      await requestPasswordReset(email.trim());
+      setSent(true);
     } catch (failure) {
-      setError(failure instanceof ApiError && failure.status === 503 ? unavailable : errorMessage(failure));
+      setError(failure instanceof ApiError && failure.status === 503 ? words.unavailable : errorMessage(failure));
     } finally {
       setBusy(false);
     }
@@ -38,20 +41,19 @@ export function ForgotPasswordForm() {
 
   if (availability && !availability.available) {
     return (
-      <InlineAlert tone="info" title="Resetting by email isn't set up yet">
-        This server can&apos;t send emails yet, so a password can&apos;t be reset from here. Ask the person who runs
-        PeakSift for you to help.
+      <InlineAlert tone="info" title={words.notSetUpTitle}>
+        {words.notSetUpText}
       </InlineAlert>
     );
   }
   if (sent) {
     return (
       <div className="space-y-5">
-        <InlineAlert tone="info" title="Check your email">
-          {sent} It works once, for a short time. If nothing arrives in a few minutes, look in your spam folder.
+        <InlineAlert tone="info" title={words.checkEmail}>
+          {words.sent} {words.sentHint}
         </InlineAlert>
         <Link href="/login" className="block text-sm font-medium text-foreground underline-offset-4 hover:underline">
-          Back to log in
+          {words.backToLogIn}
         </Link>
       </div>
     );
@@ -60,7 +62,7 @@ export function ForgotPasswordForm() {
     <form onSubmit={submit} noValidate className="space-y-5">
       <Field
         id="email"
-        label="Email"
+        label={m.common.email}
         type="email"
         autoComplete="email"
         required
@@ -70,10 +72,8 @@ export function ForgotPasswordForm() {
       />
       <FormError>{error}</FormError>
       <Button type="submit" size="lg" className="w-full" disabled={busy}>
-        {busy ? "Sending…" : "Email me a link"}
+        {busy ? words.submitting : words.submit}
       </Button>
     </form>
   );
 }
-
-const unavailable = "Resetting by email isn't set up on this server yet.";

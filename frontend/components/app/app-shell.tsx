@@ -30,6 +30,7 @@ import { ShellSearchContext, useIsMac } from "@/components/app/shell-search";
 import { CopilotPanel } from "@/components/app/copilot/copilot-panel";
 import { CopilotProvider, useCopilot } from "@/components/app/copilot/copilot-provider";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { LogoMark } from "@/components/logo";
 import { Dialog } from "@/components/ui/dialog";
 import { buttonClasses } from "@/components/ui/button-styles";
@@ -96,6 +97,7 @@ function NavLink({
 /** Ask PeakSift: opens the assistant for the page the creator is on. */
 function AskButton({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const { open, openCopilot } = useCopilot();
+  const words = useMessages().shell;
   return (
     <button
       type="button"
@@ -104,13 +106,13 @@ function AskButton({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?:
         openCopilot();
       }}
       aria-expanded={open}
-      title={collapsed ? "Ask PeakSift" : undefined}
+      title={collapsed ? words.askPeakSift : undefined}
       className={`group flex min-h-11 items-center gap-3 rounded-control border px-3 text-[0.9375rem] font-medium text-foreground transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
         collapsed ? "justify-center px-0" : ""
       } ${open ? "border-accent/60 bg-surface-2" : "border-border-strong bg-surface hover:bg-surface-2"}`}
     >
       <Sparkles aria-hidden="true" className="size-5 shrink-0 text-accent-soft" />
-      <span className={collapsed ? "sr-only" : "min-w-0 truncate"}>Ask PeakSift</span>
+      <span className={collapsed ? "sr-only" : "min-w-0 truncate"}>{words.askPeakSift}</span>
     </button>
   );
 }
@@ -118,27 +120,28 @@ function AskButton({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?:
 /** The sidebar's first button: every way to start something new, one click away. */
 function CreateNew({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
   const router = useRouter();
+  const words = useMessages().shell;
   const go = (href: string) => {
     onNavigate?.();
     router.push(href);
   };
   return (
     <Menu
-      label="Create new"
+      label={words.createNew}
       align="start"
       className="w-full"
       triggerClassName={`${buttonClasses("primary", "lg")} w-full ${collapsed ? "px-0" : ""}`}
       trigger={
         <>
           <Plus aria-hidden="true" />
-          <span className={collapsed ? "sr-only" : ""}>Create new</span>
-          {collapsed ? null : <ChevronDown aria-hidden="true" className="ml-auto opacity-80" />}
+          <span className={collapsed ? "sr-only" : ""}>{words.createNew}</span>
+          {collapsed ? null : <ChevronDown aria-hidden="true" className="ms-auto opacity-80" />}
         </>
       }
       items={[
-        { label: "Upload a video", icon: Upload, onSelect: () => go("/home#start") },
-        { label: "New empty project", icon: FolderPlus, onSelect: () => go("/projects/new") },
-        { label: "Create a Short", icon: Smartphone, onSelect: () => go("/shorts") },
+        { label: words.uploadVideo, icon: Upload, onSelect: () => go("/home#start") },
+        { label: words.newEmptyProject, icon: FolderPlus, onSelect: () => go("/projects/new") },
+        { label: words.createShort, icon: Smartphone, onSelect: () => go("/shorts") },
       ]}
     />
   );
@@ -159,6 +162,7 @@ function SidebarContent({
   projects: Project[] | null;
 }) {
   const { user, logout } = useAuth();
+  const words = useMessages().shell;
   const router = useRouter();
   const pathname = usePathname();
   const active = activeGlobal(pathname);
@@ -189,7 +193,7 @@ function SidebarContent({
           <span className={collapsed ? "sr-only" : "whitespace-nowrap"}>PeakSift</span>
         </Link>
         {onToggle ? (
-          <IconButton aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={onToggle} size="sm">
+          <IconButton aria-label={collapsed ? words.expandSidebar : words.collapseSidebar} aria-expanded={!collapsed} onClick={onToggle} size="sm">
             {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
           </IconButton>
         ) : null}
@@ -197,11 +201,11 @@ function SidebarContent({
 
       <CreateNew collapsed={collapsed} onNavigate={onNavigate} />
 
-      <nav aria-label="Main" className="flex flex-col gap-4">
+      <nav aria-label={words.mainNav} className="flex flex-col gap-4">
         {NAV_GROUPS.map((group) => (
-          <div key={group.label ?? "top"} className="flex flex-col gap-0.5">
-            {group.label && !collapsed ? (
-              <p className="px-3 pb-1 text-caption font-semibold text-subtle">{group.label}</p>
+          <div key={group.key ?? "top"} className="flex flex-col gap-0.5">
+            {group.key && !collapsed ? (
+              <p className="px-3 pb-1 text-caption font-semibold text-subtle">{words.groups[group.key]}</p>
             ) : null}
             {group.keys.map((key) => {
               const item = GLOBAL_NAV.find((entry) => entry.key === key)!;
@@ -209,14 +213,14 @@ function SidebarContent({
                 <div key={key} className="flex flex-col gap-0.5">
                   <NavLink
                     href={item.href}
-                    label={item.label}
+                    label={words.nav[key]}
                     icon={ICONS[key]}
                     active={active === key && !(key === "projects" && current)}
                     collapsed={collapsed}
                     onNavigate={onNavigate}
                   />
                   {key === "projects" && !collapsed && listed.length > 0 ? (
-                    <ul aria-label="Recent projects" className="ml-5 flex flex-col gap-0.5 border-l border-border pl-1">
+                    <ul aria-label={words.recentProjects} className="ms-5 flex flex-col gap-0.5 border-s border-border ps-1">
                       {listed.map((project) => (
                         <li key={project.id}>
                           <NavLink
@@ -249,12 +253,12 @@ function SidebarContent({
             className="flex min-h-11 items-center gap-3 rounded-control px-3 text-[0.9375rem] text-muted transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:hidden"
           >
             <Search aria-hidden="true" className="size-5 shrink-0 text-subtle" />
-            Search
+            {words.search}
           </button>
         ) : null}
         <NavLink
           href={SETTINGS_NAV.href}
-          label={SETTINGS_NAV.label}
+          label={words.nav.settings}
           icon={Settings}
           active={active === "settings"}
           collapsed={collapsed}
@@ -263,12 +267,12 @@ function SidebarContent({
         <AskButton collapsed={collapsed} onNavigate={onNavigate} />
         {user ? (
           <Menu
-            label={collapsed ? `Account: ${user.email}` : "Account"}
+            label={collapsed ? words.accountOf(user.email) : words.account}
             namedByContent={!collapsed}
             side="above"
             align="start"
             className="w-full"
-            triggerClassName={`flex min-h-14 w-full items-center gap-3 rounded-control border border-border bg-surface text-left transition-colors hover:border-border-strong hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+            triggerClassName={`flex min-h-14 w-full items-center gap-3 rounded-control border border-border bg-surface text-start transition-colors hover:border-border-strong hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
               collapsed ? "justify-center px-0" : "px-2.5"
             }`}
             trigger={
@@ -285,7 +289,7 @@ function SidebarContent({
                       <span className="block truncate text-sm font-medium text-foreground">{name}</span>
                       {/* The visible lines name the button (a space keeps them apart when read). */}{" "}
                       <span className="block truncate text-caption text-subtle">{user.email}</span>
-                      <span className="sr-only">, account menu</span>
+                      <span className="sr-only">{words.accountMenu}</span>
                     </span>
                     <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-subtle" />
                   </>
@@ -293,8 +297,8 @@ function SidebarContent({
               </>
             }
             items={[
-              { label: "Settings", icon: Settings, onSelect: () => { onNavigate?.(); router.push(SETTINGS_NAV.href); } },
-              { label: loggingOut ? "Logging out…" : "Log out", icon: LogOut, onSelect: handleLogout, disabled: loggingOut },
+              { label: words.nav.settings, icon: Settings, onSelect: () => { onNavigate?.(); router.push(SETTINGS_NAV.href); } },
+              { label: loggingOut ? words.loggingOut : words.logOut, icon: LogOut, onSelect: handleLogout, disabled: loggingOut },
             ]}
           />
         ) : null}
@@ -317,6 +321,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const copilot = useCopilot();
+  const words = useMessages().shell;
   // A preference of this browser only; everything works without it.
   const [collapsed, setCollapsed] = useStoredFlag(COLLAPSE_KEY);
   const [drawer, setDrawer] = useState(false);
@@ -367,12 +372,12 @@ function Shell({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh bg-chrome">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-control focus:bg-foreground focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-background"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[60] focus:rounded-control focus:bg-foreground focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-background"
       >
-        Skip to content
+        {words.skipToContent}
       </a>
       <aside
-        aria-label="Sidebar"
+        aria-label={words.sidebar}
         className={`sticky top-0 hidden h-dvh shrink-0 overflow-y-auto bg-chrome px-3 py-4 transition-[width] duration-200 [scrollbar-width:none] lg:block ${
           collapsed ? "w-[4.75rem]" : "w-64"
         }`}
@@ -383,18 +388,18 @@ function Shell({ children }: { children: ReactNode }) {
       {/* On very wide screens an open Ask PeakSift panel sits beside the page instead of over it. */}
       <div className={`flex min-w-0 flex-1 flex-col transition-[padding] duration-200 lg:py-2 lg:pr-2 ${copilot.open ? "2xl:pr-[28rem]" : ""}`}>
         <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border bg-chrome px-3 lg:hidden">
-          <IconButton aria-label="Open navigation" aria-haspopup="dialog" aria-expanded={drawer} onClick={() => setDrawer(true)}>
+          <IconButton aria-label={words.openNavigation} aria-haspopup="dialog" aria-expanded={drawer} onClick={() => setDrawer(true)}>
             <MenuIcon aria-hidden="true" />
           </IconButton>
           <Link href="/home" className="flex min-h-11 items-center gap-2 rounded-md px-1 font-display text-lg font-extrabold tracking-tight">
             <LogoMark className="size-7" />
             PeakSift
           </Link>
-          <IconButton aria-label="Search" aria-haspopup="dialog" onClick={openMenu} className="ml-auto">
+          <IconButton aria-label={words.search} aria-haspopup="dialog" onClick={openMenu} className="ms-auto">
             <Search aria-hidden="true" />
           </IconButton>
           <IconButton
-            aria-label="Ask PeakSift"
+            aria-label={words.askPeakSift}
             aria-expanded={copilot.open}
             onClick={() => copilot.openCopilot()}
             className="text-accent-soft"
@@ -410,7 +415,7 @@ function Shell({ children }: { children: ReactNode }) {
         </div>
       </div>
 
-      <Dialog open={drawer} onClose={() => setDrawer(false)} title="Navigation" placement="left" hideTitle>
+      <Dialog open={drawer} onClose={() => setDrawer(false)} title={words.navigation} placement="left" hideTitle>
         <SidebarContent collapsed={false} onNavigate={() => setDrawer(false)} onSearch={openMenu} projects={projects} />
       </Dialog>
       <CommandMenu open={menu} onClose={() => setMenu(false)} projects={projects} returnTo={menuReturn} />

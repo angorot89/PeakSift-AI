@@ -3,6 +3,7 @@
 import { MailCheck, MailWarning } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { ApiError, errorMessage } from "@/lib/api";
 import { getMailAvailability, resendVerification } from "@/lib/auth";
@@ -17,6 +18,7 @@ import { useApi } from "@/lib/use-api";
 export function EmailStatus({ compact = false }: { compact?: boolean }) {
   const { user, refresh } = useAuth();
   const { data: mail } = useApi(getMailAvailability);
+  const words = useMessages().auth.emailStatus;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   if (!user) return null;
@@ -28,8 +30,8 @@ export function EmailStatus({ compact = false }: { compact?: boolean }) {
     setBusy(true);
     setNote(null);
     try {
-      const answer = await resendVerification();
-      setNote(`${answer.detail} Check ${user?.email}.`);
+      await resendVerification();
+      setNote(words.sentTo(user?.email ?? ""));
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 409) await refresh();
       setNote(errorMessage(failure));
@@ -51,14 +53,16 @@ export function EmailStatus({ compact = false }: { compact?: boolean }) {
           ) : (
             <MailWarning aria-hidden="true" className="size-4 shrink-0 text-warning" />
           )}
-          {compact ? "Confirm your email address" : <span className="break-all">{user.email}</span>}
+          {compact ? words.confirmTitle : <span className="break-all">{user.email}</span>}
         </p>
         <p className="mt-0.5 text-muted">
           {confirmed
-            ? "Confirmed. Password reset links are sent here."
+            ? words.confirmed
             : canSend
-              ? `Confirm ${compact ? user.email : "it"} with the link we email you, so password reset links reach you.`
-              : "Not confirmed. This server can't send email yet."}
+              ? compact
+                ? words.confirmAddress(user.email)
+                : words.confirmIt
+              : words.cannotSend}
         </p>
         {note ? (
           <p className="mt-1 text-muted" role="status">
@@ -68,7 +72,7 @@ export function EmailStatus({ compact = false }: { compact?: boolean }) {
       </div>
       {!confirmed && canSend ? (
         <Button variant="secondary" size="sm" className="shrink-0" onClick={() => void send()} disabled={busy}>
-          {busy ? "Sending…" : "Email me a link"}
+          {busy ? words.sending : words.send}
         </Button>
       ) : null}
     </div>

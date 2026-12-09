@@ -14,11 +14,13 @@ export const GLOBAL_NAV: { key: GlobalKey; href: string; label: string }[] = [
 export const SETTINGS_NAV = { key: "settings" as const, href: "/settings", label: "Settings" };
 
 /** How the sidebar groups the destinations: what you make, where it goes, how it looks. */
-export const NAV_GROUPS: { label: string | null; keys: GlobalKey[] }[] = [
-  { label: null, keys: ["home"] },
-  { label: "Create", keys: ["projects", "shorts"] },
-  { label: "Publish", keys: ["schedule", "analytics"] },
-  { label: "Brand", keys: ["brand"] },
+export type NavGroup = "create" | "publish" | "brand";
+
+export const NAV_GROUPS: { key: NavGroup | null; label: string | null; keys: GlobalKey[] }[] = [
+  { key: null, label: null, keys: ["home"] },
+  { key: "create", label: "Create", keys: ["projects", "shorts"] },
+  { key: "publish", label: "Publish", keys: ["schedule", "analytics"] },
+  { key: "brand", label: "Brand", keys: ["brand"] },
 ];
 
 export type ProjectSection = "overview" | "source" | "clips" | "assets" | "analytics";

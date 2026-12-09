@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, CirclePlay, Unplug } from "lucide-react";
+import { CheckCircle2, CirclePlay, Languages, Unplug } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
@@ -12,6 +12,8 @@ import { AccountSettings } from "@/components/app/account-settings";
 import { InstagramConnection } from "@/components/app/instagram/instagram-connection";
 import { TikTokConnection } from "@/components/app/tiktok/tiktok-connection";
 import { PageHeader } from "@/components/app/page-header";
+import { useMessages } from "@/components/i18n/i18n-provider";
+import { LanguagePicker } from "@/components/i18n/language-picker";
 import { ErrorState } from "@/components/app/states";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
@@ -40,12 +42,14 @@ const noSubscription = () => () => {};
 export function SettingsView() {
   const params = useSearchParams();
   const router = useRouter();
+  const m = useMessages();
+  const words = m.settings.youtube;
   const outcome = useMemo(() => {
     const query = new URLSearchParams(params.toString());
     const youtube = connectionOutcome(query);
-    if (youtube) return { ...youtube, title: youtube.ok ? "Connected" : "Not connected" };
+    if (youtube) return { ...youtube, title: youtube.ok ? words.connected : words.notConnected };
     return analyticsOutcome(query);
-  }, [params]);
+  }, [params, words]);
   const { data, error, loading, reload } = useApi(getYouTubeStatus);
   // Connected from a Short or the editor: go back there. A failure stays here, with a way back.
   const stored = useSyncExternalStore(noSubscription, peekReturnPath, () => null);
@@ -66,7 +70,7 @@ export function SettingsView() {
     setActionError(null);
     try {
       const { authorization_url } = await startYouTubeConnection();
-      if (!isGoogleConsentUrl(authorization_url)) throw new Error("Unexpected sign-in address.");
+      if (!isGoogleConsentUrl(authorization_url)) throw new Error(words.unexpectedAddress);
       window.location.assign(authorization_url); // Google sends the browser back here
     } catch (failure) {
       setActionError(errorMessage(failure));
@@ -81,9 +85,7 @@ export function SettingsView() {
     try {
       const result = await disconnectYouTube();
       setNotice(
-        result.revoked_with_provider
-          ? "Disconnected. PeakSift's access was also removed from your Google account."
-          : "Disconnected here. Google could not be reached to remove access; you can remove PeakSift in your Google account's third-party access settings.",
+        result.revoked_with_provider ? words.disconnectedRevoked : words.disconnectedLocal,
       );
       router.replace("/settings");
       reload();
@@ -97,26 +99,37 @@ export function SettingsView() {
   const connection = data?.connection ?? null;
   return (
     <>
-      <PageHeader title="Settings" description="The platforms PeakSift can publish to, and your account." />
+      <PageHeader title={m.settings.title} description={m.settings.description} />
+      <Panel
+        id="language"
+        title={
+          <span className="inline-flex items-center gap-2">
+            <Languages aria-hidden="true" className="size-4 text-accent-soft" />
+            {m.settings.language.title}
+          </span>
+        }
+        description={m.settings.language.description}
+      >
+        <LanguagePicker label={m.settings.language.label} />
+        <p className="mt-2 text-xs text-subtle">{m.settings.language.review}</p>
+      </Panel>
+      <div className="mt-6" />
       <Dialog
         open={confirming}
         onClose={() => setConfirming(false)}
-        title="Disconnect YouTube?"
+        title={words.disconnectTitle}
         footer={
           <>
             <Button variant="secondary" onClick={() => setConfirming(false)} data-autofocus>
-              Keep connected
+              {words.keepConnected}
             </Button>
             <Button variant="danger" onClick={() => void disconnect()}>
-              Disconnect
+              {words.disconnect}
             </Button>
           </>
         }
       >
-        <p className="text-sm text-pretty text-muted">
-          PeakSift will stop publishing to this channel and remove its access. Shorts already on YouTube stay there, and
-          you can connect again at any time.
-        </p>
+        <p className="text-sm text-pretty text-muted">{words.disconnectText}</p>
       </Dialog>
       <Panel
         id="youtube"
@@ -126,30 +139,30 @@ export function SettingsView() {
             YouTube
           </span>
         }
-        description="Publish finished shorts to your channel. Publishing asks only for permission to upload videos — it cannot read, change or delete anything on your channel. Analytics is a separate, optional, read-only permission."
+        description={words.description}
       >
         <div className="space-y-4">
           {outcome ? (
             <InlineAlert
               tone={outcome.ok ? "info" : "warning"}
               title={outcome.title}
-              action={back ? <ButtonLink href={back} variant="secondary">Back to your Short</ButtonLink> : undefined}
+              action={back ? <ButtonLink href={back} variant="secondary">{words.backToShort}</ButtonLink> : undefined}
             >
               {outcome.message}
             </InlineAlert>
           ) : null}
-          {notice ? <InlineAlert tone="info" title="Disconnected">{notice}</InlineAlert> : null}
-          {actionError ? <InlineAlert title="That did not work">{actionError}</InlineAlert> : null}
+          {notice ? <InlineAlert tone="info" title={words.disconnected}>{notice}</InlineAlert> : null}
+          {actionError ? <InlineAlert title={m.common.thatDidNotWork}>{actionError}</InlineAlert> : null}
 
           {loading ? (
-            <div role="status" aria-label="Loading connection">
+            <div role="status" aria-label={words.loadingConnection}>
               <Skeleton className="h-16 w-full rounded-block" />
             </div>
           ) : error || !data ? (
-            <ErrorState title="Connection status unavailable" message={error ?? "Try again."} onRetry={reload} />
+            <ErrorState title={words.statusUnavailable} message={error ?? m.common.tryAgain} onRetry={reload} />
           ) : !data.enabled ? (
-            <InlineAlert tone="info" title="Publishing is not enabled on this server">
-              The server operator has not configured YouTube publishing. Download your shorts and upload them yourself in the meantime.
+            <InlineAlert tone="info" title={words.notEnabledTitle}>
+              {words.notEnabledText}
             </InlineAlert>
           ) : connection ? (
             <div className="flex flex-col gap-4 rounded-block border border-border bg-surface-2 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
@@ -160,22 +173,22 @@ export function SettingsView() {
                   ) : (
                     <Unplug aria-hidden="true" className="size-4 text-warning" />
                   )}
-                  {connection.account_title || "YouTube account connected"}
+                  {connection.account_title || words.accountConnected}
                 </p>
                 <p className="mt-0.5 text-muted">
                   {connection.status === "connected"
-                    ? `Connected ${formatDate(connection.connected_at)}.${connection.account_title ? "" : " The channel name appears after your first upload."}`
-                    : "Google no longer accepts this connection (access was removed or expired). Reconnect to publish again."}
+                    ? `${words.connectedOn(formatDate(connection.connected_at))}${connection.account_title ? "" : words.channelNameLater}`
+                    : words.expired}
                 </p>
               </div>
               <div className="flex flex-col gap-2 sm:flex-row">
                 {connection.status !== "connected" ? (
                   <Button onClick={connect} disabled={busy !== null}>
-                    {busy === "connect" ? "Opening Google…" : "Reconnect"}
+                    {busy === "connect" ? words.openingGoogle : words.reconnect}
                   </Button>
                 ) : null}
                 <Button variant="secondary" onClick={() => setConfirming(true)} disabled={busy !== null}>
-                  {busy === "disconnect" ? "Disconnecting…" : "Disconnect"}
+                  {busy === "disconnect" ? words.disconnecting : words.disconnect}
                 </Button>
               </div>
             </div>
@@ -183,16 +196,14 @@ export function SettingsView() {
           {data?.enabled && data.analytics_enabled && connection?.status === "connected" ? (
             <div id="analytics" className="space-y-3 rounded-block border border-border px-4 py-4">
               <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                <p className="font-medium text-foreground">Analytics access</p>
+                <p className="font-medium text-foreground">{words.analyticsAccess}</p>
                 <p className={`text-sm ${connection.analytics_access ? "text-emerald-300" : "text-muted"}`}>
-                  {connection.analytics_access ? "Connected (read-only)" : "Not connected"}
+                  {connection.analytics_access ? words.analyticsConnected : words.notConnected}
                 </p>
               </div>
               {connection.analytics_access ? (
                 <>
-                  <p className="text-sm text-muted">
-                    PeakSift reads metrics for the shorts you published from here. Disconnect YouTube above to remove both permissions.
-                  </p>
+                  <p className="text-sm text-muted">{words.analyticsReads}</p>
                   <DeleteCollectedMetrics />
                 </>
               ) : (
@@ -205,10 +216,10 @@ export function SettingsView() {
           ) : null}
           {!loading && !error && data?.enabled && !connection ? (
             <div className="flex flex-col gap-3 rounded-block border border-dashed border-border px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-muted">No YouTube account is connected.</p>
+              <p className="text-sm text-muted">{words.noAccount}</p>
               <Button onClick={connect} disabled={busy !== null}>
                 <CirclePlay aria-hidden="true" />
-                {busy === "connect" ? "Opening Google…" : "Connect YouTube"}
+                {busy === "connect" ? words.openingGoogle : words.connect}
               </Button>
             </div>
           ) : null}
