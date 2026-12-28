@@ -1,11 +1,12 @@
 "use client";
 
-import { Bookmark, Check, ChevronLeft, ChevronRight, Clock3, Search, Sparkles, Wand2 } from "lucide-react";
+import { Bookmark, Check, ChevronLeft, ChevronRight, Clock3, Search, Sparkles, Wand2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { FoundMoment } from "@/components/app/found-moment";
 import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { FormError } from "@/components/ui/form-error";
 import { Spinner } from "@/components/ui/progress";
 import { useToast } from "@/components/ui/toast";
@@ -13,7 +14,7 @@ import { FrameTag, VideoFrame } from "@/components/ui/video-frame";
 import { errorMessage } from "@/lib/api";
 import { generateClip } from "@/lib/clips";
 import { createHref } from "@/lib/edits";
-import { findClips, keepFoundClip, type FindClipsResponse, type FoundClip } from "@/lib/find-clips";
+import { findClips, keepFoundClip, type FindClipsResponse, type FoundClip, type SearchPage } from "@/lib/find-clips";
 import { FIND_CLIPS_QUERY_MAX, canSearch, emptySearch, resultPages } from "@/lib/find-clips-rules";
 import { formatTimestamp, joinList } from "@/lib/format";
 import { videoContentUrl } from "@/lib/videos";
@@ -33,10 +34,13 @@ const spanKey = (found: FoundClip) => `${found.start}-${found.end}`;
  * moment, so it flows into clips, Auto Edit and the editor like any other.
  */
 export function FindClips({ projectId, videoId, onKept }: Props) {
-  const m = useMessages().project;
+  const messages = useMessages();
+  const m = messages.project;
   const words = m.findClips;
   const router = useRouter();
   const inputId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const request = useRef<AbortController | null>(null);
   const toast = useToast();
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
@@ -53,38 +57,49 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
   const pages = response && resultPages(response);
   const busy = paging || searching || !!action;
 
-  async function run(text: string) {
+  function editQuery(value: string) {
+    setQuery(value);
+    if (value.trim() === query.trim()) return;
+    // An old search or page must not put a preview back after the creator clears it.
+    request.current?.abort();
+    setSearching(false);
+    setPaging(false);
+    setResponse(null);
+    setError(null);
+  }
+
+  async function run(text: string, page?: SearchPage) {
     const asked = text.trim();
     if (!canSearch(asked) || busy) return;
-    setSearching(true);
+    const controller = new AbortController();
+    request.current = controller;
     setError(null);
-    setResponse(null);
-    setSelected(0);
+    if (page) {
+      setPaging(true);
+    } else {
+      setSearching(true);
+      setResponse(null);
+    }
     try {
-      setResponse(await findClips(projectId, videoId, asked, related));
-      setKeptNow(new Set());
+      const next = await findClips(projectId, videoId, asked, related, page, controller.signal);
+      if (controller.signal.aborted) return;
+      setResponse(next);
+      setSelected(0);
+      if (!page) setKeptNow(new Set());
     } catch (err) {
-      setError(errorMessage(err));
+      if (!controller.signal.aborted) setError(errorMessage(err));
     } finally {
-      setSearching(false);
+      if (request.current === controller) {
+        request.current = null;
+        setSearching(false);
+        setPaging(false);
+      }
     }
   }
 
-  async function changePage(offset: number | null, chronological: boolean) {
-    if (!response || offset === null || busy) return;
-    setPaging(true);
-    setError(null);
-    try {
-      const page = await findClips(projectId, videoId, response.query, related, {
-        offset, chronological, terms: response.related,
-      });
-      setResponse(page);
-      setSelected(0);
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setPaging(false);
-    }
+  function changePage(offset: number | null, chronological: boolean) {
+    if (!response || offset === null) return;
+    return run(response.query, { offset, chronological, terms: response.related });
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -126,11 +141,13 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
       <h2 id="find-clips-heading" className="sr-only">{words.title}</h2>
       <p id="find-clips-description" className="sr-only">{words.description}</p>
       <form onSubmit={submit} role="search" className="flex items-center gap-2">
-        <label htmlFor={inputId} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control border border-border-strong bg-background px-3 focus-within:border-accent/60 focus-within:ring-2 focus-within:ring-accent/40">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control border border-border-strong bg-background ps-3 pe-1 focus-within:border-accent/60 focus-within:ring-2 focus-within:ring-accent/40">
           <Sparkles aria-hidden="true" className="size-4 shrink-0 text-accent-soft" />
-          <span className="sr-only">{words.label}</span>
+          <label htmlFor={inputId} className="sr-only">{words.label}</label>
           <input
+            ref={input}
             id={inputId}
+            readOnly={!!action}
             type="search"
             dir="auto"
             autoComplete="off"
@@ -139,10 +156,20 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
             placeholder={words.placeholder}
             aria-describedby="find-clips-description"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="h-10 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-subtle pointer-coarse:h-11"
+            onChange={(event) => editQuery(event.target.value)}
+            className="h-10 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-subtle pointer-coarse:h-11 [&::-webkit-search-cancel-button]:hidden"
           />
-        </label>
+          {query ? (
+            <IconButton
+              size="sm"
+              disabled={!!action}
+              aria-label={messages.home.projects.clear}
+              onClick={() => { editQuery(""); input.current?.focus(); }}
+            >
+              <X aria-hidden="true" />
+            </IconButton>
+          ) : null}
+        </div>
         <Button type="submit" className="min-w-11 max-sm:px-3" disabled={!canSearch(query) || busy}>
           {searching ? <Spinner /> : <Search aria-hidden="true" />}
           <span className="max-sm:sr-only">{searching ? words.searching : words.title}</span>
