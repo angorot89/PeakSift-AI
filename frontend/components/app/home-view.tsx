@@ -5,7 +5,6 @@ import {
   BarChart3,
   CalendarClock,
   CheckCircle2,
-  FolderPlus,
   Palette,
   Scissors,
   Search,
@@ -20,10 +19,8 @@ import Link from "next/link";
 import { useMessages } from "@/components/i18n/i18n-provider";
 import { ModeSwitch } from "@/components/app/morocco/morocco-views";
 import { QuickStart } from "@/components/app/quick-start";
-import { ProjectCard, PROJECT_GRID } from "@/components/app/project-list";
+import { ProjectCard } from "@/components/app/project-list";
 import { ErrorState } from "@/components/app/states";
-import { useAuth } from "@/components/auth/auth-provider";
-import { ButtonLink } from "@/components/ui/button-link";
 import { IconButton } from "@/components/ui/icon-button";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -36,7 +33,6 @@ import { useApi } from "@/lib/use-api";
 import { shortHref, statusLabel } from "@/lib/shorts";
 import { useStoredFlag } from "@/lib/use-stored-flag";
 import {
-  displayName,
   getHome,
   gettingStarted,
   type Home,
@@ -44,27 +40,15 @@ import {
   versionTag,
 } from "@/lib/workspace";
 
-function CreateBox({ greeting, momentsHref }: { greeting: string; momentsHref: string | null }) {
-  const m = useMessages();
-  const words = m.home.create;
+function CreateBox({ momentsHref }: { momentsHref: string | null }) {
+  const words = useMessages().shell;
   return (
-    <div className="space-y-3">
-      <QuickStart greeting={greeting} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
-          <ButtonLink href="/projects/new" className="min-h-11 px-2 text-center whitespace-normal" variant="secondary">
-            <FolderPlus aria-hidden="true" />
-            <span className="hidden sm:inline">{words.newEmpty}</span>
-            <span className="sm:hidden">{m.home.projects.newProject}</span>
-          </ButtonLink>
-          <ButtonLink href={momentsHref ?? "/projects"} className="min-h-11 px-2 text-center whitespace-normal" variant="secondary">
-            <Search aria-hidden="true" />
-            <span className="hidden sm:inline">{words.findClips}</span>
-            <span className="sm:hidden">{m.home.tools.findClips.title}</span>
-          </ButtonLink>
-        </div>
+    <div className="gallery-start">
+      <div className="flex items-center justify-between gap-3 sm:ps-3">
+        <span className="text-xl font-bold tracking-tight sm:text-2xl">{words.nav.home}</span>
         <ModeSwitch current="global" compact />
       </div>
+      <QuickStart momentsHref={momentsHref ?? "/projects"} />
     </div>
   );
 }
@@ -118,8 +102,8 @@ function Welcome() {
     { icon: Smartphone, ...words.shorts },
   ];
   return (
-    <div className="space-y-10">
-      <CreateBox greeting={words.greeting} momentsHref={null} />
+    <div className="space-y-6">
+      <CreateBox momentsHref={null} />
       <section aria-labelledby="how-heading">
         <h2 id="how-heading" className="mb-4 text-section">
           {words.howTitle}
@@ -159,15 +143,15 @@ function ShortTile({ short }: { short: HomeShort }) {
           hoverPlay
           ratio="vertical"
           icon={Smartphone}
-          className="rounded-card border border-border transition-[border-color] group-hover:border-border-strong"
+          className="rounded-block bg-surface-3 transition-opacity group-hover:opacity-95"
         >
-          <span className="absolute top-2 start-2">
+          <span className="absolute top-2 start-2 opacity-0 transition-opacity group-focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
             <StatusPill tone={statusLabel(short.short_status, m.shorts).tone} overlay>
               {statusLabel(short.short_status, m.shorts).label}
             </StatusPill>
           </span>
           {tag ? (
-            <FrameTag className="bottom-2 start-2">
+            <FrameTag className="bottom-2 start-2 max-lg:hidden">
               <span aria-hidden="true">v{tag.number}</span>
               <span className="sr-only">{m.ui.version(tag.number, tag.count)}</span>
             </FrameTag>
@@ -187,13 +171,15 @@ function CreateTile({ home }: { home: Home }) {
   const withMoments = home.projects.find((p) => p.detection?.status === "completed" && p.detection.candidates > 0);
   const href = withMoments ? `/projects/${withMoments.id}/clips` : home.projects[0] ? `/projects/${home.projects[0].id}` : "/projects/new";
   return (
-    <li className="min-w-0">
+    <li className="min-w-0 only:col-span-full">
       <Link
         href={href}
-        className="flex aspect-[9/16] flex-col items-center justify-center gap-3 rounded-card border border-dashed border-border-strong p-4 text-center text-sm text-muted transition-colors hover:border-subtle hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className={`flex items-center justify-center gap-3 rounded-block border border-dashed border-border-strong text-center font-medium text-muted transition-colors hover:border-subtle hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${home.recent_shorts.length
+          ? "aspect-[9/16] flex-col p-2 text-xs sm:text-small"
+          : "min-h-24 bg-surface/60 p-4 text-sm"}`}
       >
-        <span className="flex size-11 items-center justify-center rounded-full border border-border-strong bg-surface-2">
-          <Scissors aria-hidden="true" className="size-5 text-foreground" />
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent/10">
+          <Scissors aria-hidden="true" className="size-5 text-accent-soft" />
         </span>
         {words.createTile}
       </Link>
@@ -209,7 +195,7 @@ function GettingStarted({ home }: { home: Home }) {
   if (complete || dismissed) return null;
   const done = steps.filter((step) => step.done).length;
   return (
-    <section aria-labelledby="start-heading" className="next-up rounded-card border border-border bg-surface px-5 py-4">
+    <section aria-labelledby="start-heading" className="next-up mb-6 rounded-card border border-border bg-surface px-5 py-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id="start-heading" className="text-title">{words.title}</h2>
@@ -245,18 +231,16 @@ function ViewAll({ href, children }: { href: string; children: string }) {
   return (
     <Link
       href={href}
-      className="inline-flex min-h-8 items-center gap-1.5 rounded-control px-1 text-sm text-muted pointer-coarse:min-h-11 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      className="inline-flex min-h-8 items-center gap-2 rounded-control px-1 text-sm text-foreground underline underline-offset-3 transition-colors hover:text-accent-soft sm:text-[0.95rem] pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       {children}
-      <ArrowRight aria-hidden="true" className="size-4" />
+      <ArrowRight aria-hidden="true" className="size-[18px] rtl:rotate-180" />
     </Link>
   );
 }
 
 function Returning({ home }: { home: Home }) {
   const words = useMessages().home;
-  const { user } = useAuth();
-  const name = user ? displayName(user.email) : "";
   const recent = new Map(home.projects.map((project) => [project.id, project]));
   // Keep the server's priorities, including work on projects older than the recent list.
   const priority = new Set(home.continue_items.map((item) => item.project_id));
@@ -265,22 +249,22 @@ function Returning({ home }: { home: Home }) {
   const withSource = home.projects.find((p) => p.source);
   const momentsHref = withSource ? `/projects/${withSource.id}/clips` : null;
   return (
-    <div className="space-y-7 sm:space-y-8">
-      <CreateBox greeting={name ? words.greetingName(name) : words.welcomeBack} momentsHref={momentsHref} />
+    <div>
+      <CreateBox momentsHref={momentsHref} />
 
       <GettingStarted home={home} />
 
-      <section aria-labelledby="projects-heading">
+      <section className="gallery-shelf" aria-labelledby="projects-heading">
         <SectionHeader
           id="projects-heading"
           title={home.continue_items.length ? words.continueTitle : words.recentProjects}
           actions={<ViewAll href="/projects">{home.project_count > home.projects.length ? words.viewAllCount(home.project_count) : words.viewAllProjects}</ViewAll>}
         />
-        <ul className={PROJECT_GRID}>
+        <ul className="grid grid-cols-1 gap-x-4 gap-y-6 min-[500px]:grid-cols-2 min-[720px]:grid-cols-3">
           {home.continue_items.map((item) => {
             const project = recent.get(item.project_id);
             return project ? (
-              <ProjectCard key={project.id} project={project} summary={project} action={item} />
+              <ProjectCard gallery key={project.id} project={project} summary={project} action={item} />
             ) : (
               <li key={item.project_id}>
                 <Link href={item.href} className="flex h-full flex-col justify-center gap-2 rounded-card border border-border bg-surface p-5 hover:border-accent/50">
@@ -291,25 +275,25 @@ function Returning({ home }: { home: Home }) {
               </li>
             );
           })}
-          {others.map((project) => <ProjectCard key={project.id} project={project} summary={project} />)}
+          {others.map((project) => <ProjectCard gallery key={project.id} project={project} summary={project} />)}
         </ul>
       </section>
 
-      <section aria-labelledby="shorts-heading">
+      <section className="gallery-shelf" aria-labelledby="shorts-heading">
         <SectionHeader
           id="shorts-heading"
           title={words.recentShorts}
-          description={home.recent_shorts.length ? words.shortsReady : words.shortsEmpty}
+          description={home.recent_shorts.length ? undefined : words.shortsEmpty}
           actions={home.recent_shorts.length ? <ViewAll href="/shorts">{words.viewAllShorts}</ViewAll> : null}
         />
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-7">
+        <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5 xl:grid-cols-8 xl:gap-4">
           {home.recent_shorts.map((short) => (
             <ShortTile key={short.edit_id} short={short} />
           ))}
           <CreateTile home={home} />
         </ul>
       </section>
-      <Tools momentsHref={momentsHref} />
+      <div className="border-t border-border pt-6"><Tools momentsHref={momentsHref} /></div>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import {
   ArrowRight,
+  ChevronDown,
   Globe,
   ImageIcon,
   Languages,
@@ -21,6 +22,7 @@ import { ErrorState } from "@/components/app/states";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useMessages } from "@/components/i18n/i18n-provider";
 import { ButtonLink } from "@/components/ui/button-link";
+import { Menu } from "@/components/ui/menu";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { inputClasses } from "@/components/ui/input-styles";
@@ -74,6 +76,35 @@ export function ModeSwitch({ current, compact = false }: { current: "global" | "
       setBusy(null);
     }
   }
+  if (compact) {
+    return (
+      <div className="min-w-0">
+        <Menu
+          label={words.modeSwitch.group}
+          namedByContent
+          triggerClassName="flex min-h-9 max-w-full items-center gap-2.5 rounded-control border border-border bg-transparent px-3 text-sm font-medium transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:min-h-11"
+          trigger={
+            <>
+              <Globe aria-hidden="true" className="size-[18px] shrink-0" />
+              <span className="truncate">
+                <span className="max-sm:hidden">{words.modes.global} / {words.modes.morocco}</span>
+                <span className="sm:hidden">{words.modes[saved]}</span>
+              </span>
+              <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+            </>
+          }
+          items={MODES.map((mode) => ({
+            label: words.modes[mode.key],
+            icon: mode.key === "global" ? Globe : Languages,
+            disabled: !!busy || (current === mode.key && saved === mode.key),
+            onSelect: () => void choose(mode),
+          }))}
+        />
+        <span className="sr-only" role="status">{words.modeSwitch.newProjects(defaultModeLabel(saved, words.modes))}</span>
+        {error ? <p role="alert" className="text-small text-danger">{error}</p> : null}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center gap-3 max-sm:w-full max-sm:[&>div]:w-full max-sm:[&_button]:flex-1">
       <div role="group" aria-label={words.modeSwitch.group} className="inline-flex max-w-full gap-1 rounded-block border border-border bg-surface/80 p-1" title={words.modeSwitch.newProjects(defaultModeLabel(saved, words.modes))}>
@@ -84,7 +115,7 @@ export function ModeSwitch({ current, compact = false }: { current: "global" | "
             aria-pressed={current === mode.key}
             disabled={busy !== null}
             onClick={() => void choose(mode)}
-            className={`inline-flex items-center justify-center gap-2 rounded-control font-medium ${compact ? "min-h-8 px-2.5 text-small pointer-coarse:min-h-11" : "min-h-11 px-4 text-sm"} transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait ${
+            className={`inline-flex items-center justify-center gap-2 rounded-control font-medium min-h-11 px-4 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait ${
               current === mode.key ? "bg-surface-3 text-foreground shadow-[inset_0_0_0_1px_var(--border-strong)]" : "text-muted hover:text-foreground"
             }`}
           >
@@ -93,8 +124,8 @@ export function ModeSwitch({ current, compact = false }: { current: "global" | "
           </button>
         ))}
       </div>
-      {compact ? null : <StatusPill tone="success">{words.modeSwitch.globalIncluded}</StatusPill>}
-      <p className={compact ? "sr-only" : "text-small text-muted"}>{words.modeSwitch.newProjects(defaultModeLabel(saved, words.modes))}</p>
+      <StatusPill tone="success">{words.modeSwitch.globalIncluded}</StatusPill>
+      <p className="text-small text-muted">{words.modeSwitch.newProjects(defaultModeLabel(saved, words.modes))}</p>
       {error ? <p role="alert" className="text-small text-rose-300">{error}</p> : null}
     </div>
   );

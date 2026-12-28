@@ -24,11 +24,12 @@ const tones = { attention: "bg-warning", action: "bg-accent-soft", waiting: "bg-
 
 type Preview = Pick<Project, "id" | "name" | "created_at">;
 
-export function ProjectCard({ project, summary, action, list = false }: {
+export function ProjectCard({ project, summary, action, list = false, gallery = false }: {
   project: Preview;
   summary?: ProjectSummary;
   action?: NextAction;
   list?: boolean;
+  gallery?: boolean;
 }) {
   const m = useMessages();
   const ago = useRelativeTime();
@@ -36,23 +37,58 @@ export function ProjectCard({ project, summary, action, list = false }: {
   const next = action ?? summary?.next_action;
   const playable = source?.status === "ready";
   const count = summary?.detection?.candidates ?? 0;
+  const frame = (
+    <VideoFrame
+      src={playable ? videoContentUrl(source.id) : null}
+      at={Math.min(3, (source?.duration_seconds ?? 2) / 3)}
+      icon={source ? Film : Folder}
+      hoverPlay
+      className={list ? "w-24 shrink-0 rounded-control sm:w-32" : gallery ? "w-full rounded-md" : "w-full border-b border-border"}
+    >
+      {playable && source.duration_seconds ? <FrameTag className="end-2 bottom-2">{clock(source.duration_seconds)}</FrameTag> : null}
+      {count > 0 && !list && !gallery ? (
+        <FrameTag className="start-3 top-3 inline-flex items-center gap-1.5">
+          <Scissors className="size-3.5" aria-hidden="true" /> {m.project.momentCount(count)}
+        </FrameTag>
+      ) : null}
+    </VideoFrame>
+  );
+
+  if (gallery) {
+    return (
+      <li className="group relative min-w-0">
+        <Link
+          href={`/projects/${project.id}`}
+          className="block rounded-block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+        >
+          {frame}
+          <span className="mt-1.5 block truncate text-[clamp(1rem,1.46vw,1.375rem)] leading-tight font-extrabold tracking-tight transition-colors group-hover:text-accent-soft rtl:tracking-normal">
+            <bdi>{project.name}</bdi>
+          </span>
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-small text-muted xl:text-sm">
+            {count ? <span>{m.project.momentCount(count)} · </span> : null}
+            {summary ? ago(summary.last_activity_at) : m.home.projects.created(formatDate(project.created_at))}
+          </span>
+        </Link>
+        {next ? (
+          <Link
+            href={next.href}
+            title={next.description}
+            className="absolute start-2 top-2 inline-flex min-h-9 max-w-[calc(100%-1rem)] items-center gap-2 rounded-control bg-black/80 px-3 text-small font-medium text-white opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-coarse:opacity-100"
+          >
+            <span className="sr-only">{project.name} · {m.home.tones[next.tone]} · </span>
+            <span className="truncate">{next.cta ?? next.title}</span>
+            <ArrowRight className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+          </Link>
+        ) : null}
+      </li>
+    );
+  }
+
   return (
     <li className={`group relative flex min-w-0 rounded-card border border-border bg-surface shadow-card transition-colors hover:border-border-strong focus-within:border-accent/70 ${list ? "flex-wrap items-center gap-3 p-3 sm:gap-4" : "flex-col overflow-hidden"}`}>
       <Link href={`/projects/${project.id}`} className={`flex min-w-0 flex-1 rounded-block outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset ${list ? "items-center gap-3 sm:gap-4" : "flex-col"}`}>
-        <VideoFrame
-          src={playable ? videoContentUrl(source.id) : null}
-          at={Math.min(3, (source?.duration_seconds ?? 2) / 3)}
-          icon={source ? Film : Folder}
-          hoverPlay
-          className={list ? "w-24 shrink-0 rounded-control sm:w-32" : "w-full border-b border-border"}
-        >
-          {playable && source.duration_seconds ? <FrameTag className="end-2 bottom-2">{clock(source.duration_seconds)}</FrameTag> : null}
-          {count > 0 && !list ? (
-            <FrameTag className="start-3 top-3 inline-flex items-center gap-1.5">
-              <Scissors className="size-3.5" aria-hidden="true" /> {m.project.momentCount(count)}
-            </FrameTag>
-          ) : null}
-        </VideoFrame>
+        {frame}
         <span className={`flex min-w-0 flex-1 items-start gap-3 ${list ? "" : "px-4 py-3.5"}`}>
           <span className="min-w-0 flex-1">
             <span dir="auto" className="line-clamp-2 font-semibold break-words text-foreground">{project.name}</span>

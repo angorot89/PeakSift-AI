@@ -1,11 +1,13 @@
 "use client";
 
-import { ArrowRight, Captions, Sparkles, UploadCloud, type LucideIcon } from "lucide-react";
+import { ArrowRight, Captions, Scissors, Sparkles, Upload, UploadCloud, type LucideIcon } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useMessages } from "@/components/i18n/i18n-provider";
-import { PeakWave } from "@/components/app/peak-wave";
+import galleryFilm from "@/components/app/gallery-film.png";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { FormError } from "@/components/ui/form-error";
@@ -39,11 +41,11 @@ export function fileProblem(file: File): "type" | "empty" | null {
 export function QuickStart({
   market,
   className = "",
-  greeting,
+  momentsHref,
 }: {
   market?: string;
   className?: string;
-  greeting: string;
+  momentsHref: string;
 }) {
   const m = useMessages();
   const words = m.home.quickStart;
@@ -76,7 +78,7 @@ export function QuickStart({
     event.target.value = ""; // allow re-selecting the same file after an error
   }
 
-  function handleDrop(event: DragEvent<HTMLLabelElement>) {
+  function handleDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
     setDragging(false);
     if (!busy) choose(event.dataTransfer.files);
@@ -98,6 +100,11 @@ export function QuickStart({
         transcription_started: result.transcription_started,
       });
       if (notice) toast(words.notice[notice]);
+      // Home can stay mounted in the navigation cache when the next project opens.
+      setFile(null);
+      setName("");
+      setPhase("idle");
+      setProgress(0);
       router.push(`/projects/${result.project.id}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) setUser(null);
@@ -110,43 +117,42 @@ export function QuickStart({
     <section
       id="start"
       aria-labelledby={headingId}
-      className={`studio-banner relative scroll-mt-24 overflow-hidden rounded-card border transition-colors ${dragging ? "border-sky-300 ring-2 ring-sky-300/25" : "border-[#364078]"} ${className}`}
+      onDragOver={(event) => {
+        event.preventDefault();
+        if (!busy) setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false);
+      }}
+      onDrop={handleDrop}
+      className={`gallery-hero relative scroll-mt-24 ${dragging ? "rounded-card bg-accent/5 ring-2 ring-accent" : ""} ${className}`}
     >
-      <PeakWave />
-      <div className="pointer-events-none absolute inset-0 bg-linear-to-r from-[#161936] via-[#161936]/65 to-transparent sm:via-[#151936]/15 rtl:bg-linear-to-l" />
-      <div className="relative px-5 py-6 sm:px-8 sm:py-8">
-        <p className="mb-2 max-w-md truncate text-sm font-medium text-indigo-200">{greeting}</p>
-        <h1 id={headingId} className="max-w-2xl text-[clamp(1.7rem,3.2vw,2.55rem)] leading-[1.13] font-bold tracking-tight text-balance text-white">
-          {m.home.create.title}
-        </h1>
+      <div className="gallery-intro">
+        <h1 id={headingId} className="gallery-headline">{m.home.create.title}</h1>
         {!file ? (
-          <label
-            htmlFor={inputId}
-            onDragOver={(event) => {
-              event.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={handleDrop}
-            className="mt-6 flex w-fit cursor-pointer flex-wrap items-center gap-x-4 gap-y-3 text-sm text-indigo-100 after:absolute after:inset-0"
-          >
-            <input
-              id={inputId}
-              type="file"
-              accept={ACCEPT_ATTRIBUTE}
-              onChange={handleChange}
-              className="peer sr-only"
-              aria-describedby={`${inputId}-hint`}
-            />
-            <span className="inline-flex min-h-11 items-center gap-2 rounded-control bg-white px-5 font-semibold text-[#171933] shadow-lg transition-colors hover:bg-indigo-100 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-sky-300">
-              <UploadCloud aria-hidden="true" className="size-5" />
-              {words.uploadVideo}
-            </span>
-            <span className="hidden sm:inline">{words.dragHere}</span>
-            <span id={`${inputId}-hint`} className="basis-full text-xs text-indigo-200">{upload.accepted}</span>
-          </label>
+          <div className="gallery-actions">
+            <label htmlFor={inputId} className="cursor-pointer" title={`${words.dragHere} · ${upload.accepted}`}>
+              <input
+                id={inputId}
+                type="file"
+                accept={ACCEPT_ATTRIBUTE}
+                onChange={handleChange}
+                className="peer sr-only"
+                aria-describedby={`${inputId}-hint`}
+              />
+              <span className="gallery-action gallery-upload peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-accent">
+                <Upload aria-hidden="true" />
+                {words.uploadVideo}
+              </span>
+            </label>
+            <span id={`${inputId}-hint`} className="sr-only">{words.dragHere} · {upload.accepted}</span>
+            <Link href={momentsHref} className="gallery-action gallery-find focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
+              <Scissors aria-hidden="true" />
+              {m.project.findClips.title}
+            </Link>
+          </div>
         ) : (
-          <form onSubmit={start} noValidate className="mt-5 max-w-xl space-y-4 rounded-card border border-border-strong bg-background p-4">
+          <form onSubmit={start} noValidate className="mt-5 max-w-xl space-y-4 rounded-card border border-border-strong bg-surface p-4">
             <div className="rounded-block border border-border bg-surface px-4 py-3">
               <p className="font-medium break-all text-foreground">{file.name}</p>
               <p className="text-small text-muted">{formatBytes(file.size)}</p>
@@ -163,7 +169,7 @@ export function QuickStart({
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                 />
-                <ol className="grid gap-2 text-small text-muted sm:grid-cols-3">
+                <ol className="flex flex-wrap gap-3 text-small text-muted">
                   {AFTER.map((step, index) => (
                     <li key={step.key} className="flex items-center gap-2">
                       <step.icon aria-hidden="true" className="size-4 shrink-0 text-accent-soft" />
@@ -174,7 +180,7 @@ export function QuickStart({
                     </li>
                   ))}
                 </ol>
-                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
                   <Button
                     variant="ghost"
                     onClick={() => {
@@ -212,6 +218,13 @@ export function QuickStart({
           </div>
         ) : null}
       </div>
+      <Image
+        src={galleryFilm}
+        alt=""
+        preload
+        sizes="(max-width: 640px) 92vw, (max-width: 859px) 53vw, (max-width: 1580px) 44vw, 730px"
+        className="pointer-events-none h-auto w-full select-none"
+      />
     </section>
   );
 }
