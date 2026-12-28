@@ -2,6 +2,7 @@
 
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Clapperboard, Download, MoreHorizontal, RotateCcw, Wand2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useMessages } from "@/components/i18n/i18n-provider";
@@ -21,6 +22,8 @@ import {
   retryClip,
   type GeneratedClip,
 } from "@/lib/clips";
+import { autoEditHref } from "@/lib/auto-edit";
+import type { Preparation } from "@/lib/preparation-rules";
 import type { ClipCandidate } from "@/lib/clip-detection";
 import { createHref } from "@/lib/edits";
 import { formatDuration } from "@/lib/format";
@@ -35,7 +38,8 @@ type Props = {
   /** The clip known from the page's listing; `undefined` means "not known, fetch it". */
   initialClip: GeneratedClip | null | undefined;
   onChange?: (clip: GeneratedClip) => void;
-  /** The card's other actions (preview, save, dismiss), shown in one row after Create Short. */
+  draft?: Preparation;
+  /** The card's other actions (save, dismiss), shown in one row after Create Short. */
   secondary?: ReactNode;
 };
 
@@ -45,7 +49,7 @@ type Props = {
  * one timer per clip, cleared on unmount or when it finishes. Responses older than the state
  * on screen (e.g. a poll that started before Retry) are ignored.
  */
-export function ClipRenderControls({ projectId, videoId, runId, candidate, initialClip, onChange, secondary }: Props) {
+export function ClipRenderControls({ projectId, videoId, runId, candidate, initialClip, onChange, secondary, draft }: Props) {
   const m = useMessages();
   const words = m.project.clipRender;
   const { setUser } = useAuth();
@@ -190,16 +194,24 @@ export function ClipRenderControls({ projectId, videoId, runId, candidate, initi
     } else {
       downloadUrl = clipDownloadUrl(clip.id);
       status = (
-        <p className="flex items-center gap-1.5 text-xs text-muted">
+        <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
           <CheckCircle2 aria-hidden="true" className="size-3.5 text-success" />
           {words.ready(formatDuration(clip.duration_seconds))}
+          {draft?.stage === "ready" && draft.clip_id === clip.id && draft.plan_id ? (
+            <Link
+              className="ms-auto inline-flex min-h-8 items-center rounded text-sm font-medium text-accent-soft hover:underline focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:min-h-11"
+              href={`${autoEditHref(projectId, clip.id)}?plan=${draft.plan_id}`}
+            >
+              {m.autoEdit.drafts.review}
+            </Link>
+          ) : null}
         </p>
       );
     }
   }
 
   return (
-    <div className="mt-4 space-y-3" role="group" aria-label={words.actionsFor(candidate.title)}>
+    <div className="space-y-2 border-t border-border pt-3" role="group" aria-label={words.actionsFor(candidate.title)}>
       <div className="flex flex-wrap items-center gap-2">
         {primary}
         {secondary}

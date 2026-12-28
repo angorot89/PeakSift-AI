@@ -1,14 +1,12 @@
 "use client";
 
-import { Bookmark, Check, ChevronLeft, ChevronRight, Clock3, Search, Wand2 } from "lucide-react";
+import { Bookmark, Check, ChevronLeft, ChevronRight, Clock3, Search, Sparkles, Wand2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { FoundMoment } from "@/components/app/found-moment";
 import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
-import { inputClasses } from "@/components/ui/input-styles";
-import { Panel } from "@/components/ui/panel";
 import { Spinner } from "@/components/ui/progress";
 import { useToast } from "@/components/ui/toast";
 import { FrameTag, VideoFrame } from "@/components/ui/video-frame";
@@ -120,12 +118,39 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
   const empty = response && response.results.length === 0 ? emptySearch(response.terms, response.related) : null;
 
   return (
-    <Panel
+    <section
       id="find-clips"
-      title={words.title}
-      description={words.description}
-      actions={
-        <label className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-small text-muted pointer-coarse:min-h-11">
+      aria-labelledby="find-clips-heading"
+      className="scroll-mt-24 rounded-card border border-accent/25 bg-linear-to-br from-accent/10 via-surface to-surface p-3 shadow-card sm:p-4"
+    >
+      <h2 id="find-clips-heading" className="sr-only">{words.title}</h2>
+      <p id="find-clips-description" className="sr-only">{words.description}</p>
+      <form onSubmit={submit} role="search" className="flex items-center gap-2">
+        <label htmlFor={inputId} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control border border-border-strong bg-background px-3 focus-within:border-accent/60 focus-within:ring-2 focus-within:ring-accent/40">
+          <Sparkles aria-hidden="true" className="size-4 shrink-0 text-accent-soft" />
+          <span className="sr-only">{words.label}</span>
+          <input
+            id={inputId}
+            type="search"
+            dir="auto"
+            autoComplete="off"
+            enterKeyHint="search"
+            maxLength={FIND_CLIPS_QUERY_MAX}
+            placeholder={words.placeholder}
+            aria-describedby="find-clips-description"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className="h-10 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-subtle pointer-coarse:h-11"
+          />
+        </label>
+        <Button type="submit" className="min-w-11 max-sm:px-3" disabled={!canSearch(query) || busy}>
+          {searching ? <Spinner /> : <Search aria-hidden="true" />}
+          <span className="max-sm:sr-only">{searching ? words.searching : words.title}</span>
+        </Button>
+      </form>
+
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <label className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-2 text-xs text-muted pointer-coarse:min-h-11">
           <input
             type="checkbox"
             checked={related}
@@ -139,51 +164,25 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
           />
           {words.includeRelated}
         </label>
-      }
-    >
-      <form onSubmit={submit} role="search" className="flex flex-col gap-2 sm:flex-row">
-        <label htmlFor={inputId} className="sr-only">
-          {words.label}
-        </label>
-        <div className="relative flex-1">
-          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 start-3 size-4 -translate-y-1/2 text-subtle" />
-          <input
-            id={inputId}
-            type="search"
-            dir="auto"
-            autoComplete="off"
-            enterKeyHint="search"
-            maxLength={FIND_CLIPS_QUERY_MAX}
-            placeholder={words.examples[0]}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className={`${inputClasses} ps-9`}
-          />
-        </div>
-        <Button type="submit" disabled={!canSearch(query) || busy}>
-          {searching ? <Spinner /> : <Search aria-hidden="true" />}
-          {searching ? words.searching : words.title}
-        </Button>
-      </form>
-
-      {!response && !searching ? (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="text-small text-subtle">{words.try}</span>
-          {words.examples.map((example) => (
-            <button
-              key={example}
-              type="button"
-              onClick={() => {
-                setQuery(example);
-                void run(example);
-              }}
-              className="min-h-8 rounded-full border border-border px-3 text-small text-muted transition-colors hover:border-accent/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-coarse:min-h-11"
-            >
-              {example}
-            </button>
-          ))}
-        </div>
-      ) : null}
+        {!response && !searching ? (
+          <div className="hidden min-w-0 flex-1 items-center gap-1.5 overflow-x-auto p-1 [scrollbar-width:none] sm:order-first sm:flex">
+            <span className="me-1 shrink-0 text-xs text-subtle">{words.try}</span>
+            {words.examples.map((example) => (
+              <button
+                key={example}
+                type="button"
+                onClick={() => {
+                  setQuery(example);
+                  void run(example);
+                }}
+                className="min-h-8 shrink-0 rounded-full border border-border bg-background/40 px-2.5 text-xs text-muted transition-colors hover:border-accent/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-coarse:min-h-11"
+              >
+                {example}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
 
       {error ? (
         <div className="mt-3">
@@ -277,6 +276,6 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
           </div>
         </div>
       ) : null}
-    </Panel>
+    </section>
   );
 }

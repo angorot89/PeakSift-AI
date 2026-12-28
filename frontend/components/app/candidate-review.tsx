@@ -1,9 +1,10 @@
 "use client";
 
-import { Bookmark, BookmarkCheck, ChevronDown, EyeOff, Film, Play, Search, SearchX, Star, Undo2, X } from "lucide-react";
+import { Bookmark, BookmarkCheck, ChevronDown, EyeOff, Play, Search, SearchX, Star, Undo2, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useMessages } from "@/components/i18n/i18n-provider";
-import { MediaFrame } from "@/components/ui/media-frame";
+import { IconButton } from "@/components/ui/icon-button";
+import { FrameTag, VideoFrame } from "@/components/ui/video-frame";
 import { BatchShorts } from "@/components/app/batch-shorts";
 import { ClipRenderControls } from "@/components/app/clip-render-controls";
 import { EmptyState, ErrorState } from "@/components/app/states";
@@ -24,6 +25,7 @@ import {
 import type { GeneratedClip } from "@/lib/clips";
 import { formatDuration, formatTimestamp } from "@/lib/format";
 import { MOMENT_FILTERS, emptyMoments, momentCount, momentQuery, type MomentFilter } from "@/lib/moments";
+import type { Preparation } from "@/lib/preparation-rules";
 import { videoContentUrl } from "@/lib/videos";
 import { momentCategory } from "@/lib/moments";
 import { momentLabel } from "@/lib/workspace";
@@ -56,23 +58,19 @@ function ClipPreview({
     if (!video) return;
     if (video.currentTime >= end) {
       video.pause();
-      video.currentTime = end;
+      if (video.currentTime > end) video.currentTime = end;
     } else if (video.currentTime < start - 0.5) {
       video.currentTime = start;
     }
   }
 
   return (
-    <MediaFrame
-      icon={Film}
-      label={words.sourcePreview}
-      meta={words.ofOriginal(formatTimestamp(start), formatTimestamp(end))}
-      className="animate-fade-in"
-    >
+    <figure aria-label={words.sourcePreview}>
       {/* The media fragment makes the browser start at `start`; timeupdate stops at `end`. */}
       <video
         ref={ref}
         controls
+        playsInline
         autoPlay
         preload="metadata"
         src={`${videoContentUrl(videoId)}#t=${start.toFixed(2)},${end.toFixed(2)}`}
@@ -81,74 +79,15 @@ function ClipPreview({
             ref.current.currentTime = start;
           }
         }}
+        onPlay={(event) => {
+          const video = event.currentTarget;
+          if (video.currentTime >= end - 0.03 || video.currentTime < start) video.currentTime = start;
+        }}
         onTimeUpdate={clampToRange}
         className="aspect-video w-full bg-black"
         aria-label={words.previewRange(title, formatTimestamp(start), formatTimestamp(end))}
       />
-    </MediaFrame>
-  );
-}
-
-/** A still from the moment, loaded only once the card scrolls into view; pressing it previews. */
-function MomentThumbnail({
-  videoId,
-  start,
-  title,
-  previewing,
-  onPreview,
-}: {
-  videoId: string;
-  start: number;
-  title: string;
-  previewing: boolean;
-  onPreview: () => void;
-}) {
-  const words = useMessages().project.moments;
-  const ref = useRef<HTMLButtonElement>(null);
-  const [visible, setVisible] = useState(false);
-  const [painted, setPainted] = useState(false);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setVisible(true);
-        observer.disconnect();
-      }
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  return (
-    <button
-      ref={ref}
-      type="button"
-      onClick={onPreview}
-      aria-pressed={previewing}
-      aria-label={previewing ? words.closePreviewOf(title) : words.previewOf(title)}
-      className="group relative block aspect-video w-28 shrink-0 self-start overflow-hidden rounded-block border border-border bg-[linear-gradient(160deg,var(--surface-3),var(--background))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:w-44"
-    >
-      <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-subtle">
-        <Film className="size-5" />
-      </span>
-      {visible ? (
-        <video
-          src={`${videoContentUrl(videoId)}#t=${(start + 0.5).toFixed(2)}`}
-          preload="metadata"
-          muted
-          playsInline
-          aria-hidden="true"
-          tabIndex={-1}
-          onLoadedData={() => setPainted(true)}
-          className={`relative size-full object-cover transition-opacity ${painted ? "opacity-100" : "opacity-0"}`}
-        />
-      ) : null}
-      <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/30">
-        <span className="flex size-9 items-center justify-center rounded-full bg-black/70 text-white">
-          {previewing ? <X aria-hidden="true" className="size-4" /> : <Play aria-hidden="true" className="size-4" />}
-        </span>
-      </span>
-    </button>
+    </figure>
   );
 }
 
@@ -195,11 +134,11 @@ function MomentCard({
   const label = momentLabel(candidate.rank, candidate.overall_score);
   const searched = candidate.origin === "search";
   const times = (
-    <p className="tabular text-xs text-muted">
+    <p dir="ltr" className="tabular text-xs text-muted">
       <time dateTime={`PT${Math.floor(candidate.start)}S`}>{formatTimestamp(candidate.start)}</time>
       {" – "}
       <time dateTime={`PT${Math.floor(candidate.end)}S`}>{formatTimestamp(candidate.end)}</time>
-      <span className="text-subtle"> · {formatDuration(candidate.duration)}</span>
+      {dismissed ? <span className="text-subtle"> · {formatDuration(candidate.duration)}</span> : null}
     </p>
   );
 
@@ -220,87 +159,94 @@ function MomentCard({
   }
 
   const secondary = (
-    <>
-      <Button variant="secondary" size="sm" onClick={onPreview} aria-pressed={previewing}>
-        {previewing ? <X aria-hidden="true" /> : <Play aria-hidden="true" />}
-        {previewing ? words.closePreview : words.preview}
-      </Button>
-      <span className="ms-auto flex items-center gap-1">
-        {saved ? (
-          <Button variant="ghost" size="sm" onClick={() => onDecide("reset")} disabled={busy} aria-pressed="true">
-            <BookmarkCheck aria-hidden="true" className="text-success" />
-            {words.saved}
-          </Button>
-        ) : (
-          <Button variant="ghost" size="sm" onClick={() => onDecide("save")} disabled={busy} aria-pressed="false">
-            <Bookmark aria-hidden="true" />
-            {words.save}
-          </Button>
-        )}
-        <Button variant="ghost" size="sm" onClick={() => onDecide("dismiss")} disabled={busy}>
-          <EyeOff aria-hidden="true" />
-          {words.dismiss}
-        </Button>
-      </span>
-    </>
+    <span className="ms-auto flex items-center gap-1">
+      <IconButton
+        size="sm"
+        onClick={() => onDecide(saved ? "reset" : "save")}
+        disabled={busy}
+        aria-pressed={saved}
+        title={saved ? words.saved : words.save}
+        aria-label={saved ? words.saved : words.save}
+      >
+        {saved ? <BookmarkCheck aria-hidden="true" className="text-success" /> : <Bookmark aria-hidden="true" />}
+      </IconButton>
+      <IconButton size="sm" onClick={() => onDecide("dismiss")} disabled={busy} aria-label={words.dismiss} title={words.dismiss}>
+        <EyeOff aria-hidden="true" />
+      </IconButton>
+    </span>
   );
 
   return (
     <li
-      className={`rounded-card border bg-surface p-4 transition-colors sm:p-5 ${saved ? "border-success/40" : "border-border"}`}
-      aria-label={`${m.momentLabels[label]}${words.labelSeparator}${candidate.title}`}
+      className={`flex min-w-0 flex-col rounded-card border bg-surface shadow-card transition-colors ${saved ? "border-success/40" : "border-border hover:border-border-strong"}`}
+      aria-label={`${searched ? words.youAsked : m.momentLabels[label]}${words.labelSeparator}${candidate.title}`}
     >
-      <div className="flex gap-3 sm:gap-4">
-        <MomentThumbnail
-          videoId={videoId}
-          start={candidate.start}
-          title={candidate.title}
-          previewing={previewing}
-          onPreview={onPreview}
-        />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {searched ? (
-              // Find Clips: the creator asked for this moment. It is a search match, not a ranking.
-              <span className="inline-flex items-center gap-1 rounded-md bg-violet/15 px-1.5 py-0.5 text-caption font-medium text-violet-200">
-                <Search aria-hidden="true" className="size-3" />
-                {words.youAsked}
+      <div className="relative aspect-video overflow-hidden rounded-t-card bg-black">
+        {previewing ? (
+          <ClipPreview videoId={videoId} start={candidate.start} end={candidate.end} title={candidate.title} />
+        ) : null}
+        <button
+          type="button"
+          onClick={onPreview}
+          aria-label={previewing ? words.closePreviewOf(candidate.title) : words.previewOf(candidate.title)}
+          className={`group absolute flex items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:rounded-[inherit] focus-visible:after:border-2 focus-visible:after:border-accent ${previewing
+            ? "end-2 top-2 size-9 rounded-full bg-black/75 text-white hover:bg-black pointer-coarse:size-11"
+            : "inset-0 w-full"}`}
+        >
+          {previewing ? <X aria-hidden="true" className="size-4" /> : (
+            <VideoFrame src={videoContentUrl(videoId)} at={candidate.start + Math.min(0.5, candidate.duration / 2)} className="w-full">
+              <span className="absolute inset-0 grid place-items-center transition-colors group-hover:bg-black/15">
+                <span className="grid size-12 place-items-center rounded-full border border-white/30 bg-black/55 text-white shadow-lg backdrop-blur-md transition-transform motion-safe:group-hover:scale-110">
+                  <Play aria-hidden="true" className="ms-0.5 size-5 fill-current" />
+                </span>
               </span>
-            ) : (
-              <>
-                <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-caption font-medium ${LABEL_STYLES[label]}`}>
-                  {label === "topPick" ? <Star aria-hidden="true" className="size-3" /> : null}
-                  {m.momentLabels[label]}
-                </span>
-                <span className="rounded-md bg-surface-3 px-1.5 py-0.5 text-caption font-medium text-muted">
-                  {m.categories[momentCategory(candidate.category)]}
-                </span>
-              </>
-            )}
-          </div>
-          <h3 dir="auto" className="mt-1.5 text-section text-balance break-words text-foreground">{candidate.title}</h3>
-          <div className="mt-0.5">{times}</div>
-          <blockquote className="mt-3 border-s-2 border-accent/60 ps-3 text-sm leading-relaxed text-pretty text-foreground">
-            {candidate.hook}
+              <FrameTag className="end-3 bottom-3">{formatDuration(candidate.duration)}</FrameTag>
+            </VideoFrame>
+          )}
+        </button>
+      </div>
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {searched ? (
+            // Find Clips: the creator asked for this moment. It is a search match, not a ranking.
+            <span className="inline-flex items-center gap-1 rounded-md bg-violet/15 px-1.5 py-0.5 text-caption font-medium text-violet-200">
+              <Search aria-hidden="true" className="size-3" />
+              {words.youAsked}
+            </span>
+          ) : (
+            <>
+              <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-caption font-medium ${LABEL_STYLES[label]}`}>
+                {label === "topPick" ? <Star aria-hidden="true" className="size-3" /> : null}
+                {m.momentLabels[label]}
+              </span>
+              <span className="rounded-md bg-surface-3 px-1.5 py-0.5 text-caption font-medium text-muted">
+                {m.categories[momentCategory(candidate.category)]}
+              </span>
+            </>
+          )}
+          <div className="ms-auto">{times}</div>
+        </div>
+        <div className="min-w-0">
+          <h3 className="text-[1.125rem] leading-snug font-semibold tracking-tight text-balance break-words text-foreground">
+            <bdi>{candidate.title}</bdi>
+          </h3>
+          <blockquote className="mt-2 border-s-2 border-accent/60 ps-3 text-sm leading-relaxed break-words text-muted">
+            <bdi>{candidate.hook}</bdi>
           </blockquote>
-          <p className="mt-2 line-clamp-2 text-small text-pretty text-muted">
-            <span className="text-subtle">{words.why}</span>
-            {candidate.rationale}
-          </p>
-          <details className="group mt-2">
+          <details className="group mt-1">
             <summary className="inline-flex min-h-8 cursor-pointer pointer-coarse:min-h-11 list-none items-center gap-1 rounded text-xs text-accent-soft select-none hover:underline [&::-webkit-details-marker]:hidden">
               <ChevronDown aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-180" />
               <span className="group-open:hidden">{words.details}</span>
               <span className="hidden group-open:inline">{words.less}</span>
             </summary>
-            <div className="mt-2 animate-fade-in space-y-3">
-              <p className="text-small text-pretty text-muted">{candidate.rationale}</p>
+            <div className="mt-2 animate-fade-in space-y-3 break-words">
+              <p className="text-small text-pretty text-muted"><span className="text-subtle">{words.why}</span>{candidate.rationale}</p>
               {searched ? (
                 <p className="text-xs text-subtle">{words.foundBySearch}</p>
               ) : (
                 <>
                   <p className="text-xs text-subtle">{words.editorialScore(candidate.overall_score)}</p>
-                  <ul className="grid gap-1.5 sm:grid-cols-2 sm:gap-x-6" aria-label={words.scoreBreakdown}>
+                  <ul className="grid gap-1.5" aria-label={words.scoreBreakdown}>
                     {DIMENSIONS.map((key) => (
                       <ScoreBar key={key} label={words.dimensions[key]} value={candidate.scores[key]} />
                     ))}
@@ -315,15 +261,8 @@ function MomentCard({
             </div>
           </details>
         </div>
+        <div className="mt-auto">{clipControls(secondary)}</div>
       </div>
-
-      {previewing ? (
-        <div className="mt-4">
-          <ClipPreview videoId={videoId} start={candidate.start} end={candidate.end} title={candidate.title} />
-        </div>
-      ) : null}
-
-      {clipControls(secondary)}
     </li>
   );
 }
@@ -351,24 +290,30 @@ export function CandidateReview({ projectId, videoId, run, clips, clipsKnown, on
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [jobs, setJobs] = useState<Preparation[]>([]);
+  const byMoment = new Map(jobs.map((job) => [job.candidate_id, job]));
   const [previewId, setPreviewId] = useState<string | null>(null);
   const toast = useToast();
 
+  const pageVersion = useRef(0);
   const query = momentQuery(filter);
   const { view, decision } = query;
 
   const load = useCallback(
     (offset: number) => {
+      const request = ++pageVersion.current;
       setLoading(true);
       setError(null);
       return listCandidates(projectId, videoId, run.id, offset, CANDIDATE_PAGE_SIZE, decision, view)
         .then((page) => {
+          if (request !== pageVersion.current) return;
           setCandidates((previous) => (offset === 0 ? page.candidates : [...previous, ...page.candidates]));
           setTotal(page.total);
           setCounts(page.counts);
           setLoading(false);
         })
         .catch((err: unknown) => {
+          if (request !== pageVersion.current) return;
           setError(errorMessage(err));
           setLoading(false);
         });
@@ -407,7 +352,10 @@ export function CandidateReview({ projectId, videoId, run, clips, clipsKnown, on
       const belongs = (item: ClipCandidate) =>
         filter === "all" || filter === "top" ? item.decision !== "dismissed" : item.decision === filter;
       setCandidates((previous) => previous.map((item) => (item.id === updated.id ? updated : item)).filter(belongs));
-      if (!belongs(updated)) setTotal((t) => Math.max(0, t - 1));
+      if (!belongs(updated)) {
+        setTotal((t) => Math.max(0, t - 1));
+        if (previewId === updated.id) setPreviewId(null);
+      }
       setCounts((current) => (current ? recount(current, before, updated) : current));
       if (action === "dismiss") toast(words.dismissedToast);
       else if (action === "save") toast(words.savedToast);
@@ -419,6 +367,10 @@ export function CandidateReview({ projectId, videoId, run, clips, clipsKnown, on
   }
 
   function changeFilter(next: MomentFilter) {
+    if (next === filter || busyId) return;
+    pageVersion.current++;
+    setError(null);
+    setActionError(null);
     setFilter(next);
     setPreviewId(null);
     setCandidates([]);
@@ -432,30 +384,33 @@ export function CandidateReview({ projectId, videoId, run, clips, clipsKnown, on
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl
           label={words.showMoments}
+          size="sm"
           value={filter}
           onChange={changeFilter}
           options={MOMENT_FILTERS.map((value) => ({
             value,
             label: words.filters[value],
+            disabled: !!busyId,
             count: counts ? momentCount(counts, value) : undefined,
           }))}
         />
-        {!firstLoad && total > 0 ? (
-          <p className="tabular text-xs text-subtle">
-            {candidates.length < total ? words.ofTotal(candidates.length, total) : m.project.momentCount(total)}
-          </p>
+        {run.transcript_current ? (
+          <BatchShorts
+            projectId={projectId}
+            videoId={videoId}
+            runId={run.id}
+            candidates={candidates}
+            jobs={jobs}
+            setJobs={setJobs}
+            onOpen={() => setPreviewId(null)}
+            onClipChange={onClipChange}
+          />
         ) : null}
       </div>
 
-      {!firstLoad && run.transcript_current && candidates.length ? (
-        <BatchShorts key={`${run.id}-${filter}`} projectId={projectId} videoId={videoId} runId={run.id}
-          candidates={candidates} onClipChange={onClipChange} />
-      ) : null}
-
       {firstLoad ? (
-        <div role="status" aria-label={words.loading} className="space-y-3">
-          <Skeleton className="h-40 rounded-card" />
-          <Skeleton className="h-40 rounded-card" />
+        <div role="status" aria-label={words.loading} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map((key) => <Skeleton key={key} className="aspect-square rounded-card" />)}
         </div>
       ) : error && candidates.length === 0 ? (
         <ErrorState title={words.loadFailed} message={error} onRetry={() => void load(0)} />
@@ -474,7 +429,7 @@ export function CandidateReview({ projectId, videoId, run, clips, clipsKnown, on
           }
         />
       ) : (
-        <ol className="space-y-3">
+        <ol className={filter === "dismissed" ? "space-y-2" : "grid gap-4 sm:grid-cols-2 xl:grid-cols-3"}>
           {candidates.map((candidate) => (
             <MomentCard
               key={candidate.id}
@@ -482,7 +437,7 @@ export function CandidateReview({ projectId, videoId, run, clips, clipsKnown, on
               videoId={videoId}
               previewing={previewId === candidate.id}
               onPreview={() => setPreviewId((id) => (id === candidate.id ? null : candidate.id))}
-              busy={busyId === candidate.id}
+              busy={!!busyId || loading}
               onDecide={(action) => void decide(candidate, action)}
               clipControls={(secondary) => (
                 <ClipRenderControls
@@ -494,6 +449,7 @@ export function CandidateReview({ projectId, videoId, run, clips, clipsKnown, on
                   initialClip={clipsKnown ? (clips.get(candidate.id) ?? null) : undefined}
                   onChange={onClipChange}
                   secondary={secondary}
+                  draft={byMoment.get(candidate.id)}
                 />
               )}
             />
@@ -503,9 +459,10 @@ export function CandidateReview({ projectId, videoId, run, clips, clipsKnown, on
 
       {error && candidates.length > 0 ? <ErrorState message={error} onRetry={() => void load(candidates.length)} /> : null}
 
-      {candidates.length < total ? (
-        <div className="flex justify-center">
-          <Button variant="secondary" onClick={() => void load(candidates.length)} disabled={loading}>
+      {!firstLoad && candidates.length < total ? (
+        <div className="flex items-center justify-center gap-3">
+          <p className="tabular text-xs text-subtle">{words.ofTotal(candidates.length, total)}</p>
+          <Button variant="secondary" onClick={() => void load(candidates.length)} disabled={loading || !!busyId}>
             {loading ? words.loadingMore : words.showMore(Math.min(CANDIDATE_PAGE_SIZE, total - candidates.length))}
           </Button>
         </div>
