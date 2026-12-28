@@ -44,6 +44,13 @@ export const home = {
   loadFailed: "Your workspace could not be loaded",
   tryAgainText: "Try again.",
   projects: {
+    search: "Search projects",
+    newest: "Newest first",
+    oldest: "Oldest first",
+    name: "Project name",
+    noMatch: "No matching projects",
+    clear: "Clear search",
+    more: "Show more projects",
     title: "Projects",
     description: "Every long-form recording you are turning into clips.",
     newProject: "New project",

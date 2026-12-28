@@ -47,6 +47,13 @@ export const home: Messages["home"] = {
   loadFailed: "تعذّر تحميل مساحة عملك",
   tryAgainText: "أعد المحاولة.",
   projects: {
+    search: "البحث في المشاريع",
+    newest: "الأحدث أولًا",
+    oldest: "الأقدم أولًا",
+    name: "اسم المشروع",
+    noMatch: "لا توجد مشاريع مطابقة",
+    clear: "مسح البحث",
+    more: "عرض المزيد من المشاريع",
     title: "المشاريع",
     description: "كل التسجيلات الطويلة التي تحوّلها إلى مقاطع.",
     newProject: "مشروع جديد",

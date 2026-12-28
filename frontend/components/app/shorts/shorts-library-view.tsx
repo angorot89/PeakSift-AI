@@ -1,6 +1,6 @@
 "use client";
 
-import { Clapperboard, FolderOpen, LayoutGrid, List, ListChecks, Plus, Scissors, Search, SearchX } from "lucide-react";
+import { Clapperboard, FolderOpen, ListChecks, Plus, Scissors, Search, SearchX } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useMessages } from "@/components/i18n/i18n-provider";
 import { PageHeader } from "@/components/app/page-header";
@@ -8,6 +8,7 @@ import { ShortCard, ShortCardSkeleton, ShortRow, useShortAction } from "@/compon
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { Button } from "@/components/ui/button";
 import { ButtonLink } from "@/components/ui/button-link";
+import { LayoutPicker } from "@/components/ui/layout-picker";
 import { inputClasses } from "@/components/ui/input-styles";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { selectClasses } from "@/components/ui/select-styles";
@@ -108,7 +109,7 @@ function Library({ items: loaded, truncated }: { items: ShortItem[]; truncated: 
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col items-start gap-4">
         <SegmentedControl
           wrap
           label={w.show}
@@ -116,8 +117,8 @@ function Library({ items: loaded, truncated }: { items: ShortItem[]; truncated: 
           value={filter}
           onChange={(value) => setView((view) => ({ ...view, filter: value }))}
         />
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="relative sm:w-72 sm:flex-1 lg:max-w-sm">
+        <div className="flex w-full flex-wrap items-center gap-2 [&>div:first-child]:max-sm:w-full [&>div:nth-child(2)]:max-sm:flex-1">
+          <div className="relative w-full sm:min-w-48 sm:flex-1 lg:max-w-sm">
             <label htmlFor={searchId} className="sr-only">
               {w.search}
             </label>
@@ -169,25 +170,8 @@ function Library({ items: loaded, truncated }: { items: ShortItem[]; truncated: 
               ))}
             </select>
           </div>
-          <div role="group" aria-label={w.layout} className="inline-flex shrink-0 self-start rounded-control border border-border bg-surface-2 p-0.5 sm:self-auto">
-            {([
-              { value: "grid", label: w.grid, icon: LayoutGrid },
-              { value: "list", label: w.list, icon: List },
-            ] as const).map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                aria-pressed={layout === option.value}
-                aria-label={option.label}
-                title={option.label}
-                onClick={() => setView((view) => ({ ...view, layout: option.value }))}
-                className={`flex size-8 items-center justify-center rounded-[0.375rem] transition-colors focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:size-11 ${
-                  layout === option.value ? "bg-background text-foreground shadow-[inset_0_0_0_1px_var(--border-strong)]" : "text-muted hover:text-foreground"
-                }`}
-              >
-                <option.icon aria-hidden="true" className="size-4" />
-              </button>
-            ))}
+          <div className="flex sm:ms-auto">
+            <LayoutPicker value={layout} onChange={(layout) => setView((view) => ({ ...view, layout }))} />
           </div>
         </div>
       </div>

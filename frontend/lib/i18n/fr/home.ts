@@ -45,6 +45,13 @@ export const home: Messages["home"] = {
   loadFailed: "Votre espace n’a pas pu être chargé",
   tryAgainText: "Réessayez.",
   projects: {
+    search: "Rechercher un projet",
+    newest: "Plus récents",
+    oldest: "Plus anciens",
+    name: "Nom du projet",
+    noMatch: "Aucun projet trouvé",
+    clear: "Effacer la recherche",
+    more: "Afficher plus de projets",
     title: "Projets",
     description: "Tous les longs enregistrements que vous transformez en clips.",
     newProject: "Nouveau projet",

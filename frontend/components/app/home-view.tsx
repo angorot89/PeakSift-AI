@@ -1,12 +1,10 @@
 "use client";
 
 import {
-  AlertTriangle,
   ArrowRight,
   BarChart3,
   CalendarClock,
   CheckCircle2,
-  Clapperboard,
   FolderPlus,
   Palette,
   Scissors,
@@ -22,12 +20,11 @@ import Link from "next/link";
 import { useMessages } from "@/components/i18n/i18n-provider";
 import { ModeSwitch } from "@/components/app/morocco/morocco-views";
 import { QuickStart } from "@/components/app/quick-start";
-import { flowDetail, useRelativeTime } from "@/components/app/workspace-words";
+import { ProjectCard, PROJECT_GRID } from "@/components/app/project-list";
 import { ErrorState } from "@/components/app/states";
 import { useAuth } from "@/components/auth/auth-provider";
 import { ButtonLink } from "@/components/ui/button-link";
 import { IconButton } from "@/components/ui/icon-button";
-import { Spinner } from "@/components/ui/progress";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -38,28 +35,14 @@ import { formatDuration } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
 import { shortHref, statusLabel } from "@/lib/shorts";
 import { useStoredFlag } from "@/lib/use-stored-flag";
-import { videoContentUrl } from "@/lib/videos";
 import {
-  clock,
-  continueVisual,
   displayName,
   getHome,
   gettingStarted,
-  type ActionTone,
-  type ContinueItem,
   type Home,
   type HomeShort,
-  type ProjectSummary,
   versionTag,
-  workflowSteps,
 } from "@/lib/workspace";
-
-const TONE: Record<ActionTone, { icon: LucideIcon | null; tile: string; ring: string }> = {
-  attention: { icon: AlertTriangle, tile: "bg-danger/15 text-rose-200", ring: "hover:border-danger/40" },
-  action: { icon: ArrowRight, tile: "bg-accent/15 text-accent-soft", ring: "hover:border-accent/40" },
-  waiting: { icon: null, tile: "bg-violet/15 text-violet-200", ring: "hover:border-violet/40" },
-  done: { icon: CheckCircle2, tile: "bg-success/15 text-emerald-200", ring: "hover:border-success/40" },
-};
 
 function CreateBox({ greeting, momentsHref }: { greeting: string; momentsHref: string | null }) {
   const m = useMessages();
@@ -158,146 +141,6 @@ function Welcome() {
       </section>
       <Tools momentsHref={null} />
     </div>
-  );
-}
-
-/** The imagery a continue card shows: the moments waiting, the Short in question, or the source. */
-function ContinueImagery({ item, project }: { item: ContinueItem; project: ProjectSummary | undefined }) {
-  const words = useMessages().home;
-  const visual = continueVisual(item.key, project);
-  if (visual.kind === "moments" && project?.source) {
-    const source = project.source;
-    return (
-      <div className="flex items-center gap-2">
-        {visual.moments.map((moment) => (
-          <VideoFrame
-            key={moment.id}
-            src={videoContentUrl(source.id)}
-            at={moment.start_time + 0.5}
-            ratio="square"
-            className="w-14 rounded-control border border-border"
-          />
-        ))}
-        <span className="ms-1 text-small text-muted">{words.momentCount(visual.count)}</span>
-      </div>
-    );
-  }
-  if (visual.kind === "short") {
-    return (
-      <VideoFrame src={editContentUrl(visual.short.edit_id)} ratio="video" icon={Smartphone} className="w-28 rounded-control border border-border" />
-    );
-  }
-  if (visual.kind === "source" && project?.source) {
-    return <VideoFrame src={videoContentUrl(project.source.id)} at={1} ratio="video" className="w-28 rounded-control border border-border" />;
-  }
-  return null;
-}
-
-/** One project's next step: the whole card is the link; one clear action. */
-function ContinueCard({ item, project }: { item: ContinueItem; project: ProjectSummary | undefined }) {
-  const words = useMessages().home;
-  const tone = TONE[item.tone];
-  return (
-    <li className="min-w-0">
-      <Link
-        href={item.href}
-        className={`group flex h-full flex-col gap-4 rounded-card border border-border bg-surface p-4 shadow-card transition-[border-color,background-color] duration-200 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:p-5 ${tone.ring}`}
-      >
-        <span className="flex items-start gap-3">
-          <span className={`flex size-11 shrink-0 items-center justify-center rounded-block ${tone.tile}`}>
-            {tone.icon ? <tone.icon aria-hidden="true" className="size-5" /> : <Spinner />}
-            <span className="sr-only">{words.tones[item.tone]}</span>
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-title text-pretty">{item.title}</span>
-            <span className="mt-0.5 block truncate text-small text-subtle">{item.project_name}</span>
-          </span>
-        </span>
-        <span className="block text-sm text-pretty text-muted">{item.description}</span>
-        <span className="mt-auto flex flex-wrap items-center justify-between gap-3">
-          <ContinueImagery item={item} project={project} />
-          <span className="text-small font-medium text-accent-soft">{item.cta ?? words.open}</span>
-        </span>
-      </Link>
-    </li>
-  );
-}
-
-/** How far a project is along Upload → Edit & publish, and what is happening now. */
-export function StageBar({ project }: { project: ProjectSummary }) {
-  const words = useMessages().project.flow;
-  const steps = workflowSteps(project);
-  const done = steps.filter((step) => step.state === "done").length;
-  const now = steps.find((step) => step.state !== "done");
-  // Done steps are quiet, the step that is up next carries the signal colour.
-  return (
-    <span className="block">
-      <span className="flex gap-1" aria-hidden="true">
-        {steps.map((step) => (
-          <span
-            key={step.key}
-            className={`h-1 flex-1 rounded-full ${
-              step.state === "done"
-                ? "bg-subtle"
-                : step.state === "working"
-                  ? "bg-violet/80"
-                  : step.state === "attention"
-                    ? "bg-danger/80"
-                    : step === now
-                      ? "bg-accent"
-                      : "bg-surface-3"
-            }`}
-          />
-        ))}
-      </span>
-      <span className="mt-1.5 block truncate text-caption text-subtle">
-        <span className="sr-only">{words.stepsDone(done, steps.length)}</span>
-        {now ? `${words.titles[now.key]} · ${flowDetail(words, now)}` : words.allDone}
-      </span>
-    </span>
-  );
-}
-
-function ProjectCard({ project }: { project: ProjectSummary }) {
-  const words = useMessages().home;
-  const ago = useRelativeTime();
-  const next = project.next_action;
-  const source = project.source;
-  return (
-    <li className="min-w-0">
-      <Link
-        href={`/projects/${project.id}`}
-        className="group flex h-full flex-col gap-4 rounded-card border border-border bg-surface p-4 shadow-card transition-[border-color,background-color] duration-200 hover:border-border-strong hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-      >
-        <span className="flex items-start gap-4">
-          <VideoFrame
-            src={source ? videoContentUrl(source.id) : null}
-            at={Math.min(5, (source?.duration_seconds ?? 2) / 3)}
-            icon={source ? Clapperboard : Upload}
-            className="w-28 shrink-0 rounded-block border border-border sm:w-32"
-          >
-            {source?.duration_seconds ? <FrameTag className="end-1.5 bottom-1.5">{clock(source.duration_seconds)}</FrameTag> : null}
-          </VideoFrame>
-          <span className="min-w-0 flex-1">
-            <span className="block text-title text-pretty break-words">{project.name}</span>
-            <span className="mt-1 block truncate text-caption text-subtle">
-              {source ? "" : words.noVideoYet}
-              {ago(project.last_activity_at)}
-            </span>
-            <span className="mt-3 block">
-              <StageBar project={project} />
-            </span>
-          </span>
-        </span>
-        <span className="mt-auto flex items-center gap-3 rounded-block bg-surface-2 px-3 py-2.5">
-          <span className="min-w-0 flex-1">
-            <span className="block text-caption text-subtle">{words.nextStep}</span>
-            <span className="block truncate text-sm font-medium text-foreground">{next.title}</span>
-          </span>
-          <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
-        </span>
-      </Link>
-    </li>
   );
 }
 
@@ -402,7 +245,7 @@ function ViewAll({ href, children }: { href: string; children: string }) {
   return (
     <Link
       href={href}
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-control px-1 text-sm text-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      className="inline-flex min-h-8 items-center gap-1.5 rounded-control px-1 text-sm text-muted pointer-coarse:min-h-11 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       {children}
       <ArrowRight aria-hidden="true" className="size-4" />
@@ -414,37 +257,41 @@ function Returning({ home }: { home: Home }) {
   const words = useMessages().home;
   const { user } = useAuth();
   const name = user ? displayName(user.email) : "";
-  const projects = new Map(home.projects.map((p) => [p.id, p]));
+  const recent = new Map(home.projects.map((project) => [project.id, project]));
+  // Keep the server's priorities, including work on projects older than the recent list.
+  const priority = new Set(home.continue_items.map((item) => item.project_id));
+  const others = home.projects.filter((project) => !priority.has(project.id));
   // Find Clips and Auto Edit start from a project's moments: the most recent project with a video.
   const withSource = home.projects.find((p) => p.source);
   const momentsHref = withSource ? `/projects/${withSource.id}/clips` : null;
   return (
-    <div className="space-y-9">
+    <div className="space-y-7 sm:space-y-8">
       <CreateBox greeting={name ? words.greetingName(name) : words.welcomeBack} momentsHref={momentsHref} />
 
       <GettingStarted home={home} />
 
-      {home.continue_items.length ? (
-        <section aria-labelledby="continue-heading">
-          <SectionHeader id="continue-heading" title={words.continueTitle} />
-          <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {home.continue_items.map((item) => (
-              <ContinueCard key={item.project_id} item={item} project={projects.get(item.project_id)} />
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
       <section aria-labelledby="projects-heading">
         <SectionHeader
           id="projects-heading"
-          title={words.recentProjects}
+          title={home.continue_items.length ? words.continueTitle : words.recentProjects}
           actions={<ViewAll href="/projects">{home.project_count > home.projects.length ? words.viewAllCount(home.project_count) : words.viewAllProjects}</ViewAll>}
         />
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {home.projects.map((project) => (
-            <ProjectCard key={project.id} project={project} />
-          ))}
+        <ul className={PROJECT_GRID}>
+          {home.continue_items.map((item) => {
+            const project = recent.get(item.project_id);
+            return project ? (
+              <ProjectCard key={project.id} project={project} summary={project} action={item} />
+            ) : (
+              <li key={item.project_id}>
+                <Link href={item.href} className="flex h-full flex-col justify-center gap-2 rounded-card border border-border bg-surface p-5 hover:border-accent/50">
+                  <span className="font-semibold break-words">{item.project_name}</span>
+                  <span className="text-sm text-muted">{item.description}</span>
+                  <span className="text-sm text-accent-soft">{item.cta ?? item.title}</span>
+                </Link>
+              </li>
+            );
+          })}
+          {others.map((project) => <ProjectCard key={project.id} project={project} summary={project} />)}
         </ul>
       </section>
 
