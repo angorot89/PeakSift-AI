@@ -4,6 +4,7 @@ import { Bookmark, BookmarkCheck, ChevronDown, EyeOff, Film, Play, Search, Searc
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useMessages } from "@/components/i18n/i18n-provider";
 import { MediaFrame } from "@/components/ui/media-frame";
+import { BatchShorts } from "@/components/app/batch-shorts";
 import { ClipRenderControls } from "@/components/app/clip-render-controls";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { Button } from "@/components/ui/button";
@@ -446,6 +447,11 @@ export function CandidateReview({ projectId, videoId, run, clips, clipsKnown, on
         ) : null}
       </div>
 
+      {!firstLoad && run.transcript_current && candidates.length ? (
+        <BatchShorts key={`${run.id}-${filter}`} projectId={projectId} videoId={videoId} runId={run.id}
+          candidates={candidates} onClipChange={onClipChange} />
+      ) : null}
+
       {firstLoad ? (
         <div role="status" aria-label={words.loading} className="space-y-3">
           <Skeleton className="h-40 rounded-card" />
@@ -480,6 +486,7 @@ export function CandidateReview({ projectId, videoId, run, clips, clipsKnown, on
               onDecide={(action) => void decide(candidate, action)}
               clipControls={(secondary) => (
                 <ClipRenderControls
+                  key={clips.get(candidate.id)?.id ?? "new"}
                   projectId={projectId}
                   videoId={videoId}
                   runId={run.id}

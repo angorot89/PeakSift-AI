@@ -1,5 +1,41 @@
 // Auto Edit: choosing a style, the plan review and its notes.
 export const autoEdit = {
+  drafts: {
+    options: "Prepare this draft",
+    optionsHint: "Reuse completed analysis and run the selected checks where needed.",
+    words: "Word timing",
+    framing: "Face framing",
+    broll: "Match B-roll",
+    tighten: "Shorten pauses",
+    zoom: "Gentle zoom",
+    pacingHint: "Pause cuts need word timing. Both changes are optional and editable on the timeline.",
+    batch: "Batch Shorts",
+    intro: "Select up to 10 moments. Review each draft before rendering.",
+    select: "Select top moments",
+    clear: "Clear selection",
+    style: "Style or template",
+    start: "Prepare drafts",
+    review: "Review draft",
+    running: "You can leave this page. Your drafts will keep processing.",
+    retry: "Check the clip and try again, or open the editor.",
+    cuts: "Pauses shortened",
+    zoomed: "Smooth zoom added",
+    stage: {
+      clip: "Preparing clip",
+      analysis: "Analyzing clip",
+      planning: "Building the draft",
+      ready: "Ready for review",
+      failed: "Preparation failed"
+    },
+    check: {
+      skipped: "Off",
+      pending: "Waiting",
+      running: "In progress",
+      ready: "Done",
+      fallback: "Using defaults",
+      empty: "No matches"
+    }
+  },
   title: "Create a Short",
   autoEdit: "Auto Edit",
   backToStart: "Start",
@@ -65,7 +101,7 @@ export const autoEdit = {
   patternsNote: "Weak hints inside the recipe’s choices; associations, not causes.",
   notesTitle: "What Auto Edit left out or changed",
   missing: (steps: string) =>
-    `To give Auto Edit more to work with, open the editor and ${steps}. Auto Edit never starts these for you.`,
+    `To give Auto Edit more to work with, open the editor and ${steps}.`,
   missingSteps: {
     framing: "analyze framing for Smart Reframe",
     wordTiming: "generate word sync for word-by-word captions",

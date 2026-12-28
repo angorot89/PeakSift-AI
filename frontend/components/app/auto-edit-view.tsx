@@ -28,6 +28,9 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { CreateSteps } from "@/components/app/create/create-steps";
 import { InlineCheck, OptionCard } from "@/components/app/editor/controls";
+import { DraftControls, DraftProgress } from "@/components/app/draft-options";
+import { activePreparation, defaultOptions, timelineChanges, type Preparation } from "@/lib/preparation-rules";
+import { prepare, preparations } from "@/lib/preparations";
 import { PageHeader } from "@/components/app/page-header";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -46,6 +49,7 @@ import { listAudio, type AudioAsset } from "@/lib/audio";
 import {
   PLAN_STAGES,
   applyPlan,
+  autoEditHref,
   basedOn,
   createPlan,
   formatSpan,
@@ -237,6 +241,7 @@ const SECTION_ICONS: Record<SectionKey, LucideIcon> = {
 function PlanReview({ plan, editorLink }: { plan: AutoEditPlan; editorLink: string }) {
   const words = useMessages().autoEdit;
   const sections = planSections(plan);
+  const changes = timelineChanges(plan.configuration);
   const facts = basedOn(plan.confidence).map((fact) => factText(words, fact));
   const missing = missingInputs(plan.confidence);
   const notes = plan.explanations?.notes ?? [];
@@ -246,6 +251,12 @@ function PlanReview({ plan, editorLink }: { plan: AutoEditPlan; editorLink: stri
   const market = plan.explanations?.market;
   return (
     <div className="space-y-5">
+      {changes.cuts || changes.zoom ? (
+        <div className="flex flex-wrap gap-2 text-xs font-medium text-accent-soft">
+          {changes.cuts ? <span className="rounded-control bg-accent/10 px-3 py-2">{words.drafts.cuts} · {changes.cuts}</span> : null}
+          {changes.zoom ? <span className="rounded-control bg-accent/10 px-3 py-2">{words.drafts.zoomed}</span> : null}
+        </div>
+      ) : null}
       {market && market.code !== "global" ? (
         <p className="flex items-start gap-2 text-sm text-muted">
           <Languages aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-accent-soft" />
@@ -409,7 +420,11 @@ function AutoEdit({ project, clip }: { project: Project; clip: GeneratedClip }) 
   const { setUser } = useAuth();
   const router = useRouter();
   // Arriving from "Create a Short" always starts a new draft; otherwise the latest one opens.
-  const startNew = useSearchParams().get("new") === "1";
+  const params = useSearchParams();
+  const startNew = params.get("new") === "1";
+  const planParam = params.get("plan");
+  const [options, setOptions] = useState(defaultOptions);
+  const [job, setJob] = useState<Preparation | null>(null);
   const id = useId();
   const [recipes, setRecipes] = useState<Recipe[] | null>(null);
   const [music, setMusic] = useState<AudioAsset[]>([]);
@@ -441,12 +456,14 @@ function AutoEdit({ project, clip }: { project: Project; clip: GeneratedClip }) 
     () =>
       Promise.all([
         listRecipes(),
+        preparations(project.id, clip.video_id, { candidate_id: clip.candidate_id }),
+        planParam ? getPlan(project.id, clip.video_id, clip.id, encodeURIComponent(planParam)) : null,
         listPlans(project.id, clip.video_id, clip.id),
         listAudio(project.id).catch(() => [] as AudioAsset[]),
         getPerformanceContext().catch(() => null), // optional: Auto Edit works without it
         listTemplates().catch(() => [] as Template[]), // optional: Auto Edit works without templates
       ])
-        .then(([recipeList, page, audio, context, templateList]) => {
+        .then(([recipeList, jobs, requested, page, audio, context, templateList]) => {
           setRecipes(recipeList);
           setTemplates(templateList);
           const wanted = templateParam === "none" ? null : templateList.find((t) => t.id === templateParam);
@@ -454,12 +471,15 @@ function AutoEdit({ project, clip }: { project: Project; clip: GeneratedClip }) 
           setTemplateId(chosen?.id ?? "none");
           setPatterns(context);
           setMusic(audio.filter((a) => a.kind === "music"));
-          setPlans(page.plans);
-          setComposing(startNew || page.plans.length === 0);
+          const active = !requested && jobs.find(activePreparation);
+          setJob(active || null);
+          setPlans(requested ? mergeJobs(page.plans, [requested], PLAN_STAGES) : page.plans);
+          setSelectedId(requested?.id ?? null);
+          setComposing(!!active || (!requested && (startNew || page.plans.length === 0)));
           setLoadError(null);
         })
         .catch((err: unknown) => setLoadError(handleError(err))),
-    [project.id, clip.video_id, clip.id, handleError, startNew, templateParam],
+    [project.id, clip.video_id, clip.id, clip.candidate_id, handleError, startNew, templateParam, planParam],
   );
 
   useEffect(() => {
@@ -478,6 +498,31 @@ function AutoEdit({ project, clip }: { project: Project; clip: GeneratedClip }) 
       }),
     [],
   );
+
+  const preparing = !!job && activePreparation(job);
+  usePolling(preparing, async () => {
+    if (!job) return;
+    try {
+      const jobs = await preparations(project.id, clip.video_id, { batch_id: job.batch_id });
+      const next = jobs.find((item) => item.candidate_id === clip.candidate_id);
+      if (!next) {
+        setJob(null);
+        setError(words.drafts.retry);
+        return;
+      }
+      if (next.stage === "ready" && next.plan_id) {
+        const finished = await getPlan(project.id, clip.video_id, clip.id, next.plan_id);
+        accept(finished);
+        setSelectedId(finished.id);
+        setComposing(false);
+        router.replace(`${autoEditHref(project.id, clip.id)}?plan=${finished.id}`, { scroll: false });
+      }
+      setJob(next);
+      setError(null);
+    } catch (err) {
+      setError(handleError(err));
+    }
+  }, job?.batch_id ?? null);
 
   const running = !!plan && isPlanActive(plan.status) && !plan.is_stale;
   usePolling(
@@ -509,6 +554,20 @@ function AutoEdit({ project, clip }: { project: Project; clip: GeneratedClip }) 
   const start = () =>
     act("create", async () => {
       const template = templates.find((t) => t.id === templateId) ?? null;
+      if (Object.values(options).some(Boolean)) {
+        const [next] = await prepare(project.id, clip.video_id, {
+          ...options,
+          batch_id: crypto.randomUUID(),
+          candidate_ids: [clip.candidate_id],
+          recipe: template ? null : recipe,
+          template_id: template?.id ?? null,
+          music_asset_id: musicId || null,
+          use_performance_context: usePatterns && !!patterns?.available,
+        });
+        setJob(next);
+        router.replace(autoEditHref(project.id, clip.id), { scroll: false });
+        return;
+      }
       const created = await createPlan(
         project.id,
         clip.video_id,
@@ -583,9 +642,19 @@ function AutoEdit({ project, clip }: { project: Project; clip: GeneratedClip }) 
   }
 
   let body;
-  if (composing || !plan) {
+  if (preparing && job) {
+    body = (
+      <div className="space-y-4">
+        <DraftProgress job={job} />
+        <p className="text-sm text-muted">{words.drafts.running}</p>
+      </div>
+    );
+  } else if (composing || !plan) {
     body = (
       <div className="space-y-6">
+        {job?.stage === "failed" ? (
+          <InlineAlert title={words.failedTitle}>{words.drafts.retry}</InlineAlert>
+        ) : null}
         {templates.length ? (
           <div className="space-y-1.5">
             <label htmlFor={`${id}-template`} className="block text-sm font-medium text-foreground">
@@ -616,6 +685,7 @@ function AutoEdit({ project, clip }: { project: Project; clip: GeneratedClip }) 
           </div>
         ) : null}
         {templateId === "none" ? <RecipePicker recipes={recipes} value={recipe} onChange={setRecipe} name={`${id}-recipe`} /> : null}
+        <DraftControls value={options} onChange={setOptions} />
         <div className="space-y-1.5">
           <label htmlFor={`${id}-music`} className="block text-sm font-medium text-foreground">
             {words.music}
@@ -750,7 +820,7 @@ function AutoEdit({ project, clip }: { project: Project; clip: GeneratedClip }) 
             </div>
           ) : null}
         </section>
-        {plans.length ? (
+        {plans.length && !preparing ? (
           <details className="group rounded-card border border-border bg-surface">
             <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-card px-4 py-3 text-sm text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent sm:px-6 [&::-webkit-details-marker]:hidden">
               <span>
