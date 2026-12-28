@@ -57,6 +57,7 @@ from app.models.performance import (
     SyncKind,
     SyncStatus,
 )
+from app.models.preparation import DraftPreparation
 from app.models.project import Project, ProjectStatus
 from app.models.publish_job import (
     ACTIVE_PUBLISH_STATUSES,
@@ -98,6 +99,7 @@ from app.models.video import Video, VideoStatus
 from app.models.visual_asset import VisualAsset, VisualAssetKind
 
 __all__ = [
+    "DraftPreparation",
     "ShortTemplate",
     "BrandProfile",
     "CopilotMessage",

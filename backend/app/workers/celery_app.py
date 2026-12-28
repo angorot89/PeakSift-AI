@@ -47,6 +47,7 @@ celery_app = Celery(
         "app.workers.caption_tasks",
         "app.workers.broll_tasks",
         "app.workers.auto_edit_tasks",
+        "app.workers.preparation_tasks",
         "app.workers.semantic_tasks",
         "app.workers.publish_tasks",
         "app.workers.performance_tasks",
@@ -77,6 +78,10 @@ celery_app.conf.update(
 # analytics scheduler (the task does nothing unless analytics is enabled), releases scheduled
 # posts and, when OPS_REPORT_EMAIL is set, emails the operator's daily report.
 celery_app.conf.beat_schedule = {
+    "resume-draft-preparations": {
+        "task": "peaksift.resume_preparations",
+        "schedule": 60.0,
+    },
     "schedule-performance-syncs": {
         "task": "peaksift.schedule_performance_syncs",
         "schedule": float(settings.performance_schedule_interval_seconds),
