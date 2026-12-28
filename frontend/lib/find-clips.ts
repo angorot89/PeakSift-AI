@@ -1,5 +1,6 @@
 import { apiFetch } from "@/lib/api";
 import type { ClipCandidate } from "@/lib/clip-detection";
+import { searchParams } from "@/lib/find-clips-rules";
 
 export type FoundLine = { start: number; end: number; text: string; matched: string[]; related: string[] };
 
@@ -22,13 +23,18 @@ export type FindClipsResponse = {
   query: string;
   terms: string[];
   related: string[];
+  total: number;
+  offset: number;
+  limit: number;
+  chronological: boolean;
   results: FoundClip[];
 };
 
 const base = (projectId: string, videoId: string) => `/projects/${projectId}/videos/${videoId}/find-clips`;
 
-export const findClips = (projectId: string, videoId: string, query: string, related: boolean) =>
-  apiFetch<FindClipsResponse>(`${base(projectId, videoId)}?q=${encodeURIComponent(query)}&related=${related}`);
+export const findClips = (projectId: string, videoId: string, query: string, related: boolean,
+  page?: { offset: number; chronological: boolean; terms: string[] }) =>
+  apiFetch<FindClipsResponse>(`${base(projectId, videoId)}?${searchParams(query, related, page)}`);
 
 /** Keep a found span as a saved moment (idempotent). */
 export const keepFoundClip = (projectId: string, videoId: string, query: string, found: Pick<FoundClip, "start" | "end">) =>

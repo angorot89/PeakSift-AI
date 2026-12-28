@@ -267,6 +267,9 @@ export const project: Messages["project"] = {
       "Les moments sont classés par jugement éditorial (Meilleur choix, Moment fort, À examiner). Ce ne sont pas des prédictions de vues ou d’engagement.",
   },
   findClips: {
+    timeOrder: "Ordre de la vidéo",
+    previous: "Résultats précédents",
+    next: "Résultats suivants",
     title: "Trouver des clips",
     description: "Décrivez un moment avec vos propres mots. PeakSift montre où vous l’avez dit — de vraies lignes de votre transcription.",
     label: "Décrivez le moment que vous cherchez",

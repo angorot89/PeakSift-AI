@@ -48,7 +48,7 @@ _STOPWORDS = frozenset(
     our you your he she they them his her their is am are was were be been being do does did
     done have has had having will would can could should may might must not no yes to of in on
     at by for from with without into onto over under up down out off as about just very really
-    too also all any some one two what which who whom whose how why when where while
+    too also all any some every one two what which who whom whose how why when where while
     during after before between through around against again once ever never always
     le la les un une des du de d l et ou mais donc si que qui quoi dont ce cet cette ces je j tu
     il elle on nous vous ils elles mon ma mes ton ta tes son sa ses notre nos votre vos leur
@@ -57,7 +57,7 @@ _STOPWORDS = frozenset(
     part parts moment moments clip clips bit section scene segment place spot time
     talk talks talking talked say says said saying tell tells told telling speak speaks spoke
     mention mentions mentioned explain explains explained discuss discusses discussed
-    find show give want looking look need get
+    discussion discussions find show give want looking look need get
     partie passage endroit parle parles parlons parlez parlent dis dit dire explique expliquer
     """.split()
 )
@@ -98,6 +98,7 @@ class Understood:
 
     terms: tuple[str, ...]
     related: tuple[str, ...]
+    total: int = 0  # playable, non-overlapping spans across the whole video
 
 
 def fold(word: str) -> str:
@@ -184,13 +185,14 @@ def search(
     min_seconds: float,
     max_seconds: float,
     limit: int = DEFAULT_LIMIT,
+    offset: int = 0,
+    chronological: bool = False,
 ) -> tuple[Understood, list[Found]]:
-    """Spans of ``lines`` where ``query`` was heard, best first."""
+    """Page through the same spans in ranked or chronological order."""
     own = spoken_terms(query)
     extra = related_terms(related, own)
-    understood = Understood(tuple(own.values()), tuple(extra.values()))
     if not own or not lines:
-        return understood, []
+        return Understood(tuple(own.values()), tuple(extra.values())), []
 
     weights = {**dict.fromkeys(extra, RELATED_WEIGHT), **dict.fromkeys(own, 1.0)}
     line_keys = [Counter(key(word) for word in words(line.text)) for line in lines]
@@ -281,5 +283,9 @@ def search(
             taken[index] = True
         found.append((result.score, sum(scores[lo : hi + 1]), result))
 
-    found.sort(key=lambda item: (-item[0], -item[1], item[2].start))
-    return understood, [result for _, _, result in found[:limit]]
+    if chronological:
+        found.sort(key=lambda item: item[2].start)
+    else:
+        found.sort(key=lambda item: (-item[0], -item[1], item[2].start))
+    understood = Understood(tuple(own.values()), tuple(extra.values()), len(found))
+    return understood, [result for _, _, result in found[offset : offset + limit]]

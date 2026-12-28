@@ -262,18 +262,20 @@ def sign_up(client: TestClient, email: str = "owner@example.com") -> None:
     assert response.status_code == 201
 
 
-def transcribed(client: TestClient, db_session: Session, *, status: str = "completed") -> str:
-    """A ready video with the TALK transcript; returns its find-clips URL."""
+def transcribed(
+    client: TestClient, db_session: Session, *, status: str = "completed", lines=TALK
+) -> str:
+    """A ready video with a transcript. Return its find-clips URL."""
     project_id = client.post("/projects", json={"name": "Show"}).json()["id"]
     video_id = client.post(
         f"/projects/{project_id}/videos", files={"file": ("s.mp4", MP4_BYTES, "video/mp4")}
     ).json()["id"]
     video = db_session.get(Video, uuid.UUID(video_id))
-    video.status, video.error_message, video.duration_seconds = "ready", None, len(TALK) * 10.0
+    video.status, video.error_message, video.duration_seconds = "ready", None, len(lines) * 10.0
     transcription = Transcription(
         video=video, provider="faster_whisper", model="small", status=status, progress_percent=100
     )
-    for i, text in enumerate(TALK):
+    for i, text in enumerate(lines):
         transcription.segments.append(
             TranscriptSegment(
                 sequence_index=i, start_time=i * 10.0, end_time=(i + 1) * 10.0, text=text
@@ -302,6 +304,43 @@ def test_requires_authentication_and_ownership(client, db_session):
         client.post(f"{url}/keep", json={"query": "cat", "start": 90, "end": 120}).status_code
         == 404
     )
+
+
+def test_can_page_through_every_topic_match_without_repeating_inference(
+    client, db_session, monkeypatch
+):
+    # Twelve distinct discussions, one related match before the direct matches.
+    episode = ["cost", "setup", "gear", "travel"] + ["pricing", "setup", "gear", "travel"] * 11
+    sign_up(client)
+    url = transcribed(client, db_session, lines=episode)
+    monkeypatch.setattr(api, "related_words", lambda *args: ["cost", "not a word"])
+    query = {"q": "find every discussion about pricing"}
+    first = client.get(url, params=query).json()
+    assert first["total"] == 12 and len(first["results"]) == first["limit"] == 8
+    assert first["terms"] == ["pricing"] and first["related"] == ["cost"]
+    assert first["offset"] == 0 and not first["chronological"]
+    assert first["results"][0]["matched"] == ["pricing"]
+
+    monkeypatch.setattr(api, "related_words", lambda *args: pytest.fail("repeated inference"))
+    frozen = {**query, "expansion": ",".join(first["related"])}
+    second = client.get(url, params={**frozen, "offset": 8}).json()
+    assert second["offset"] == 8 and second["total"] == 12 and len(second["results"]) == 4
+    assert second["results"][-1]["related"] == ["cost"]
+    ordered = client.get(url, params={**frozen, "limit": 20, "chronological": True}).json()
+    assert ordered["chronological"]
+    assert ordered["results"][0]["related"] == ["cost"]
+    assert ordered["results"] == sorted(
+        first["results"] + second["results"], key=lambda x: x["start"]
+    )
+    assert len({x["start"] for x in ordered["results"]}) == 12
+    assert client.get(url, params={**frozen, "related": False}).json()["total"] == 11
+    assert client.get(url, params={**query, "expansion": ""}).json()["total"] == 11
+    assert client.get(url, params={**frozen, "offset": 12}).json()["results"] == []
+    assert client.get(url, params={**frozen, "offset": -1}).status_code == 422
+    assert client.get(url, params={**query, "expansion": "x" * 1000}).status_code == 422
+    client.post("/auth/logout")
+    sign_up(client, "other@example.com")
+    assert client.get(url, params={**frozen, "offset": 8}).status_code == 404
 
 
 def test_search_returns_grounded_spans(client, db_session):

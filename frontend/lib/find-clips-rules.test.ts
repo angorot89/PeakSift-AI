@@ -1,8 +1,23 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { canSearch, emptySearch, highlightedWords, matchSummary, momentClock, spokenMatches } from "./find-clips-rules.ts";
+import { canSearch, emptySearch, highlightedWords, matchSummary, momentClock, resultPages, searchParams, spokenMatches } from "./find-clips-rules.ts";
 
 describe("find clips", () => {
+  it("pages through a partial last page and stops exactly at the last result", () => {
+    assert.deepEqual(resultPages({ offset: 0, limit: 8, total: 10 }), { first: 1, last: 8, previous: null, next: 8 });
+    assert.deepEqual(resultPages({ offset: 8, limit: 8, total: 10 }), { first: 9, last: 10, previous: 0, next: null });
+    assert.equal(resultPages({ offset: 8, limit: 8, total: 16 }).next, null);
+  });
+
+  it("keeps the original query and expansion on later pages including empty suggestions", () => {
+    const query = "ثمن & café";
+    assert.equal(searchParams(query, true).has("expansion"), false);
+    const page = { offset: 8, chronological: true, terms: ["price", "ثمن"] };
+    const params = new URLSearchParams(searchParams(query, true, page).toString());
+    assert.deepEqual(Object.fromEntries(params), { q: query, related: "true", offset: "8", chronological: "true", expansion: "price,ثمن" });
+    assert.equal(searchParams(query, false, { ...page, terms: [] }).get("expansion"), "");
+  });
+
   it("highlights only whole transcript words and preserves Arabic, accents and punctuation", () => {
     const text = "أحمد, Café! cat / catalog… cat 🐈";
     const parts = highlightedWords({ text, matched: ["أحمد", "cat"], related: ["Café"] });
