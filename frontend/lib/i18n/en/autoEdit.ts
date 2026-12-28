@@ -1,6 +1,14 @@
 // Auto Edit: choosing a style, the plan review and its notes.
 export const autoEdit = {
   drafts: {
+    presets: "Quick setups",
+    fast: "Fast cuts",
+    podcast: "Podcast",
+    gaming: "Gaming",
+    cinematic: "Cinematic",
+    full_frame: "Keep full frame",
+    frameHint: "Keeps the whole picture visible. Choosing face framing, B-roll or zoom turns this off.",
+    noPauses: "Timing stayed unchanged. No suitable word gaps were available after the timed overlays.",
     options: "Prepare this draft",
     optionsHint: "Reuse completed analysis and run the selected checks where needed.",
     words: "Word timing",

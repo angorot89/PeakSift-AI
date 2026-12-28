@@ -13,6 +13,8 @@ export type SectionKey = "layout" | "captions" | "hook" | "visuals" | "audio";
 export type PlanExplanations = {
   version: string;
   sections: Partial<Record<SectionKey, PlanSection>>;
+  full_frame?: boolean;
+  pauses_unchanged?: boolean;
   notes: string[];
   /** V1.7: the template (and brand) the plan started from. */
   template?: { id: string; name: string; version: number; brand: string | null; summary: string };

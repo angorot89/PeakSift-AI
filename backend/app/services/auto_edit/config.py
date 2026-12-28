@@ -40,6 +40,7 @@ class AutoEditRequest:
 
     tighten: bool = False
     zoom: bool = False
+    full_frame: bool = False
 
     @classmethod
     def from_settings(
@@ -71,7 +72,7 @@ class AutoEditRequest:
     def from_snapshot(cls, snapshot: dict[str, Any]) -> "AutoEditRequest":
         if not isinstance(snapshot, dict) or snapshot.get("request_version") != REQUEST_VERSION:
             raise ValueError("Unsupported Auto Edit request version")
-        optional = {"performance_context", "template", "tighten", "zoom"}
+        optional = {"performance_context", "template", "tighten", "zoom", "full_frame"}
         fields = cls.__dataclass_fields__
         if any(name not in snapshot for name in fields if name not in optional):
             raise ValueError("Incomplete Auto Edit request")
@@ -82,7 +83,7 @@ class AutoEditRequest:
         for optional in ("performance_context", "template"):
             if data[optional] is None:  # earlier snapshots (and fingerprints) unchanged
                 del data[optional]
-        for option in ("tighten", "zoom"):
+        for option in ("tighten", "zoom", "full_frame"):
             if not data[option]:
                 del data[option]
         return data

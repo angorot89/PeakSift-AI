@@ -31,6 +31,7 @@ class Prepare(AutoEditCreate):
     broll: bool = True
     tighten: bool = False
     zoom: bool = False
+    full_frame: bool = False
 
 
 class PreparationRead(BaseModel):
@@ -47,6 +48,10 @@ class PreparationRead(BaseModel):
 def prepare(
     body: Prepare, video: OwnedVideo, current_user: CurrentUser, db: DbSession, response: Response
 ):
+    if body.full_frame and (body.template_id or body.zoom or body.framing or body.broll):
+        raise HTTPException(
+            422, "Full frame cannot be combined with a template, zoom, face tracking or B-roll"
+        )
     ids = body.candidate_ids
     if len(set(ids)) != len(ids):
         raise HTTPException(422, "Choose distinct moments")
@@ -84,7 +89,10 @@ def prepare(
     ):
         raise HTTPException(409, "A selected moment is being prepared")
     request = replace(
-        plan_request(body, video, db, current_user), tighten=body.tighten, zoom=body.zoom
+        plan_request(body, video, db, current_user),
+        tighten=body.tighten,
+        zoom=body.zoom,
+        full_frame=body.full_frame,
     )
     checks = {key: "pending" if payload[key] else "skipped" for key in CHECKS}
     now = datetime.now(UTC)

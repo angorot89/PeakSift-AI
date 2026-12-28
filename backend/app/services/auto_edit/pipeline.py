@@ -121,15 +121,16 @@ def _execute(
     state.advance(row, db, AutoEditStatus.VALIDATING, task_id)
 
     result, fallback_reason = outcome.result, outcome.fallback_reason
+    overrides = {"full_frame": True} if request.full_frame else {}
     try:
-        validated = validate_plan(result.proposal, gathered.context, recipe)
+        validated = validate_plan(result.proposal, gathered.context, recipe, **overrides)
     except PlanRejected:
         if result.provider == FALLBACK_PROVIDER or not request.fallback_enabled:
             raise
         logger.warning("Auto Edit plan %s: the model's plan was invalid; using the rules", row.id)
         result = FallbackAutoEditPlanner().plan(gathered.context)
         fallback_reason = "plan_invalid"
-        validated = validate_plan(result.proposal, gathered.context, recipe)
+        validated = validate_plan(result.proposal, gathered.context, recipe, **overrides)
 
     if request.template is not None:
         # The template (and its brand) win over the planner and the recipe: applied last.
@@ -147,6 +148,10 @@ def _execute(
         )
         validated = replace(validated, configuration=configuration)
     explanations = _with_context_notes(validated, gathered)
+    if request.full_frame:
+        explanations["full_frame"] = True
+    if request.tighten and not validated.configuration.cuts:
+        explanations["pauses_unchanged"] = True
     state.finish(
         row,
         db,

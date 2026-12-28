@@ -435,7 +435,9 @@ def regenerate_plan(
         ),
         template=previous.template,  # the same frozen template as the plan it replaces
     )
-    request = replace(request, tighten=previous.tighten, zoom=previous.zoom)
+    request = replace(
+        request, tighten=previous.tighten, zoom=previous.zoom, full_frame=previous.full_frame
+    )
     return _start(db, clip, storage, request, response)
 
 

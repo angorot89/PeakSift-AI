@@ -554,6 +554,7 @@ MESSAGES: dict[str, str] = {
     "Uses the clip's own hook from the moment selection.": (
         "يستخدم افتتاحية المقطع نفسه من اختيار اللحظات."
     ),
+    "The full frame stays visible throughout the clip.": "يبقى الإطار كاملًا ظاهرًا طوال المقطع.",
     "No visuals for this recipe.": "لا مرئيات في هذه الوصفة.",
     "No cutaway: your shorts without added visuals have tended to do better ({evidence}).": (
         "دون لقطات اعتراضية: مالت مقاطعك القصيرة التي بلا مرئيات مضافة إلى أداء أفضل ({evidence})."

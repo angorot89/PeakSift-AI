@@ -243,7 +243,9 @@ function PlanReview({ plan, editorLink }: { plan: AutoEditPlan; editorLink: stri
   const sections = planSections(plan);
   const changes = timelineChanges(plan.configuration);
   const facts = basedOn(plan.confidence).map((fact) => factText(words, fact));
-  const missing = missingInputs(plan.confidence);
+  const missing = missingInputs(plan.confidence).filter((input) =>
+    !plan.explanations?.full_frame || input === "wordTiming"
+  );
   const notes = plan.explanations?.notes ?? [];
   const noteKind = plannerNote(plan.confidence);
   const note = noteKind ? words.planner[noteKind] : null;
@@ -251,6 +253,9 @@ function PlanReview({ plan, editorLink }: { plan: AutoEditPlan; editorLink: stri
   const market = plan.explanations?.market;
   return (
     <div className="space-y-5">
+      {plan.explanations?.pauses_unchanged ? (
+        <p className="text-sm text-muted">{words.drafts.noPauses}</p>
+      ) : null}
       {changes.cuts || changes.zoom ? (
         <div className="flex flex-wrap gap-2 text-xs font-medium text-accent-soft">
           {changes.cuts ? <span className="rounded-control bg-accent/10 px-3 py-2">{words.drafts.cuts} · {changes.cuts}</span> : null}
@@ -663,7 +668,10 @@ function AutoEdit({ project, clip }: { project: Project; clip: GeneratedClip }) 
             <select
               id={`${id}-template`}
               value={templateId}
-              onChange={(e) => setTemplateId(e.target.value)}
+              onChange={(e) => {
+                setTemplateId(e.target.value);
+                if (options.full_frame) setOptions({ ...options, full_frame: false });
+              }}
               className={`${selectClasses} w-full sm:max-w-sm`}
               aria-describedby={`${id}-template-hint`}
             >
@@ -685,7 +693,7 @@ function AutoEdit({ project, clip }: { project: Project; clip: GeneratedClip }) 
           </div>
         ) : null}
         {templateId === "none" ? <RecipePicker recipes={recipes} value={recipe} onChange={setRecipe} name={`${id}-recipe`} /> : null}
-        <DraftControls value={options} onChange={setOptions} />
+        <DraftControls value={options} onChange={setOptions} onSetup={templateId === "none" ? setRecipe : undefined} />
         <div className="space-y-1.5">
           <label htmlFor={`${id}-music`} className="block text-sm font-medium text-foreground">
             {words.music}

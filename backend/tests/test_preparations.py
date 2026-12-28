@@ -151,3 +151,76 @@ def test_changed_moment_fails_independently(client, db_session, dispatched):
     tasks.advance(db_session, job.id)
     assert job.stage == "failed" and job.next_check is None
     assert db_session.get(DraftPreparation, dispatched[1]).stage == "clip"
+
+
+def test_timed_words_reach_the_review_and_full_frame_survives_regeneration(
+    client,
+    db_session,
+    dispatched,
+    fake_queues,  # noqa: F811
+):
+    from app.core.config import get_settings
+    from app.models import AutoEditPlan
+    from app.services.caption_timing.config import CaptionTimingConfig
+    from tests.test_caption_track_model import make_track, word
+
+    sign_up(client)
+    ctx = clip_ctx(db_session)
+    clip = ctx["clip"]
+    clip.candidate.run.transcript_fingerprint = _current_fingerprint(db_session, clip.video)
+    config = CaptionTimingConfig.from_settings(get_settings(), language_hint=None)
+    track = make_track(db_session, clip, config, status="completed", word_count=3)
+    db_session.add_all(
+        [
+            word(track, i, start_time=start, end_time=start + 0.5)
+            for i, start in enumerate([1, 4, 5.8])
+        ]
+    )
+    db_session.commit()
+    url = ctx["base"].split("/clips/")[0] + "/preparations"
+    body = {
+        "batch_id": str(uuid.uuid4()),
+        "candidate_ids": [str(clip.candidate_id)],
+        "recipe": "punchy",
+        "full_frame": True,
+        "words": False,
+        "broll": False,
+        "framing": False,
+        "tighten": True,
+    }
+    for key in ["broll", "framing", "zoom"]:
+        assert client.post(url, json={**body, key: True}).status_code == 422
+    assert client.post(url, json=body).status_code == 202
+    job = db_session.get(DraftPreparation, dispatched[0])
+    tick(db_session, job)
+    plan_now(db_session, str(job.plan_id))
+    tick(db_session, job)
+    assert job.stage == "ready"
+    plan = db_session.get(AutoEditPlan, job.plan_id)
+    assert plan.explanation_snapshot["full_frame"]
+    assert plan.configuration_snapshot["layout"] == "blur_background"
+    assert not plan.configuration_snapshot.get("visuals")
+    assert [4.7, 5.6] in plan.configuration_snapshot["cuts"]["removed"]
+    regenerated = client.post(f"{ctx['base']}/{plan.id}/regenerate").json()
+    new = db_session.get(AutoEditPlan, uuid.UUID(regenerated["id"]))
+    assert new.config["full_frame"] and new.config["tighten"]
+    assert len(fake_queues["plans"]) == 2
+
+
+def test_expired_delivery_cannot_overwrite_a_newer_worker(
+    client, db_session, dispatched, monkeypatch
+):
+    url, body = moments(client, db_session)
+    assert client.post(url, json=body).status_code == 202
+
+    def slow_step(db, job):
+        job.stage = "ready"
+        job.next_check = None
+        db.commit()
+        return {"stage": "analysis"}
+
+    monkeypatch.setattr(prepare_step, "step", slow_step)
+    tasks.advance(db_session, dispatched[0])
+    job = db_session.get(DraftPreparation, dispatched[0])
+    assert job.stage == "ready" and job.next_check is None
+    assert len(dispatched) == 2

@@ -2,6 +2,14 @@ import type { Messages } from "../en/index.ts";
 
 export const autoEdit: Messages["autoEdit"] = {
   drafts: {
+    presets: "Réglages rapides",
+    fast: "Rythme rapide",
+    podcast: "Entretien",
+    gaming: "Jeu vidéo",
+    cinematic: "Cinéma",
+    full_frame: "Garder le plan entier",
+    frameHint: "Conserve toute l’image. Le cadrage du visage, les plans de coupe ou le zoom désactivent cette option.",
+    noPauses: "Le rythme reste inchangé. Aucune pause adaptée après les éléments déjà placés sur la timeline.",
     options: "Préparer le brouillon",
     optionsHint: "Réutilisez les analyses terminées et lancez les vérifications choisies si nécessaire.",
     words: "Calage des mots",

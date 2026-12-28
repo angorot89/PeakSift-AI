@@ -172,7 +172,12 @@ export function BatchShorts({projectId, videoId, runId, candidates, onClipChange
               <>
                 <label className="block space-y-2 text-sm font-medium">
                   <span className="block">{t.style}</span>
-                  <select className={selectClasses} value={style} disabled={!recipes.length || busy} onChange={(e) => setStyle(e.target.value)}>
+                  <select className={selectClasses} value={style} disabled={!recipes.length || busy} onChange={(e) => {
+                    setStyle(e.target.value);
+                    if (options.full_frame && templates.some((item) => item.id === e.target.value)) {
+                      setOptions({ ...options, full_frame: false });
+                    }
+                  }}>
                     {recipes.map((r) => <option value={r.name} key={r.name}>{r.label}</option>)}
                     {templates.length ? (
                       <optgroup label={m.autoEdit.template}>
@@ -182,7 +187,7 @@ export function BatchShorts({projectId, videoId, runId, candidates, onClipChange
                   </select>
                   {recipe ? <span className="block text-xs font-normal text-muted">{recipe.description}</span> : null}
                 </label>
-                <DraftControls value={options} onChange={setOptions} />
+                <DraftControls value={options} onChange={setOptions} onSetup={template ? undefined : setStyle} />
                 <Button disabled={busy || !selected.length || (!recipe && !template)} onClick={() => void submit()}>
                   <Wand2 aria-hidden="true" />{busy ? m.autoEdit.starting : t.start} · {selected.length}
                 </Button>
