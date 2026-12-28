@@ -56,6 +56,8 @@ export const home: Messages["home"] = {
     created: (date) => `Créé le ${date}`,
   },
   quickStart: {
+    uploadVideo: "Importer une vidéo",
+    dragHere: "ou déposez une vidéo ici",
     title: "Commencer avec une vidéo",
     description: "Déposez un live, un podcast ou une interview. PeakSift le transcrit et trouve vos meilleurs moments — rien à configurer.",
     drop: "Déposez une vidéo ici, ou",

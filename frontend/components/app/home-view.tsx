@@ -23,7 +23,6 @@ import { useMessages } from "@/components/i18n/i18n-provider";
 import { ModeSwitch } from "@/components/app/morocco/morocco-views";
 import { QuickStart } from "@/components/app/quick-start";
 import { flowDetail, useRelativeTime } from "@/components/app/workspace-words";
-import { ShellSearch } from "@/components/app/shell-search";
 import { ErrorState } from "@/components/app/states";
 import { useAuth } from "@/components/auth/auth-provider";
 import { ButtonLink } from "@/components/ui/button-link";
@@ -62,40 +61,28 @@ const TONE: Record<ActionTone, { icon: LucideIcon | null; tile: string; ring: st
   done: { icon: CheckCircle2, tile: "bg-success/15 text-emerald-200", ring: "hover:border-success/40" },
 };
 
-/**
- * The top of Home: one question, one place to drop a video, and the two other ways to start. On a
- * band of PeakSift blue — the one coloured surface in the workspace.
- */
 function CreateBox({ greeting, momentsHref }: { greeting: string; momentsHref: string | null }) {
-  const words = useMessages().home.create;
+  const m = useMessages();
+  const words = m.home.create;
   return (
-    <section aria-labelledby="create-heading" className="create-band relative overflow-hidden rounded-card border border-border px-4 pt-10 pb-6 sm:px-10 sm:pt-14 sm:pb-10">
-      <div className="absolute top-4 end-4">
-        <ShellSearch />
-      </div>
-      <div className="mx-auto max-w-2xl text-center">
-        <p className="text-sm font-medium text-white/85">{greeting}</p>
-        <h1 id="create-heading" className="mt-2 text-page text-balance sm:text-display">
-          {words.title}
-        </h1>
-      </div>
-      <div className="mx-auto mt-7 max-w-2xl rounded-card border border-border-strong bg-surface p-3 shadow-raised sm:p-4">
-        <QuickStart bare />
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          <ButtonLink href="/projects/new" variant="secondary">
+    <div className="space-y-3">
+      <QuickStart greeting={greeting} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+          <ButtonLink href="/projects/new" className="min-h-11 px-2 text-center whitespace-normal" variant="secondary">
             <FolderPlus aria-hidden="true" />
-            {words.newEmpty}
+            <span className="hidden sm:inline">{words.newEmpty}</span>
+            <span className="sm:hidden">{m.home.projects.newProject}</span>
           </ButtonLink>
-          <ButtonLink href={momentsHref ?? "/projects"} variant="secondary">
+          <ButtonLink href={momentsHref ?? "/projects"} className="min-h-11 px-2 text-center whitespace-normal" variant="secondary">
             <Search aria-hidden="true" />
-            {words.findClips}
+            <span className="hidden sm:inline">{words.findClips}</span>
+            <span className="sm:hidden">{m.home.tools.findClips.title}</span>
           </ButtonLink>
         </div>
+        <ModeSwitch current="global" compact />
       </div>
-      <div className="mx-auto mt-6 flex max-w-2xl justify-center">
-        <ModeSwitch current="global" />
-      </div>
-    </section>
+    </div>
   );
 }
 
@@ -432,10 +419,8 @@ function Returning({ home }: { home: Home }) {
   const withSource = home.projects.find((p) => p.source);
   const momentsHref = withSource ? `/projects/${withSource.id}/clips` : null;
   return (
-    <div className="space-y-12">
+    <div className="space-y-9">
       <CreateBox greeting={name ? words.greetingName(name) : words.welcomeBack} momentsHref={momentsHref} />
-
-      <Tools momentsHref={momentsHref} />
 
       <GettingStarted home={home} />
 
@@ -477,6 +462,7 @@ function Returning({ home }: { home: Home }) {
           <CreateTile home={home} />
         </ul>
       </section>
+      <Tools momentsHref={momentsHref} />
     </div>
   );
 }

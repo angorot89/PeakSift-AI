@@ -52,7 +52,7 @@ const loadFormats = () => listTemplateStarters("ma");
 
 /** Global or Morocco Mode: saves the creator's default market for new projects (it never changes
  * existing projects or Shorts) and opens that mode. Morocco Mode always includes Global. */
-export function ModeSwitch({ current }: { current: "global" | "morocco" }) {
+export function ModeSwitch({ current, compact = false }: { current: "global" | "morocco"; compact?: boolean }) {
   const m = useMessages();
   const words = m.morocco;
   const router = useRouter();
@@ -75,8 +75,8 @@ export function ModeSwitch({ current }: { current: "global" | "morocco" }) {
     }
   }
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <div role="group" aria-label={words.modeSwitch.group} className="inline-flex gap-1 rounded-block border border-border bg-surface/80 p-1">
+    <div className="flex flex-wrap items-center gap-3 max-sm:w-full max-sm:[&>div]:w-full max-sm:[&_button]:flex-1">
+      <div role="group" aria-label={words.modeSwitch.group} className="inline-flex max-w-full gap-1 rounded-block border border-border bg-surface/80 p-1" title={words.modeSwitch.newProjects(defaultModeLabel(saved, words.modes))}>
         {MODES.map((mode) => (
           <button
             key={mode.key}
@@ -84,7 +84,7 @@ export function ModeSwitch({ current }: { current: "global" | "morocco" }) {
             aria-pressed={current === mode.key}
             disabled={busy !== null}
             onClick={() => void choose(mode)}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-control px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait ${
+            className={`inline-flex items-center justify-center gap-2 rounded-control font-medium ${compact ? "min-h-8 px-2.5 text-small pointer-coarse:min-h-11" : "min-h-11 px-4 text-sm"} transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait ${
               current === mode.key ? "bg-surface-3 text-foreground shadow-[inset_0_0_0_1px_var(--border-strong)]" : "text-muted hover:text-foreground"
             }`}
           >
@@ -93,8 +93,8 @@ export function ModeSwitch({ current }: { current: "global" | "morocco" }) {
           </button>
         ))}
       </div>
-      <StatusPill tone="success">{words.modeSwitch.globalIncluded}</StatusPill>
-      <p className="text-small text-muted">{words.modeSwitch.newProjects(defaultModeLabel(saved, words.modes))}</p>
+      {compact ? null : <StatusPill tone="success">{words.modeSwitch.globalIncluded}</StatusPill>}
+      <p className={compact ? "sr-only" : "text-small text-muted"}>{words.modeSwitch.newProjects(defaultModeLabel(saved, words.modes))}</p>
       {error ? <p role="alert" className="text-small text-rose-300">{error}</p> : null}
     </div>
   );

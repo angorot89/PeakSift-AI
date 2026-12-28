@@ -26,7 +26,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
 import { CommandMenu } from "@/components/app/command-menu";
 import { RenderBar } from "@/components/app/render-bar";
-import { ShellSearchContext, useIsMac } from "@/components/app/shell-search";
+import { ShellSearch, useIsMac } from "@/components/app/shell-search";
 import { CopilotPanel } from "@/components/app/copilot/copilot-panel";
 import { CopilotProvider, useCopilot } from "@/components/app/copilot/copilot-provider";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -78,16 +78,16 @@ function NavLink({
       title={collapsed ? label : undefined}
       className={`group flex items-center gap-3 rounded-control transition-[color,background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-coarse:min-h-11 ${
         collapsed ? "justify-center" : ""
-      } ${nested ? "min-h-9 px-3 text-small" : "min-h-11 px-3 text-[0.9375rem]"} ${
+      } ${nested ? "min-h-8 px-3 text-small" : "min-h-10 px-3 text-[0.9375rem]"} ${
         active
           ? nested
-            ? "bg-surface-2 font-medium text-foreground"
+            ? "bg-accent/10 font-medium text-accent-soft"
             : "nav-active font-medium text-foreground"
           : "text-muted hover:bg-surface hover:text-foreground"
       }`}
     >
       {nested ? null : (
-        <Icon aria-hidden="true" className={`size-5 shrink-0 ${active ? "text-foreground" : "text-subtle group-hover:text-muted"}`} />
+        <Icon aria-hidden="true" className={`size-5 shrink-0 ${active ? "text-accent-soft" : "text-subtle group-hover:text-foreground"}`} />
       )}
       <span className={collapsed ? "sr-only" : "min-w-0 truncate"}>{label}</span>
     </Link>
@@ -182,7 +182,7 @@ function SidebarContent({
   const name = user ? user.email.split("@")[0] : "";
 
   return (
-    <div className="flex h-full flex-col gap-5">
+    <div className="flex h-full flex-col gap-4">
       <div className={`flex items-center gap-2 ${collapsed ? "flex-col" : "justify-between"}`}>
         <Link
           href="/home"
@@ -199,13 +199,16 @@ function SidebarContent({
         ) : null}
       </div>
 
-      <CreateNew collapsed={collapsed} onNavigate={onNavigate} />
+      <div className="flex flex-col gap-2.5">
+        <ShellSearch open={onSearch} collapsed={collapsed} />
+        <CreateNew collapsed={collapsed} onNavigate={onNavigate} />
+      </div>
 
       <nav aria-label={words.mainNav} className="flex flex-col gap-4">
         {NAV_GROUPS.map((group) => (
           <div key={group.key ?? "top"} className="flex flex-col gap-0.5">
             {group.key && !collapsed ? (
-              <p className="px-3 pb-1 text-caption font-semibold text-subtle">{words.groups[group.key]}</p>
+              <p className="px-3 pb-1 text-[0.68rem] font-semibold tracking-[0.12em] text-subtle uppercase rtl:tracking-normal">{words.groups[group.key]}</p>
             ) : null}
             {group.keys.map((key) => {
               const item = GLOBAL_NAV.find((entry) => entry.key === key)!;
@@ -243,19 +246,7 @@ function SidebarContent({
         ))}
       </nav>
 
-      <div className="mt-auto flex flex-col gap-3">
-        {onSearch ? (
-          // Phones: the navigation sheet keeps a way into search (the top bar has one too).
-          <button
-            type="button"
-            onClick={onSearch}
-            aria-haspopup="dialog"
-            className="flex min-h-11 items-center gap-3 rounded-control px-3 text-[0.9375rem] text-muted transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent lg:hidden"
-          >
-            <Search aria-hidden="true" className="size-5 shrink-0 text-subtle" />
-            {words.search}
-          </button>
-        ) : null}
+      <div className="mt-auto flex flex-col gap-2 border-t border-border pt-3">
         <NavLink
           href={SETTINGS_NAV.href}
           label={words.nav.settings}
@@ -368,7 +359,6 @@ function Shell({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   return (
-    <ShellSearchContext.Provider value={openMenu}>
     <div className="flex min-h-dvh bg-chrome">
       <a
         href="#main"
@@ -379,14 +369,14 @@ function Shell({ children }: { children: ReactNode }) {
       <aside
         aria-label={words.sidebar}
         className={`sticky top-0 hidden h-dvh shrink-0 overflow-y-auto bg-chrome px-3 py-4 transition-[width] duration-200 [scrollbar-width:none] lg:block ${
-          collapsed ? "w-[4.75rem]" : "w-64"
+          collapsed ? "w-[4.75rem]" : "w-[15rem]"
         }`}
       >
         <SidebarContent collapsed={collapsed} onToggle={toggle} onSearch={openMenu} projects={projects} />
       </aside>
 
       {/* On very wide screens an open Ask PeakSift panel sits beside the page instead of over it. */}
-      <div className={`flex min-w-0 flex-1 flex-col transition-[padding] duration-200 lg:py-2 lg:pe-2 ${copilot.open ? "2xl:pe-[28rem]" : ""}`}>
+      <div className={`flex min-w-0 flex-1 flex-col transition-[padding] duration-200 ${copilot.open ? "2xl:pe-[28rem]" : ""}`}>
         <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border bg-chrome px-3 lg:hidden">
           <IconButton aria-label={words.openNavigation} aria-haspopup="dialog" aria-expanded={drawer} onClick={() => setDrawer(true)}>
             <MenuIcon aria-hidden="true" />
@@ -407,9 +397,9 @@ function Shell({ children }: { children: ReactNode }) {
             <Sparkles aria-hidden="true" />
           </IconButton>
         </header>
-        {/* The canvas: every page sits on one rounded surface beside the sidebar. */}
-        <div className="flex flex-1 flex-col bg-background lg:rounded-canvas lg:border lg:border-border">
-          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[80rem] flex-1 px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-9">
+
+        <div className="flex flex-1 flex-col bg-background lg:border-s lg:border-border">
+          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[80rem] flex-1 px-4 py-5 outline-none sm:px-6 lg:px-8 lg:py-7 xl:px-10">
             {children}
           </main>
         </div>
@@ -421,6 +411,5 @@ function Shell({ children }: { children: ReactNode }) {
       <CommandMenu open={menu} onClose={() => setMenu(false)} projects={projects} returnTo={menuReturn} />
       <RenderBar />
     </div>
-    </ShellSearchContext.Provider>
   );
 }

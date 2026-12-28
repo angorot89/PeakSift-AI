@@ -55,6 +55,8 @@ export const home = {
     created: (date: string) => `Created ${date}`,
   },
   quickStart: {
+    uploadVideo: "Upload video",
+    dragHere: "or drop a video here",
     title: "Start from a video",
     description: "Drop a stream, podcast or interview. PeakSift transcribes it and finds your best moments — nothing to set up.",
     drop: "Drop a video here, or",

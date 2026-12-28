@@ -58,6 +58,8 @@ export const home: Messages["home"] = {
     created: (date) => `أُنشئ في ${date}`,
   },
   quickStart: {
+    uploadVideo: "رفع فيديو",
+    dragHere: "أو أفلت فيديو هنا",
     title: "البدء من فيديو",
     description: "أفلت بثًا أو بودكاست أو مقابلة. يفرّغ PeakSift نصه ويعثر على أفضل لحظاتك — دون أي إعداد.",
     drop: "أفلت فيديو هنا، أو",

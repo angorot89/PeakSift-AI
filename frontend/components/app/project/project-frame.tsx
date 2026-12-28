@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { createContext, type ReactNode, useCallback, useContext, useState } from "react";
 import { DeleteProjectDialog } from "@/components/app/delete-project";
-import { ShellSearch } from "@/components/app/shell-search";
 import { useMessages } from "@/components/i18n/i18n-provider";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { ButtonLink } from "@/components/ui/button-link";
@@ -133,7 +132,6 @@ export function ProjectFrame({ children }: { children: ReactNode }) {
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              <ShellSearch />
               <Menu
                 label={words.actions}
                 trigger={<MoreHorizontal aria-hidden="true" />}

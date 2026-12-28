@@ -1,7 +1,6 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ShellSearch } from "@/components/app/shell-search";
 
 type PageHeaderProps = {
   title: ReactNode;
@@ -15,12 +14,11 @@ type PageHeaderProps = {
   children?: ReactNode;
 };
 
-/** Page title row: one clear title, an optional back link; on large screens the search field and
- * the page's one primary action sit at the top right. */
+/** Page title row: one clear title, an optional back link; page actions stay close to the heading. */
 export function PageHeader({ title, description, action, back, size = "page", children }: PageHeaderProps) {
   return (
-    <header className="relative mb-8">
-      <div className="relative grid gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
+    <header className="relative mb-6">
+      <div className="relative grid gap-x-6 gap-y-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
         <div className="min-w-0">
           {back ? (
             <Link
@@ -31,13 +29,12 @@ export function PageHeader({ title, description, action, back, size = "page", ch
               {back.label}
             </Link>
           ) : null}
-          <h1 className={`text-balance break-words ${size === "hero" ? "text-page sm:text-display" : "text-page"}`}>{title}</h1>
+          <h1 className={`text-balance break-words ${size === "hero" ? "text-page lg:text-[2.5rem]" : "text-[1.875rem] leading-tight font-bold sm:text-page"}`}>{title}</h1>
           {description ? (
-            <p className={`mt-2 max-w-2xl text-muted ${size === "hero" ? "text-lead sm:text-lg" : "text-sm"}`}>{description}</p>
+            <p className={`mt-2 max-w-2xl text-muted ${size === "hero" ? "text-lead" : "text-sm"}`}>{description}</p>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-          <ShellSearch />
+        <div className="flex flex-wrap items-center gap-2 empty:hidden md:justify-end">
           {action}
         </div>
       </div>
