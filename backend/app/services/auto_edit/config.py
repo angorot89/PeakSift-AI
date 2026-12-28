@@ -38,6 +38,9 @@ class AutoEditRequest:
     # V1.7: the creator's Short template (and its brand), frozen when the plan was requested.
     template: dict[str, Any] | None = None
 
+    tighten: bool = False
+    zoom: bool = False
+
     @classmethod
     def from_settings(
         cls,
@@ -68,7 +71,7 @@ class AutoEditRequest:
     def from_snapshot(cls, snapshot: dict[str, Any]) -> "AutoEditRequest":
         if not isinstance(snapshot, dict) or snapshot.get("request_version") != REQUEST_VERSION:
             raise ValueError("Unsupported Auto Edit request version")
-        optional = {"performance_context", "template"}
+        optional = {"performance_context", "template", "tighten", "zoom"}
         fields = cls.__dataclass_fields__
         if any(name not in snapshot for name in fields if name not in optional):
             raise ValueError("Incomplete Auto Edit request")
@@ -79,4 +82,7 @@ class AutoEditRequest:
         for optional in ("performance_context", "template"):
             if data[optional] is None:  # earlier snapshots (and fingerprints) unchanged
                 del data[optional]
+        for option in ("tighten", "zoom"):
+            if not data[option]:
+                del data[option]
         return data

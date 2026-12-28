@@ -16,6 +16,7 @@ keeps the old one.
 
 import logging
 import uuid
+from dataclasses import replace
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -434,6 +435,7 @@ def regenerate_plan(
         ),
         template=previous.template,  # the same frozen template as the plan it replaces
     )
+    request = replace(request, tighten=previous.tighten, zoom=previous.zoom)
     return _start(db, clip, storage, request, response)
 
 

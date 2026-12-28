@@ -1,6 +1,7 @@
 """Prepare one or several selected moments for review, never apply or publish them."""
 
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Response
@@ -28,6 +29,8 @@ class Prepare(AutoEditCreate):
     words: bool = True
     framing: bool = True
     broll: bool = True
+    tighten: bool = False
+    zoom: bool = False
 
 
 class PreparationRead(BaseModel):
@@ -80,7 +83,9 @@ def prepare(
         )
     ):
         raise HTTPException(409, "A selected moment is being prepared")
-    request = plan_request(body, video, db, current_user)
+    request = replace(
+        plan_request(body, video, db, current_user), tighten=body.tighten, zoom=body.zoom
+    )
     checks = {key: "pending" if payload[key] else "skipped" for key in CHECKS}
     now = datetime.now(UTC)
     jobs = []
