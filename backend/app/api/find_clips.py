@@ -78,12 +78,37 @@ def _same_span(candidate: ClipCandidate, start: float, end: float) -> bool:
     )
 
 
+def _evidence(found: find_clips.Found) -> list[FoundLine]:
+    """Keep matching on the server so playback highlights use the exact search rules."""
+    direct = {find_clips.key(word) for word in found.matched}
+    related = {find_clips.key(word) for word in found.related}
+    lines = []
+    for line in found.lines:
+        tokens = {word: find_clips.key(word) for word in find_clips.words(line.text)}
+        lines.append(
+            FoundLine(
+                start=line.start,
+                end=line.end,
+                text=line.text,
+                matched=[word for word, key in tokens.items() if key in direct],
+                related=[word for word, key in tokens.items() if key in related],
+            )
+        )
+    return lines
+
+
 @router.get("", response_model=FindClipsRead, dependencies=[per_user("find_clips")])
 def find(
     video: OwnedVideo,
     db: DbSession,
     q: Annotated[str, Query(min_length=2, max_length=find_clips.QUERY_MAX_CHARS)],
     limit: Annotated[int, Query(ge=1, le=20)] = find_clips.DEFAULT_LIMIT,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    chronological: bool = False,
+    expansion: Annotated[
+        str | None,
+        Query(max_length=820, description="Reuse previous related words, comma-separated"),
+    ] = None,
     related: Annotated[
         bool, Query(description="Also search for related words from the local model")
     ] = True,
@@ -92,10 +117,13 @@ def find(
     settings = get_settings()
     lines = _lines(db, video)
     query = " ".join(q.split())
-    # Only ask the model when the request has something to search for at all.
-    suggestions = (
-        related_words(query, settings) if related and find_clips.spoken_terms(query) else []
-    )
+    # Freeze the expansion when paging. A slow or different second model answer
+    # must not reshuffle results. The same single-word validation applies to both.
+    suggestions = []
+    if related and find_clips.spoken_terms(query):
+        suggestions = (
+            expansion.split(",") if expansion is not None else related_words(query, settings)
+        )
     understood, results = find_clips.search(
         lines,
         query,
@@ -103,19 +131,25 @@ def find(
         min_seconds=settings.clip_detection_min_clip_seconds,
         max_seconds=settings.clip_detection_max_clip_seconds,
         limit=limit,
+        offset=offset,
+        chronological=chronological,
     )
     kept = _kept(db, video) if results else []
     return FindClipsRead(
         query=query,
         terms=list(understood.terms),
         related=list(understood.related),
+        total=understood.total,
+        offset=offset,
+        limit=limit,
+        chronological=chronological,
         results=[
             FoundClip(
                 start=found.start,
                 end=found.end,
                 duration=found.duration,
                 excerpt=found.excerpt,
-                lines=[FoundLine(start=x.start, end=x.end, text=x.text) for x in found.lines],
+                lines=_evidence(found),
                 matched=list(found.matched),
                 related=list(found.related),
                 score=found.score,
@@ -219,8 +253,11 @@ def keep(
 
     query = " ".join(body.query.split())
     own = find_clips.spoken_terms(query)
-    heard = {find_clips.key(word) for line in span for word in find_clips.words(line.text)}
-    matched = [word for term, word in own.items() if term in heard]
+    heard: dict[str, str] = {}
+    for line in span:
+        for word in find_clips.words(line.text):
+            heard.setdefault(find_clips.key(word), word)
+    matched = [heard[term] for term in own if term in heard]
     rationale = f"You asked for “{query}”."
     if matched:
         rationale += f" Heard here: {', '.join(matched)}."

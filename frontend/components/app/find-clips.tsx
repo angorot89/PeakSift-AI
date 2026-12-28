@@ -1,7 +1,9 @@
 "use client";
 
-import { Check, Play, Plus, Search, X } from "lucide-react";
+import { Bookmark, Check, ChevronLeft, ChevronRight, Clock3, Search, Wand2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
+import { FoundMoment } from "@/components/app/found-moment";
 import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { FormError } from "@/components/ui/form-error";
@@ -9,11 +11,13 @@ import { inputClasses } from "@/components/ui/input-styles";
 import { Panel } from "@/components/ui/panel";
 import { Spinner } from "@/components/ui/progress";
 import { useToast } from "@/components/ui/toast";
-import { VideoFrame } from "@/components/ui/video-frame";
+import { FrameTag, VideoFrame } from "@/components/ui/video-frame";
 import { errorMessage } from "@/lib/api";
+import { generateClip } from "@/lib/clips";
+import { createHref } from "@/lib/edits";
 import { findClips, keepFoundClip, type FindClipsResponse, type FoundClip } from "@/lib/find-clips";
-import { FIND_CLIPS_QUERY_MAX, canSearch, emptySearch, matchSummary } from "@/lib/find-clips-rules";
-import { formatDuration, formatTimestamp, joinList } from "@/lib/format";
+import { FIND_CLIPS_QUERY_MAX, canSearch, emptySearch, resultPages } from "@/lib/find-clips-rules";
+import { formatTimestamp, joinList } from "@/lib/format";
 import { videoContentUrl } from "@/lib/videos";
 
 type Props = {
@@ -25,121 +29,41 @@ type Props = {
 
 const spanKey = (found: FoundClip) => `${found.start}-${found.end}`;
 
-function Result({
-  found,
-  videoId,
-  previewing,
-  onPreview,
-  kept,
-  keeping,
-  onKeep,
-}: {
-  found: FoundClip;
-  videoId: string;
-  previewing: boolean;
-  onPreview: () => void;
-  kept: boolean;
-  keeping: boolean;
-  onKeep: () => void;
-}) {
-  const m = useMessages().project;
-  const words = m.findClips;
-  const match = matchSummary(found);
-  const summary =
-    match === null
-      ? ""
-      : match.kind === "related"
-        ? words.relatedHeard(joinList(match.related))
-        : match.related.length
-          ? words.heardAndRelated(joinList(match.matched), joinList(match.related))
-          : words.heard(joinList(match.matched));
-  return (
-    <li className="rounded-block border border-border bg-surface-2/60 p-3 sm:p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
-        <div className="w-full shrink-0 sm:w-44">
-          {previewing ? (
-            <video
-              // The media fragment plays only this span of the creator's own source.
-              src={`${videoContentUrl(videoId)}#t=${found.start},${found.end}`}
-              controls
-              autoPlay
-              playsInline
-              preload="metadata"
-              className="aspect-video w-full rounded-control border border-border bg-black"
-            />
-          ) : (
-            <VideoFrame
-              src={videoContentUrl(videoId)}
-              at={found.start + 0.5}
-              hoverPlay
-              until={found.end}
-              ratio="video"
-              className="w-full rounded-control border border-border"
-            />
-          )}
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="tabular text-small text-muted">
-            <time dateTime={`PT${Math.floor(found.start)}S`}>{formatTimestamp(found.start)}</time>
-            {" – "}
-            <time dateTime={`PT${Math.floor(found.end)}S`}>{formatTimestamp(found.end)}</time>
-            <span className="text-subtle"> · {formatDuration(found.duration)}</span>
-          </p>
-          <blockquote
-            dir="auto"
-            className="mt-2 line-clamp-4 border-s-2 border-accent/60 ps-3 text-sm leading-relaxed text-pretty break-words text-foreground"
-          >
-            {found.excerpt}
-          </blockquote>
-          {summary ? <p className="mt-2 text-small text-muted">{summary}</p> : null}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" onClick={onPreview} aria-pressed={previewing}>
-              {previewing ? <X aria-hidden="true" /> : <Play aria-hidden="true" />}
-              {previewing ? m.moments.closePreview : m.moments.preview}
-            </Button>
-            {kept ? (
-              <span className="inline-flex min-h-8 items-center gap-1.5 rounded-control bg-success/15 px-2.5 text-small font-medium text-emerald-200">
-                <Check aria-hidden="true" className="size-4" />
-                {words.inMoments}
-              </span>
-            ) : (
-              <Button size="sm" onClick={onKeep} disabled={keeping}>
-                {keeping ? <Spinner /> : <Plus aria-hidden="true" />}
-                {words.keep}
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-    </li>
-  );
-}
-
 /**
  * Find Clips: describe a moment in plain language and PeakSift shows where it was said — real
  * lines of the creator's own transcript, never a guess. Keeping a result makes it a saved
  * moment, so it flows into clips, Auto Edit and the editor like any other.
  */
 export function FindClips({ projectId, videoId, onKept }: Props) {
-  const words = useMessages().project.findClips;
+  const m = useMessages().project;
+  const words = m.findClips;
+  const router = useRouter();
   const inputId = useId();
   const toast = useToast();
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
+  const [paging, setPaging] = useState(false);
   const [response, setResponse] = useState<FindClipsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [previewing, setPreviewing] = useState<string | null>(null);
-  const [keeping, setKeeping] = useState<string | null>(null);
+  const [related, setRelated] = useState(true);
+  const [selected, setSelected] = useState(0);
+  const [action, setAction] = useState<"keep" | "create" | null>(null);
   const [keptNow, setKeptNow] = useState<Set<string>>(new Set());
+
+  const found = response?.results[selected];
+  const kept = found && (found.candidate_id !== null || keptNow.has(spanKey(found)));
+  const pages = response && resultPages(response);
+  const busy = paging || searching || !!action;
 
   async function run(text: string) {
     const asked = text.trim();
-    if (!canSearch(asked) || searching) return;
+    if (!canSearch(asked) || busy) return;
     setSearching(true);
     setError(null);
-    setPreviewing(null);
+    setResponse(null);
+    setSelected(0);
     try {
-      setResponse(await findClips(projectId, videoId, asked));
+      setResponse(await findClips(projectId, videoId, asked, related));
       setKeptNow(new Set());
     } catch (err) {
       setError(errorMessage(err));
@@ -148,25 +72,48 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
     }
   }
 
+  async function changePage(offset: number | null, chronological: boolean) {
+    if (!response || offset === null || busy) return;
+    setPaging(true);
+    setError(null);
+    try {
+      const page = await findClips(projectId, videoId, response.query, related, {
+        offset, chronological, terms: response.related,
+      });
+      setResponse(page);
+      setSelected(0);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPaging(false);
+    }
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void run(query);
   }
 
-  async function keep(found: FoundClip) {
-    if (!response) return;
+  async function applyMoment(intent: "keep" | "create") {
+    if (!response || !found || busy) return;
     const key = spanKey(found);
-    setKeeping(key);
+    setAction(intent);
     setError(null);
     try {
-      await keepFoundClip(projectId, videoId, response.query, found);
+      // Both endpoints are idempotent. Keep succeeds independently if the renderer is offline.
+      const candidate = await keepFoundClip(projectId, videoId, response.query, found);
       setKeptNow((previous) => new Set(previous).add(key));
-      toast(words.keptToast);
-      onKept();
+      if (!kept) onKept();
+      if (intent === "keep") {
+        toast(words.keptToast);
+      } else {
+        const clip = await generateClip(projectId, videoId, candidate.run_id, candidate.id);
+        router.push(createHref(projectId, clip.id));
+      }
     } catch (err) {
       setError(errorMessage(err));
     } finally {
-      setKeeping(null);
+      setAction(null);
     }
   }
 
@@ -174,8 +121,25 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
 
   return (
     <Panel
+      id="find-clips"
       title={words.title}
       description={words.description}
+      actions={
+        <label className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-small text-muted pointer-coarse:min-h-11">
+          <input
+            type="checkbox"
+            checked={related}
+            disabled={busy}
+            onChange={(event) => {
+              setRelated(event.target.checked);
+              setResponse(null);
+              setError(null);
+            }}
+            className="size-4 accent-[var(--accent)]"
+          />
+          {words.includeRelated}
+        </label>
+      }
     >
       <form onSubmit={submit} role="search" className="flex flex-col gap-2 sm:flex-row">
         <label htmlFor={inputId} className="sr-only">
@@ -196,7 +160,7 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
             className={`${inputClasses} ps-9`}
           />
         </div>
-        <Button type="submit" disabled={!canSearch(query) || searching}>
+        <Button type="submit" disabled={!canSearch(query) || busy}>
           {searching ? <Spinner /> : <Search aria-hidden="true" />}
           {searching ? words.searching : words.title}
         </Button>
@@ -227,7 +191,7 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
         </div>
       ) : null}
 
-      <div aria-live="polite">
+      <div role="status">
         {empty ? (
           <div className="mt-4 rounded-block border border-dashed border-border-strong px-4 py-5 text-center">
             <p className="text-title">{empty.kind === "noTerms" ? words.noTermsTitle : words.noMatchTitle}</p>
@@ -237,40 +201,82 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
           </div>
         ) : null}
 
-        {response && response.results.length ? (
-          <>
-            <p className="mt-4 text-small text-muted">
-              {words.placesFound(response.results.length)}{" "}
-              <span dir="auto" className="text-foreground">
-                {joinList(response.terms)}
-              </span>
-              {response.related.length ? (
-                <>
-                  {" "}
-                  <span className="text-subtle">{words.alsoLooked(joinList(response.related))}</span>
-                </>
-              ) : null}
-            </p>
-            <ul className="mt-3 space-y-3">
-              {response.results.map((found) => {
-                const key = spanKey(found);
-                return (
-                  <Result
-                    key={key}
-                    found={found}
-                    videoId={videoId}
-                    previewing={previewing === key}
-                    onPreview={() => setPreviewing((current) => (current === key ? null : key))}
-                    kept={found.candidate_id !== null || keptNow.has(key)}
-                    keeping={keeping === key}
-                    onKeep={() => void keep(found)}
-                  />
-                );
-              })}
-            </ul>
-          </>
-        ) : null}
       </div>
+      {response && found && pages ? (
+        <div className="mt-3 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-small text-muted">
+            <p className="min-w-0 break-words" role="status">
+              {words.placesFound(response.total)}{" "}
+              <bdi className="text-foreground">{words.quoted(response.query)}</bdi>
+            </p>
+            {response.total > 1 ? (
+              <div className="flex flex-wrap items-center gap-1">
+                <Button
+                  variant="ghost" size="sm" disabled={busy} aria-pressed={response.chronological}
+                  className="aria-pressed:bg-accent/15 aria-pressed:text-accent"
+                  onClick={() => void changePage(0, !response.chronological)}
+                >
+                  {paging ? <Spinner /> : <Clock3 aria-hidden="true" />}
+                  {words.timeOrder}
+                </Button>
+                {response.total > response.limit ? (
+                  <>
+                    <Button variant="ghost" size="sm" disabled={busy || pages.previous === null}
+                      aria-label={words.previous} onClick={() => void changePage(pages.previous, response.chronological)}>
+                      <ChevronLeft aria-hidden="true" className="rtl:rotate-180" />
+                    </Button>
+                    <span className="tabular" dir="ltr" aria-live="polite">{pages.first}–{pages.last} / {response.total}</span>
+                    <Button variant="ghost" size="sm" disabled={busy || pages.next === null}
+                      aria-label={words.next} onClick={() => void changePage(pages.next, response.chronological)}>
+                      <ChevronRight aria-hidden="true" className="rtl:rotate-180" />
+                    </Button>
+                  </>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+          {response.results.length > 1 ? (
+            <div key={`${response.offset}-${response.chronological}`} className="flex gap-2 overflow-x-auto pb-1">
+              {response.results.map((result, index) => (
+                <button
+                  key={spanKey(result)}
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={index === selected}
+                  aria-label={m.moments.previewRange(response.query, formatTimestamp(result.start), formatTimestamp(result.end))}
+                  onClick={() => {
+                    setError(null);
+                    setSelected(index);
+                  }}
+                  className="w-28 shrink-0 rounded-control border-2 border-transparent p-0.5 hover:border-border-strong focus-visible:outline-2 focus-visible:outline-accent aria-pressed:border-accent"
+                >
+                  <VideoFrame src={videoContentUrl(videoId)} at={result.start} className="rounded-md">
+                    <FrameTag className="start-1 bottom-1">{formatTimestamp(result.start)}</FrameTag>
+                  </VideoFrame>
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <FoundMoment key={spanKey(found)} found={found} videoId={videoId} />
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {kept ? (
+              <span className="inline-flex items-center gap-1.5 px-2 text-small text-emerald-200">
+                <Check aria-hidden="true" className="size-4" />
+                {words.inMoments}
+              </span>
+            ) : (
+              <Button variant="secondary" disabled={busy} onClick={() => void applyMoment("keep")}>
+                {action === "keep" ? <Spinner /> : <Bookmark aria-hidden="true" />}
+                {words.keep}
+              </Button>
+            )}
+            <Button disabled={busy} onClick={() => void applyMoment("create")}>
+              {action === "create" ? <Spinner /> : <Wand2 aria-hidden="true" />}
+              {action === "create" ? m.clipRender.starting : m.clipRender.createShort}
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </Panel>
   );
 }

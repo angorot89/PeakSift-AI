@@ -74,9 +74,12 @@ const controlButton =
 export function PreviewControls({
   video,
   fullscreenTarget,
+  wide = false,
 }: {
   video: HTMLVideoElement | null;
   fullscreenTarget: HTMLElement | null;
+  /** Source moments use the width of the recording instead of the vertical editor stage. */
+  wide?: boolean;
 }) {
   const words = useMessages().editor.preview;
   const media = useMediaState(video);
@@ -101,7 +104,7 @@ export function PreviewControls({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[calc(min(64vh,600px)*0.5625)] min-w-[15rem] lg:max-w-[calc(min(max(100dvh-25rem,22rem),600px)*0.5625)] items-center gap-1.5 [:fullscreen_&]:max-w-[calc((100dvh-5rem)*0.5625)]">
+    <div className={`mx-auto flex w-full items-center gap-1.5 ${wide ? "px-1" : "max-w-[calc(min(64vh,600px)*0.5625)] min-w-[15rem] lg:max-w-[calc(min(max(100dvh-25rem,22rem),600px)*0.5625)] [:fullscreen_&]:max-w-[calc((100dvh-5rem)*0.5625)]"}`}>
       <button type="button" onClick={toggle} disabled={!video} aria-label={playing ? words.pause : words.play} className={controlButton}>
         {playing ? <Pause aria-hidden="true" className="size-4" /> : <Play aria-hidden="true" className="size-4" />}
       </button>
