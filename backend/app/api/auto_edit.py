@@ -16,6 +16,7 @@ keeps the old one.
 
 import logging
 import uuid
+from dataclasses import replace
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -302,6 +303,29 @@ def performance_context(current_user: CurrentUser, db: DbSession) -> Performance
 # --- plans --------------------------------------------------------------------------------------
 
 
+def plan_request(
+    body: AutoEditCreate,
+    video: OwnedVideo,
+    db: DbSession,
+    current_user: CurrentUser,
+) -> AutoEditRequest:
+    """Validate project assets and freeze creator preferences before scheduling work."""
+    music = _owned_music(db, video, body.music_asset_id)
+    template = None
+    if body.template_id is not None:
+        try:
+            template = templates.owned_template(db, current_user, body.template_id)
+        except BrandProblem as problem:
+            raise HTTPException(status_code=problem.status, detail=problem.message) from None
+    # The creator's recipe choice, else the template's starting style, else Clean.
+    recipe = body.recipe.value if body.recipe else (template.recipe if template else None)
+    return AutoEditRequest.from_settings(
+        get_settings(), recipe=recipe or "clean", music_asset_id=music,
+        performance_context=_profile_for(db, current_user.id, body.use_performance_context),
+        template=_frozen(template),
+    )  # fmt: skip
+
+
 @router.post(
     "",
     response_model=AutoEditPlanRead,
@@ -320,20 +344,7 @@ def create_plan(
     """Plan an edit with this recipe. The same recipe and inputs return the existing plan
     (200); changed inputs (a new caption track, a tagged asset…) make a new one."""
     _require_plannable(clip, storage)
-    music = _owned_music(db, video, body.music_asset_id)
-    template = None
-    if body.template_id is not None:
-        try:
-            template = templates.owned_template(db, current_user, body.template_id)
-        except BrandProblem as problem:
-            raise HTTPException(status_code=problem.status, detail=problem.message) from None
-    # The creator's recipe choice, else the template's starting style, else Clean.
-    recipe = body.recipe.value if body.recipe else (template.recipe if template else None)
-    request = AutoEditRequest.from_settings(
-        get_settings(), recipe=recipe or "clean", music_asset_id=music,
-        performance_context=_profile_for(db, current_user.id, body.use_performance_context),
-        template=_frozen(template),
-    )  # fmt: skip
+    request = plan_request(body, video, db, current_user)
     return _start(db, clip, storage, request, response)
 
 
@@ -423,6 +434,9 @@ def regenerate_plan(
             db, current_user.id, previous.performance_context is not None
         ),
         template=previous.template,  # the same frozen template as the plan it replaces
+    )
+    request = replace(
+        request, tighten=previous.tighten, zoom=previous.zoom, full_frame=previous.full_frame
     )
     return _start(db, clip, storage, request, response)
 

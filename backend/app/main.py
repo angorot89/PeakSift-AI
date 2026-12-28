@@ -27,6 +27,7 @@ from app.api.hooks import router as hooks_router
 from app.api.library import router as library_router
 from app.api.markets import router as markets_router
 from app.api.performance import router as performance_router
+from app.api.preparations import router as preparations_router
 from app.api.projects import router as projects_router
 from app.api.publish_jobs import edit_router as publish_edit_router
 from app.api.publish_jobs import job_router as publish_job_router
@@ -72,6 +73,7 @@ ROUTERS = (
     caption_styles_router,
     audio_assets_router,
     broll_router,
+    preparations_router,
     auto_edit_router,
     auto_edit_recipes_router,
     audio_limits_router,

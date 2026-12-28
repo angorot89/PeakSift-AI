@@ -667,16 +667,34 @@ def _audio(proposal, context, recipe, cutaways, notes) -> tuple[dict | None, dic
 
 
 def validate_plan(
-    proposal: AutoEditProposal, context: AutoEditContext, recipe: Recipe
+    proposal: AutoEditProposal,
+    context: AutoEditContext,
+    recipe: Recipe,
+    *,
+    full_frame: bool = False,
 ) -> ValidatedPlan:
     notes: list[str] = []
     report = ValidationReport()
-    layout_fields, layout_x = _layout(proposal, context, recipe, notes)
+    if full_frame:
+        layout_fields = {"layout": "blur_background"}
+        layout_x = {
+            "choice": layout_label("blur_background"),
+            "reason": tr("Keeps the whole frame over a blurred fill."),
+        }
+    else:
+        layout_fields, layout_x = _layout(proposal, context, recipe, notes)
     caption_fields, captions_x = _captions(proposal, context, recipe, notes)
     hook_fields, hook_x = _hook(
         proposal, context, recipe, caption_fields.get("caption_position"), notes
     )
-    elements, used, visuals_x = _visuals(proposal, context, recipe, report, notes)
+    if full_frame:
+        elements, used = [], []
+        visuals_x = {
+            "choice": tr("No visuals"),
+            "reason": tr("The full frame stays visible throughout the clip."),
+        }
+    else:
+        elements, used, visuals_x = _visuals(proposal, context, recipe, report, notes)
     cutaways = [e for e in elements if e["mode"] == VisualMode.CUTAWAY]
     audio, audio_x = _audio(proposal, context, recipe, cutaways, notes)
     try:

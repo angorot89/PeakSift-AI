@@ -21,18 +21,20 @@ The plan never starts other jobs and never renders: applying it (the API) create
 
 import logging
 import uuid
+from dataclasses import replace
 
 from celery.exceptions import SoftTimeLimitExceeded
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.i18n import current_language, tr, using_language
-from app.models import AutoEditPlan, AutoEditStatus
+from app.models import AutoEditPlan, AutoEditStatus, CaptionTrack
 from app.services import markets
 from app.services.auto_edit import state
 from app.services.auto_edit.config import AutoEditRequest
 from app.services.auto_edit.contract import AutoEditPlanner, PlannerError
 from app.services.auto_edit.fallback import FALLBACK_PROVIDER, FallbackAutoEditPlanner
+from app.services.auto_edit.pacing import pace
 from app.services.auto_edit.planners import get_planner, plan
 from app.services.auto_edit.recipes import recipe_version
 from app.services.auto_edit.sources import Gathered, SourcesUnavailable, gather
@@ -119,20 +121,37 @@ def _execute(
     state.advance(row, db, AutoEditStatus.VALIDATING, task_id)
 
     result, fallback_reason = outcome.result, outcome.fallback_reason
+    overrides = {"full_frame": True} if request.full_frame else {}
     try:
-        validated = validate_plan(result.proposal, gathered.context, recipe)
+        validated = validate_plan(result.proposal, gathered.context, recipe, **overrides)
     except PlanRejected:
         if result.provider == FALLBACK_PROVIDER or not request.fallback_enabled:
             raise
         logger.warning("Auto Edit plan %s: the model's plan was invalid; using the rules", row.id)
         result = FallbackAutoEditPlanner().plan(gathered.context)
         fallback_reason = "plan_invalid"
-        validated = validate_plan(result.proposal, gathered.context, recipe)
+        validated = validate_plan(result.proposal, gathered.context, recipe, **overrides)
 
     if request.template is not None:
         # The template (and its brand) win over the planner and the recipe: applied last.
         validated = apply_template(validated, request.template, gathered.context)
+    if request.tighten or request.zoom:
+        track_id = gathered.context.caption_track_id
+        track = db.get(CaptionTrack, uuid.UUID(track_id)) if track_id and request.tighten else None
+        words = [(word.start_time, word.end_time) for word in track.words] if track else []
+        configuration = pace(
+            validated.configuration,
+            gathered.context.clip_duration,
+            words,
+            tighten=request.tighten,
+            zoom=request.zoom,
+        )
+        validated = replace(validated, configuration=configuration)
     explanations = _with_context_notes(validated, gathered)
+    if request.full_frame:
+        explanations["full_frame"] = True
+    if request.tighten and not validated.configuration.cuts:
+        explanations["pauses_unchanged"] = True
     state.finish(
         row,
         db,

@@ -1,6 +1,50 @@
 import type { Messages } from "../en/index.ts";
 
 export const autoEdit: Messages["autoEdit"] = {
+  drafts: {
+    presets: "Réglages rapides",
+    fast: "Rythme rapide",
+    podcast: "Entretien",
+    gaming: "Jeu vidéo",
+    cinematic: "Cinéma",
+    full_frame: "Garder le plan entier",
+    frameHint: "Conserve toute l’image. Le cadrage du visage, les plans de coupe ou le zoom désactivent cette option.",
+    noPauses: "Le rythme reste inchangé. Aucune pause adaptée après les éléments déjà placés sur la timeline.",
+    options: "Préparer le brouillon",
+    optionsHint: "Réutilisez les analyses terminées et lancez les vérifications choisies si nécessaire.",
+    words: "Calage des mots",
+    framing: "Cadrage du visage",
+    broll: "Plans de coupe",
+    tighten: "Réduire les pauses",
+    zoom: "Zoom léger",
+    pacingHint: "La réduction des pauses nécessite le calage des mots. Vous pouvez modifier ces deux options sur la timeline.",
+    batch: "Création en lot",
+    intro: "Sélectionnez jusqu’à 10 moments. Vérifiez chaque brouillon avant le rendu.",
+    select: "Choisir les premiers",
+    clear: "Tout désélectionner",
+    style: "Style ou modèle",
+    start: "Préparer les brouillons",
+    review: "Vérifier le brouillon",
+    running: "Vous pouvez quitter cette page. La préparation se poursuivra.",
+    retry: "Vérifiez l’extrait et réessayez ou ouvrez l’éditeur.",
+    cuts: "Pauses réduites",
+    zoomed: "Zoom progressif ajouté",
+    stage: {
+      clip: "Préparation de l’extrait",
+      analysis: "Analyse de l’extrait",
+      planning: "Montage en cours",
+      ready: "Brouillon prêt",
+      failed: "Échec de la préparation"
+    },
+    check: {
+      skipped: "Désactivé",
+      pending: "En attente",
+      running: "En cours",
+      ready: "Terminé",
+      fallback: "Valeurs par défaut",
+      empty: "Aucun résultat"
+    }
+  },
   title: "Créer un Short",
   autoEdit: "Montage auto",
   backToStart: "Départ",
@@ -63,7 +107,7 @@ export const autoEdit: Messages["autoEdit"] = {
   patternsNote: "De simples indices, dans les limites des choix de la recette ; des associations, pas des causes.",
   notesTitle: "Ce que le montage auto a laissé de côté ou modifié",
   missing: (steps: string) =>
-    `Pour donner plus d’éléments au montage auto, ouvrez l’éditeur et ${steps}. Le montage auto ne les lance jamais à votre place.`,
+    `Pour donner plus d’éléments au montage auto, ouvrez l’éditeur et ${steps}.`,
   missingSteps: {
     framing: "analysez le cadrage pour le recadrage intelligent",
     wordTiming: "générez la synchronisation des mots pour des sous-titres mot à mot",

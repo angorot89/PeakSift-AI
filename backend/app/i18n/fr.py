@@ -2144,6 +2144,9 @@ MESSAGES: dict[str, str] = {
     "Uses the clip's own hook from the moment selection.": (
         "Reprend l’accroche du clip issue de la sélection des moments."
     ),
+    "The full frame stays visible throughout the clip.": (
+        "L’image entière reste visible pendant tout l’extrait."
+    ),
     "No visuals for this recipe.": "Pas de visuels pour cette recette.",
     "No cutaway: your shorts without added visuals have tended to do better ({evidence}).": (
         "Pas de plan de coupe\u00a0: vos Shorts sans visuels ajoutés ont eu tendance à mieux "
