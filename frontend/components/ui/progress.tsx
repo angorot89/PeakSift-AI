@@ -8,7 +8,7 @@ export function ProgressBar({ value, label }: { value: number; label: string }) 
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={clamped}
-      className="h-1.5 overflow-hidden rounded-full bg-white/10"
+      className="h-1.5 overflow-hidden rounded-full bg-foreground/10"
     >
       <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${clamped}%` }} />
     </div>
@@ -20,7 +20,7 @@ export function Spinner({ className = "" }: { className?: string }) {
   return (
     <span
       aria-hidden="true"
-      className={`inline-block size-4 shrink-0 animate-spin rounded-full border-2 border-white/15 border-t-accent ${className}`}
+      className={`inline-block size-4 shrink-0 animate-spin rounded-full border-2 border-current/20 border-t-current ${className}`}
     />
   );
 }

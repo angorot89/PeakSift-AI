@@ -59,7 +59,7 @@ export function StoragePanel() {
               aria-valuemax={100}
               aria-valuenow={view.percent}
               aria-valuetext={summary}
-              className="h-2 overflow-hidden rounded-full bg-white/10"
+              className="h-2 overflow-hidden rounded-full bg-foreground/10"
             >
               <div className={`h-full rounded-full ${BAR[view.level]}`} style={{ width: `${Math.max(view.percent, 1)}%` }} />
             </div>

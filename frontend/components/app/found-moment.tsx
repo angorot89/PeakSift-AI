@@ -116,7 +116,7 @@ export function FoundMoment({ found, videoId }: { found: FoundClip; videoId: str
                 aria-current={active === index ? "true" : undefined}
                 onClick={() => play(video, line.start)}
                 className={`flex min-h-11 w-full items-start gap-3 rounded-control border-s-2 px-2 py-2 text-start text-sm leading-relaxed focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${
-                  active === index ? "border-accent bg-accent/15 text-foreground" : "border-transparent text-muted hover:bg-white/5"
+                  active === index ? "border-accent bg-accent/15 text-foreground" : "border-transparent text-muted hover:bg-foreground/5"
                 }`}
               >
                 <span dir="ltr" className="tabular mt-0.5 shrink-0 text-caption">{formatTimestamp(line.start)}</span>

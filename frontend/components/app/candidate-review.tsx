@@ -96,14 +96,14 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
     <li className="flex items-center gap-2 text-xs">
       <span className="w-24 shrink-0 text-muted">{label}</span>
       <span
-        className="h-1 flex-1 overflow-hidden rounded-full bg-white/10"
+        className="h-1 flex-1 overflow-hidden rounded-full bg-foreground/10"
         role="meter"
         aria-label={label}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={value}
       >
-        <span className="block h-full rounded-full bg-white/45" style={{ width: `${value}%` }} />
+        <span className="block h-full rounded-full bg-accent/85" style={{ width: `${value}%` }} />
       </span>
       <span className="tabular w-7 text-end text-muted">{value}</span>
     </li>

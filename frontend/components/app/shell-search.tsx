@@ -26,12 +26,12 @@ export function ShellSearch({ open, collapsed }: { open: () => void; collapsed: 
       aria-keyshortcuts={mac === null ? undefined : mac ? "Meta+K" : "Control+K"}
       title={m.ui.shellSearch}
       aria-label={m.ui.shellSearch}
-      className={`flex h-10 w-full min-w-0 items-center gap-2.5 rounded-control border border-border bg-surface/75 px-3 text-small text-muted transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:h-11 ${collapsed ? "justify-center" : ""}`}
+      className={`flex h-10 w-full min-w-0 shrink-0 items-center gap-2.5 rounded-control border border-border bg-transparent px-3 text-sm text-muted transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:h-11 ${collapsed ? "justify-center" : ""}`}
     >
-      <Search aria-hidden="true" className="size-4 shrink-0" />
-      <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate text-start"}>{m.shell.search}</span>
+      <Search aria-hidden="true" className="size-[18px] shrink-0 text-foreground" />
+      <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate text-start"}>{m.shell.search}<span className="min-[860px]:max-[1150px]:hidden"> PeakSift</span></span>
       {!collapsed && mac !== null ? (
-        <kbd aria-hidden="true" className="rounded border border-border px-1.5 font-sans text-xs text-subtle">
+        <kbd aria-hidden="true" className="rounded bg-surface-3 px-1.5 py-0.5 font-sans text-xs text-subtle">
           {shortcutLabel(mac)}
         </kbd>
       ) : null}

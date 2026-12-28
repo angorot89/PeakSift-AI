@@ -179,7 +179,7 @@ function MenuBody({
                       onMouseMove={() => position !== current && setActive(position)}
                       onClick={() => run(command)}
                       className={`flex min-h-10 cursor-pointer items-center gap-3 rounded-control px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
-                        selected ? "bg-white/[0.08] text-foreground" : "text-muted"
+                        selected ? "bg-accent/10 text-foreground" : "text-muted"
                       }`}
                     >
                       <Icon aria-hidden="true" className={`size-4 shrink-0 ${group === "Ask PeakSift" ? "text-accent-soft" : ""}`} />

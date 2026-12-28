@@ -94,15 +94,15 @@
 
   /* Radius scale: controls < inner blocks and media < cards and dialogs < the page canvas. */
   --radius-control: 0.5rem;
-  --radius-block: 0.75rem;
-  --radius-card: 1rem;
+  --radius-block: var(--block-radius, 0.75rem);
+  --radius-card: var(--panel-radius, 1rem);
   --radius-canvas: 1.25rem;
 
   /* Elevation: panels sit flat on their line; floating things (menus, dialogs, sheets) cast a
      shadow; the primary action carries a soft blue lift. */
-  --shadow-card: 0 1px 0 rgb(0 0 0 / 0.25);
-  --shadow-raised: 0 0 0 1px rgb(0 0 0 / 0.35), 0 18px 40px -16px rgb(0 0 0 / 0.75);
-  --shadow-glow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 3px 12px -6px rgb(50 90 245 / 0.42);
+  --shadow-card: var(--panel-shadow, 0 1px 0 rgb(0 0 0 / 0.25));
+  --shadow-raised: var(--menu-shadow, 0 0 0 1px rgb(0 0 0 / 0.35), 0 18px 40px -16px rgb(0 0 0 / 0.75));
+  --shadow-glow: var(--action-shadow, inset 0 1px 0 rgb(255 255 255 / 0.18), 0 3px 12px -6px rgb(50 90 245 / 0.42));
 
   /* Motion: one easing for everything that moves; durations stay short. */
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
@@ -229,20 +229,6 @@ h2,
   font-family: var(--font-display);
 }
 
-/* The creator workspace keeps a blue landmark for keyboard and pointer navigation. */
-.nav-active {
-  background: rgb(92 114 255 / 0.15);
-  box-shadow: inset 0 0 0 1px rgb(118 136 255 / 0.18);
-}
-
-.studio-banner {
-  background:
-    radial-gradient(ellipse 36% 112% at 81% 29%, #294594 0%, transparent 78%),
-    radial-gradient(ellipse 38% 96% at 54% 80%, #322574 0%, transparent 80%),
-    linear-gradient(117deg, #191d3a 0%, #151938 42%, #181637);
-}
-
-/* The project's next best action: a blue edge on the one card that says what to do next. */
 .next-up {
   box-shadow: inset 3px 0 0 var(--accent);
 }

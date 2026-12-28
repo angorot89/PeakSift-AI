@@ -215,7 +215,7 @@ function PlanningState({ plan }: { plan: AutoEditPlan }) {
               ) : step.state === "current" ? (
                 <Spinner />
               ) : (
-                <span className="size-2 rounded-full bg-white/15" />
+                <span className="size-2 rounded-full bg-foreground/15" />
               )}
             </span>
             <span className={step.state === "todo" ? "text-subtle" : "text-foreground"}>
@@ -351,7 +351,7 @@ function PlanReview({ plan, editorLink }: { plan: AutoEditPlan; editorLink: stri
           <ul className="mt-2 space-y-1 text-small text-pretty text-muted">
             {notes.map((text) => (
               <li key={text} className="flex gap-2">
-                <span aria-hidden="true" className="mt-2 size-1 shrink-0 rounded-full bg-white/30" />
+                <span aria-hidden="true" className="mt-2 size-1 shrink-0 rounded-full bg-foreground/30" />
                 <span>{text}</span>
               </li>
             ))}

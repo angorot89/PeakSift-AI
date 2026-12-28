@@ -20,12 +20,12 @@ export function SourceClip({ clip }: { clip: GeneratedClip }) {
         {m.project.moments.sourcePreview}
         <span className="tabular ms-auto text-xs text-muted">{formatDuration(clip.duration_seconds)}</span>
       </figcaption>
-      <div className="grid aspect-video place-items-center bg-black">
+      <div className="grid aspect-video place-items-center bg-black text-white">
         {clip.status !== "ready" ? (
           <Clapperboard aria-hidden="true" className="size-6 text-subtle" />
         ) : failed ? (
           <div className="space-y-3 p-3 text-center">
-            <p role="alert" className="text-sm text-muted">{words.loadFailed}</p>
+            <p role="alert" className="text-sm text-white">{words.loadFailed}</p>
             <Button size="sm" variant="secondary" onClick={() => setFailed(false)}>
               <RotateCcw aria-hidden="true" />
               {m.common.tryAgain}
