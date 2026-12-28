@@ -26,7 +26,12 @@ from app.services.clip_detection.factory import (
     provider_options,
     resolve_choice,
 )
-from app.services.clip_detection.prompt import SYSTEM_PROMPT, render_window, user_prompt
+from app.services.clip_detection.prompt import (
+    SYSTEM_PROMPT,
+    render_window,
+    timing_examples,
+    user_prompt,
+)
 from tests.fakes import FakeClipProvider, raw_candidate
 
 
@@ -214,6 +219,25 @@ def test_error_retryability_is_explicit():
 def test_render_window_uses_absolute_seconds_per_line():
     text = render_window(window((600.0, 604.5, "So here is the thing."), (604.5, 611.0, "No.")))
     assert text == "[600.0 → 604.5] So here is the thing.\n[604.5 → 611.0] No."
+
+
+def test_timing_examples_span_multiple_lines_and_cover_the_window():
+    lines = [(600.0 + i, 601.0 + i, "line") for i in range(120)]
+    analysis = request(window=window(*lines), min_clip_seconds=15.5, max_clip_seconds=23)
+    pairs = timing_examples(analysis)
+    assert len(pairs) == 8
+    assert pairs[0] == (600.0, 623.0)
+    assert pairs[-1] == (704.0, 720.0)
+    assert all(15.5 <= end - start <= 23 for start, end in pairs)
+    text = user_prompt(analysis)
+    assert "between 15.5 and 23 seconds" in text
+    assert "600.0 → 623.0" in text
+
+
+def test_timing_examples_never_invent_boundaries_to_fit_short_or_gapped_speech():
+    assert timing_examples(request()) == []
+    lines = window((3.1, 4.7, "hi"), (120.1, 130.5, "later"), (130.5, 139.0, "end"))
+    assert timing_examples(request(window=lines)) == [(120.1, 139.0)]
 
 
 def test_user_prompt_carries_bounds_language_and_transcript():

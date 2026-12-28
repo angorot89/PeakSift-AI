@@ -21,8 +21,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatBytes, formatDate, formatDuration, formatFps } from "@/lib/format";
 import { listVideoClips, type GeneratedClip } from "@/lib/clips";
 import { projectHref } from "@/lib/navigation";
-import { getTranscription, type Transcription } from "@/lib/transcription";
+import { getTranscription, isActive } from "@/lib/transcription";
 import { useApi } from "@/lib/use-api";
+import { POLL_INTERVAL_MS } from "@/lib/use-polling";
 import { listProjectVideos, videoContentUrl, type Video } from "@/lib/videos";
 
 function Fact({ label, value }: { label: string; value: string }) {
@@ -176,23 +177,22 @@ export function SourceSection({ projectId }: { projectId: string }) {
  * them. Owns the state they share (the transcription and candidate → clip).
  */
 export function ClipsSection({ projectId }: { projectId: string }) {
-  const words = useMessages().project.clipsSection;
+  const m = useMessages().project;
+  const words = m.clipsSection;
   const { latest, ready, error, loading, reload } = useLatestVideo(projectId);
   const videoId = ready && latest ? latest.id : null;
-  const [transcript, setTranscript] = useState<{ transcription: Transcription | null; loaded: boolean }>({
-    transcription: null,
-    loaded: false,
-  });
+  const loadTranscript = useCallback(
+    () => videoId ? getTranscription(projectId, videoId) : Promise.resolve(null),
+    [projectId, videoId],
+  );
+  const { data: transcript, loading: checking, error: transcriptError, reload: checkAgain } = useApi(loadTranscript);
+  // Quick Start may still be transcribing when the creator opens Moments. Keep the last
+  // progress visible between requests and let ClipDetectionPanel take over once ready.
   useEffect(() => {
-    if (!videoId) return;
-    let cancelled = false;
-    getTranscription(projectId, videoId)
-      .then((transcription) => !cancelled && setTranscript({ transcription, loaded: true }))
-      .catch(() => !cancelled && setTranscript({ transcription: null, loaded: true }));
-    return () => {
-      cancelled = true;
-    };
-  }, [projectId, videoId]);
+    if (checking || !transcript || transcript.is_stale || !isActive(transcript.status)) return;
+    const timer = window.setTimeout(checkAgain, POLL_INTERVAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [transcript, checking, checkAgain]);
 
   // candidate_id → clip, shared by the candidate cards and the Generated clips section.
   const [clips, setClips] = useState<Map<string, GeneratedClip> | null>(null);
@@ -237,18 +237,21 @@ export function ClipsSection({ projectId }: { projectId: string }) {
       />
     );
   }
+  if (transcriptError) {
+    return <ErrorState title={m.transcription.unavailable} message={transcriptError} onRetry={checkAgain} />;
+  }
   return (
     <div className="space-y-6">
-      {transcript.transcription?.status === "completed" ? (
-        <FindClips projectId={projectId} videoId={videoId} onKept={() => setMomentsVersion((version) => version + 1)} />
+      {transcript?.status === "completed" ? (
+        <FindClips key={videoId} projectId={projectId} videoId={videoId} onKept={() => setMomentsVersion((version) => version + 1)} />
       ) : null}
       <ClipDetectionPanel
         // A kept search result is a new saved moment: reload the runs and their moments.
         key={momentsVersion}
         projectId={projectId}
         videoId={videoId}
-        transcription={transcript.transcription}
-        transcriptionLoaded={transcript.loaded}
+        transcription={transcript}
+        transcriptionLoaded={!!transcript || !checking}
         renderResults={(run) => (
           <CandidateReview
             projectId={projectId}

@@ -6,6 +6,27 @@ export const FIND_CLIPS_QUERY_MIN = 2;
 
 export type FoundMatch = { matched: string[]; related: string[] };
 
+/** Keep transcript spelling and order. A search for "laughed" might have found "laughing". */
+export function spokenMatches(lines: FoundMatch[]): FoundMatch {
+  return {
+    matched: [...new Set(lines.flatMap((line) => line.matched))],
+    related: [...new Set(lines.flatMap((line) => line.related))],
+  };
+}
+
+/** Split on the same Unicode word boundaries as the server, keeping all punctuation intact. */
+export function highlightedWords(line: FoundMatch & { text: string }) {
+  const heard = new Set([...line.matched, ...line.related]);
+  return line.text.split(/([\p{L}\p{N}]+)/u).filter(Boolean).map((text) => ({ text, highlight: heard.has(text) }));
+}
+
+/** The player seeks relative to the moment. Transcript lines keep absolute source times. */
+export function momentClock(start: number, end: number) {
+  const seconds = end - start;
+  const clamp = (t: number) => Math.max(0, Math.min(seconds, t));
+  return { seconds, toShort: (t: number) => clamp(t - start), toClip: (t: number) => start + clamp(t) };
+}
+
 export type MatchSummary =
   | { kind: "heard"; matched: string[]; related: string[] }
   | { kind: "related"; related: string[] }

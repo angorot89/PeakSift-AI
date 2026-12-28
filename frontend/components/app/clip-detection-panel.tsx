@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/app/status-badge";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { FormError } from "@/components/ui/form-error";
 import { InlineAlert } from "@/components/ui/inline-alert";
 import { Panel } from "@/components/ui/panel";
@@ -26,7 +27,8 @@ import {
 } from "@/lib/clip-detection";
 import { formatDate } from "@/lib/format";
 import type { Messages } from "@/lib/i18n/messages";
-import type { Transcription } from "@/lib/transcription";
+import { projectHref } from "@/lib/navigation";
+import { isActive, type Transcription } from "@/lib/transcription";
 
 const POLL_INTERVAL_MS = 4000;
 
@@ -292,13 +294,26 @@ export function ClipDetectionPanel({
   let body: ReactNode;
   if (!transcriptionLoaded) {
     body = <LoadingState label={m.project.transcription.checking} />;
+  } else if (transcription && isActive(transcription.status) && !transcription.is_stale) {
+    const copy = m.project.transcription;
+    body = (
+      <WorkingState
+        label={copy.statuses[transcription.status]}
+        detail={copy.workingText}
+        progress={transcription.progress_percent}
+        progressLabel={copy.progress}
+      />
+    );
   } else if (!transcriptReady) {
+    const copy = m.project.transcription;
+    const failed = transcription?.status === "failed";
     body = (
       <EmptyState
         compact
         icon={Sparkles}
-        title={words.waitingTitle}
-        description={words.waitingText}
+        title={failed ? copy.statuses.failed : transcription?.is_stale ? copy.stalled : words.waitingTitle}
+        description={failed ? copy.failedText : transcription?.is_stale ? copy.stalledText : words.waitingText}
+        action={<ButtonLink href={projectHref(projectId, "source")}>{m.project.clipsSection.goToSource}</ButtonLink>}
       />
     );
   } else if (loadError) {

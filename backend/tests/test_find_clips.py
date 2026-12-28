@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api import clips
 from app.api import find_clips as api
 from app.core.config import Settings, get_settings
 from app.models import ClipCandidate, ClipDetectionRun, Transcription, TranscriptSegment, Video
@@ -332,6 +333,28 @@ def test_search_uses_related_words_when_the_model_offers_them(client, db_session
     )
 
 
+def test_evidence_and_saved_rationale_use_words_as_spoken(client, db_session, monkeypatch):
+    sign_up(client)
+    url = transcribed(client, db_session)
+    monkeypatch.setattr(api, "related_words", lambda query, settings: ["arguments", "unheard"])
+    result = client.get(url, params={"q": "cats"}).json()["results"][0]
+    lines = result["lines"]
+    assert [(line["start"], line["matched"], line["related"]) for line in lines] == [
+        (100.0, ["cat"], []),
+        (110.0, ["cat"], ["argument"]),
+    ]
+    kept = client.post(f"{url}/keep", json={"query": "cats", "start": 100, "end": 120})
+    assert "Heard here: cat." in kept.json()["rationale"]
+
+
+def test_evidence_preserves_original_scripts_and_excludes_context():
+    lines = talk(["أحمد au Café", "Context only."])
+    _, results = find("احمد cafe", lines)
+    first, context = api._evidence(results[0])
+    assert first.matched == ["أحمد", "Café"]
+    assert context.matched == context.related == []
+
+
 def test_search_needs_a_completed_transcript_and_a_real_query(client, db_session):
     sign_up(client)
     assert (
@@ -385,6 +408,35 @@ def test_keeping_a_result_makes_a_saved_moment(client, db_session):
     assert count(db_session, ClipCandidate) == 1
     listed = client.get(url, params={"q": "my cat on the keyboard"}).json()["results"][0]
     assert listed["candidate_id"] == moment["id"]
+
+
+def test_create_short_from_search_reuses_the_same_clip_and_checks_ownership(
+    client, db_session, monkeypatch
+):
+    enqueued = []
+    monkeypatch.setattr(
+        clips, "enqueue_clip_render", lambda clip_id, *, task_id: enqueued.append(clip_id)
+    )
+    sign_up(client)
+    url = transcribed(client, db_session)
+    found = client.get(url, params={"q": "cat"}).json()["results"][0]
+    body = {"query": "cat", "start": found["start"], "end": found["end"]}
+    for expected_status in (201, 200):
+        candidate = client.post(f"{url}/keep", json=body).json()
+        render = (
+            f"{url.removesuffix('/find-clips')}/clip-detection/{candidate['run_id']}"
+            f"/candidates/{candidate['id']}/clip"
+        )
+        response = client.post(render)
+        assert response.status_code == expected_status
+        clip = response.json()
+        assert (clip["start_time"], clip["end_time"]) == (found["start"], found["end"])
+        assert enqueued == [uuid.UUID(clip["id"])]
+
+    client.post("/auth/logout")
+    sign_up(client, "other@example.com")
+    assert client.post(render).status_code == 404
+    assert len(enqueued) == 1
 
 
 def test_a_kept_result_joins_the_detected_moments(client, db_session):

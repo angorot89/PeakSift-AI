@@ -114,6 +114,9 @@ class FoundLine(BaseModel):
     start: float
     end: float
     text: str
+    # Original spellings in the transcript, even when a different inflection was searched.
+    matched: list[str]
+    related: list[str]
 
 
 class FoundClip(BaseModel):

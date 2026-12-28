@@ -277,7 +277,10 @@ export const project = {
     heard: (matched: string) => `Heard: ${matched}`,
     heardAndRelated: (matched: string, related: string) => `Heard: ${matched} · related: ${related}`,
     relatedHeard: (related: string) => `Related words heard: ${related}`,
-    inMoments: "In your moments (Saved)",
+    includeRelated: "Include related words",
+    playLine: "Select a line to play from there",
+    previewFailed: "The preview couldn’t load. You can still review the transcript.",
+    inMoments: "In your moments",
     keep: "Keep this moment",
     keptToast: "Kept. It's under Saved in your moments.",
     noTermsTitle: "Add a word you would have said",
@@ -286,7 +289,6 @@ export const project = {
     noMatchText: (looked: string) => `Looked for ${looked}. Try another word you remember saying.`,
     quoted: (word: string) => `“${word}”`,
     placesFound: (n: number) => `${plural(n, "place", "places")} found for`,
-    alsoLooked: (words: string) => `· also looked for ${words}`,
   },
   /** Why a clip render failed. */
   clipErrors: {

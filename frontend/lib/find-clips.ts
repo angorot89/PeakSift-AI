@@ -1,7 +1,7 @@
 import { apiFetch } from "@/lib/api";
 import type { ClipCandidate } from "@/lib/clip-detection";
 
-export type FoundLine = { start: number; end: number; text: string };
+export type FoundLine = { start: number; end: number; text: string; matched: string[]; related: string[] };
 
 /** A span of the creator's own transcript where the request was heard. */
 export type FoundClip = {
@@ -27,8 +27,8 @@ export type FindClipsResponse = {
 
 const base = (projectId: string, videoId: string) => `/projects/${projectId}/videos/${videoId}/find-clips`;
 
-export const findClips = (projectId: string, videoId: string, query: string) =>
-  apiFetch<FindClipsResponse>(`${base(projectId, videoId)}?q=${encodeURIComponent(query)}`);
+export const findClips = (projectId: string, videoId: string, query: string, related: boolean) =>
+  apiFetch<FindClipsResponse>(`${base(projectId, videoId)}?q=${encodeURIComponent(query)}&related=${related}`);
 
 /** Keep a found span as a saved moment (idempotent). */
 export const keepFoundClip = (projectId: string, videoId: string, query: string, found: Pick<FoundClip, "start" | "end">) =>

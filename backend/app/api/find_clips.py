@@ -78,6 +78,25 @@ def _same_span(candidate: ClipCandidate, start: float, end: float) -> bool:
     )
 
 
+def _evidence(found: find_clips.Found) -> list[FoundLine]:
+    """Keep matching on the server so playback highlights use the exact search rules."""
+    direct = {find_clips.key(word) for word in found.matched}
+    related = {find_clips.key(word) for word in found.related}
+    lines = []
+    for line in found.lines:
+        tokens = {word: find_clips.key(word) for word in find_clips.words(line.text)}
+        lines.append(
+            FoundLine(
+                start=line.start,
+                end=line.end,
+                text=line.text,
+                matched=[word for word, key in tokens.items() if key in direct],
+                related=[word for word, key in tokens.items() if key in related],
+            )
+        )
+    return lines
+
+
 @router.get("", response_model=FindClipsRead, dependencies=[per_user("find_clips")])
 def find(
     video: OwnedVideo,
@@ -115,7 +134,7 @@ def find(
                 end=found.end,
                 duration=found.duration,
                 excerpt=found.excerpt,
-                lines=[FoundLine(start=x.start, end=x.end, text=x.text) for x in found.lines],
+                lines=_evidence(found),
                 matched=list(found.matched),
                 related=list(found.related),
                 score=found.score,
@@ -219,8 +238,11 @@ def keep(
 
     query = " ".join(body.query.split())
     own = find_clips.spoken_terms(query)
-    heard = {find_clips.key(word) for line in span for word in find_clips.words(line.text)}
-    matched = [word for term, word in own.items() if term in heard]
+    heard: dict[str, str] = {}
+    for line in span:
+        for word in find_clips.words(line.text):
+            heard.setdefault(find_clips.key(word), word)
+    matched = [heard[term] for term in own if term in heard]
     rationale = f"You asked for “{query}”."
     if matched:
         rationale += f" Heard here: {', '.join(matched)}."
