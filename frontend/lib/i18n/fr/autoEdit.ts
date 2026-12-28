@@ -148,11 +148,10 @@ export const autoEdit: Messages["autoEdit"] = {
   draftTitle: (style: string) => `Brouillon ${style}`,
   openInEditor: "Ouvrir dans l’éditeur",
   rendering: "Lancement du rendu…",
-  useEdit: "Utiliser ce montage",
+  useEdit: "Générer le Short",
   continueToEditor: "Continuer dans l’éditeur",
   tryAnother: "En essayer un autre",
-  useNote:
-    "« Utiliser ce montage » génère le rendu de votre Short avec ces choix. « Continuer dans l’éditeur » vous permet de les modifier d’abord.",
+  useNote: "Le rendu utilise les choix proposés. Vous pouvez d’abord les ajuster dans l’éditeur.",
   allDrafts: "Tous les brouillons de ce clip",
   newDraft: "Nouveau brouillon dans un autre style",
   clipNotFound: "Clip introuvable",

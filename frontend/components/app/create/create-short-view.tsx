@@ -4,7 +4,8 @@ import { Clapperboard, Palette, Pencil, RotateCcw, Wand2, type LucideIcon } from
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { CreateSteps } from "@/components/app/create/create-steps";
+import { SourceClip } from "@/components/app/create/source-clip";
+import { CreateHeader } from "@/components/app/create/create-steps";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
@@ -16,9 +17,8 @@ import { errorMessage } from "@/lib/api";
 import { listTemplates, type Template } from "@/lib/brand";
 import { summary } from "@/lib/template-rules";
 import { autoEditHref } from "@/lib/auto-edit";
-import { clipContentUrl, clipErrorKind, isClipActive, retryClip, type GeneratedClip } from "@/lib/clips";
+import { clipErrorKind, isClipActive, retryClip, type GeneratedClip } from "@/lib/clips";
 import { editorHref } from "@/lib/edits";
-import { formatDuration } from "@/lib/format";
 import { projectHref } from "@/lib/navigation";
 import { loadProjectClip } from "@/lib/project-clip";
 import { useApi } from "@/lib/use-api";
@@ -150,22 +150,12 @@ export function CreateShortView() {
   const ready = current.status === "ready";
   const failed = current.status === "failed" || current.is_stale;
   return (
-    <div className="space-y-8">
-      <div className="space-y-4">
-        <CreateSteps current={0} />
-        <div>
-          <h1 className="text-page text-balance">{words.title}</h1>
-          <p className="mt-1 text-sm text-muted">
-            <span className="text-foreground">{current.title}</span>
-            <span className="tabular"> · {formatDuration(current.duration_seconds)}</span>
-          </p>
-        </div>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
+    <div>
+      <CreateHeader title={words.title} step={0} />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,35%)]">
         <section aria-labelledby="start-heading" className="min-w-0 space-y-4">
           <h2 id="start-heading" className="text-section">{words.howStart}</h2>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             <Choice
               href={`${autoEditHref(id, current.id)}?new=1&template=${chosen?.id ?? "none"}`}
               icon={Wand2}
@@ -246,24 +236,8 @@ export function CreateShortView() {
           ) : null}
           {actionError ? <InlineAlert title={m.common.thatDidNotWork}>{actionError}</InlineAlert> : null}
         </section>
-        <aside aria-label={words.theClip} className="min-w-0">
-          <div className="mx-auto aspect-video w-full overflow-hidden rounded-block border border-border bg-black lg:max-w-none">
-            {ready ? (
-              <video
-                controls
-                playsInline
-                preload="metadata"
-                src={`${clipContentUrl(current.id)}#t=0.1`}
-                className="size-full object-contain"
-                aria-label={words.previewOf(current.title)}
-              />
-            ) : (
-              <div className="flex size-full items-center justify-center text-subtle">
-                <Clapperboard aria-hidden="true" className="size-6" />
-              </div>
-            )}
-          </div>
-          <p className="mt-2 text-caption text-subtle">{words.original}</p>
+        <aside aria-label={words.theClip} className="order-first min-w-0 lg:sticky lg:top-6 lg:order-last">
+          <SourceClip key={current.id} clip={current} />
         </aside>
       </div>
     </div>

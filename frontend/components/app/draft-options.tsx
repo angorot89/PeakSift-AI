@@ -18,7 +18,7 @@ type ControlsProps = {
 export function DraftControls({ value, onChange, onSetup }: ControlsProps) {
   const t = useMessages().autoEdit.drafts;
   return (
-    <fieldset className="space-y-2">
+    <fieldset className="@container/options min-w-0 space-y-2">
       <legend className="text-sm font-medium text-foreground">{t.options}</legend>
       {onSetup ? (
         <div role="group" aria-label={t.presets} className="flex flex-wrap items-center gap-2">
@@ -34,7 +34,7 @@ export function DraftControls({ value, onChange, onSetup }: ControlsProps) {
         </div>
       ) : null}
       <p className="text-xs text-muted">{t.optionsHint}</p>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-2 @[23rem]/options:grid-cols-2 @[38rem]/options:grid-cols-3">
         {options.filter(([name]) => name !== "full_frame" || onSetup).map(([name, Icon]) => (
           <label key={name} className={`flex cursor-pointer items-center gap-2 rounded-control border px-3 py-2.5 text-sm transition-colors ${value[name] ? "border-accent/40 bg-accent/[0.06] text-foreground" : "border-border text-muted hover:border-accent/40"}`}>
             <Icon aria-hidden="true" className="size-4 shrink-0" />

@@ -1,11 +1,24 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { useMessages } from "@/components/i18n/i18n-provider";
 
 export const CREATE_STEPS = ["start", "style", "review", "render"] as const;
 
 /** Where the creator is in making a Short: Start → Style → Review → Render. */
+export function CreateHeader({ title, step, children }: { title: string; step: number; children?: ReactNode }) {
+  return (
+    <header className="mb-5 space-y-3">
+      {children ? <div className="flex flex-wrap items-center justify-between gap-2">{children}</div> : null}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
+        <CreateSteps current={step} />
+      </div>
+    </header>
+  );
+}
+
 export function CreateSteps({ current }: { current: number }) {
   const words = useMessages().project.createSteps;
   return (
