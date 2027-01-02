@@ -125,6 +125,17 @@ class FasterWhisperProvider:
     def transcribe(self, request: TranscriptionRequest) -> ProviderTranscriptionResult:
         model = _load_model(self.model, self._device, self._compute_type)
         samples = _decode_pcm(request.audio_path, self._ffmpeg_path)
+        # Whisper can invent a whole line of repeated letters on digital silence.
+        # Do not use a loudness threshold here: even very quiet speech should reach it.
+        if samples.size and not np.any(samples):
+            return ProviderTranscriptionResult(
+                text="",
+                segments=(),
+                language=None,
+                language_probability=None,
+                provider=self.name,
+                model=self.model,
+            )
         try:
             raw_segments, info = model.transcribe(
                 samples,
