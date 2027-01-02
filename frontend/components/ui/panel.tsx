@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 
 type PanelProps = {
   id?: string;
+  /** Let a collection of cards provide their own surfaces. */
+  flush?: boolean;
   /** Small step marker shown before the title (e.g. "1"), for workflow sections. */
   step?: ReactNode;
   title: ReactNode;
@@ -13,15 +15,15 @@ type PanelProps = {
 };
 
 /** The standard section surface: one border, one radius, a clear header row. */
-export function Panel({ id, step, title, description, status, actions, children, className = "" }: PanelProps) {
+export function Panel({ id, flush = false, step, title, description, status, actions, children, className = "" }: PanelProps) {
   const headingId = id ? `${id}-heading` : undefined;
   return (
     <section
       id={id}
       aria-labelledby={headingId}
-      className={`scroll-mt-24 rounded-card border border-border bg-surface shadow-card ${className}`}
+      className={`scroll-mt-24 ${flush ? "" : "rounded-card border border-border bg-surface shadow-card"} ${className}`}
     >
-      <header className="flex flex-col gap-3 border-b border-border px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <header className={flush ? "mb-3 flex flex-wrap items-center justify-between gap-2" : "flex flex-col gap-3 border-b border-border px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"}>
         <div className="flex min-w-0 items-start gap-3">
           {step ? (
             <span
@@ -31,11 +33,11 @@ export function Panel({ id, step, title, description, status, actions, children,
               {step}
             </span>
           ) : null}
-          <div className="min-w-0">
+          <div className={flush ? "flex min-w-0 flex-wrap items-baseline gap-x-3" : "min-w-0"}>
             <h2 id={headingId} className="text-title text-foreground">
               {title}
             </h2>
-            {description ? <p className="mt-0.5 text-sm text-muted">{description}</p> : null}
+            {description ? <p className={flush ? "text-xs text-subtle" : "mt-0.5 text-sm text-muted"}>{description}</p> : null}
           </div>
         </div>
         {status || actions ? (
@@ -45,7 +47,7 @@ export function Panel({ id, step, title, description, status, actions, children,
           </div>
         ) : null}
       </header>
-      <div className="px-4 py-5 sm:px-6">{children}</div>
+      {flush ? children : <div className="px-4 py-5 sm:px-6">{children}</div>}
     </section>
   );
 }

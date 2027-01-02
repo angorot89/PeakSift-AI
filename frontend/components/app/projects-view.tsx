@@ -3,7 +3,7 @@
 import { FolderPlus, Plus } from "lucide-react";
 import { useMessages } from "@/components/i18n/i18n-provider";
 import { PageHeader } from "@/components/app/page-header";
-import { ProjectList } from "@/components/app/project-list";
+import { ProjectList, PROJECT_GRID } from "@/components/app/project-list";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { ButtonLink } from "@/components/ui/button-link";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,9 +28,9 @@ export function ProjectsView() {
       />
 
       {loading ? (
-        <div role="status" aria-label={words.loading} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div role="status" aria-label={words.loading} className={PROJECT_GRID}>
           {[0, 1, 2, 3, 4, 5].map((i) => (
-            <Skeleton key={i} className="h-[76px] rounded-block" />
+            <Skeleton key={i} className="aspect-[4/3] rounded-card" />
           ))}
         </div>
       ) : error ? (

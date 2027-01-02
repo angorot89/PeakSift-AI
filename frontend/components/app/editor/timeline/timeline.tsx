@@ -281,7 +281,7 @@ export function EditorTimeline({
   return (
     <ScaleContext.Provider value={{ duration: safe, width, seek }}>
       <LabelWidthContext.Provider value={LABEL}>
-      <section aria-labelledby={`${id}-title`} className="rounded-card border border-border bg-surface shadow-card">
+      <section aria-labelledby={`${id}-title`} className="theme-dark rounded-card border border-border bg-surface shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
           <h2 id={`${id}-title`} className="text-title">
             {words.title}

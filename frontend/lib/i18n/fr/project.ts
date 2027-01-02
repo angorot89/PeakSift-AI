@@ -267,6 +267,7 @@ export const project: Messages["project"] = {
       "Les moments sont classés par jugement éditorial (Meilleur choix, Moment fort, À examiner). Ce ne sont pas des prédictions de vues ou d’engagement.",
   },
   findClips: {
+    placeholder: "Décrivez un moment…",
     timeOrder: "Ordre de la vidéo",
     previous: "Résultats précédents",
     next: "Résultats suivants",

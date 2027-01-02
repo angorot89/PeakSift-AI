@@ -157,6 +157,30 @@ def spoken_terms(text: str, *, limit: int = MAX_TERMS) -> dict[str, str]:
     return terms
 
 
+def starter_words(lines: Sequence[Line]) -> list[str]:
+    """Search shortcuts, in the spelling first heard. Count distinct lines, not stutters.
+
+    Prefer words used in several places, breaking ties by first appearance. Only suggest
+    words the regular query parser can use. No model request or generated topic labels.
+    """
+    counts: Counter[str] = Counter()
+    spelling: dict[str, str] = {}
+    for line in lines:
+        seen = set()
+        for word in words(line.text):
+            if not 4 <= len(word) <= 32 or not word.isalpha():
+                continue
+            folded = fold(word)
+            if folded in _STOPWORDS or len(folded) < 2:
+                continue
+            term = stem(folded)
+            if term not in seen:
+                seen.add(term)
+                spelling.setdefault(term, word)
+                counts[term] += 1
+    return [spelling[term] for term, _ in counts.most_common(6)]
+
+
 def related_terms(candidates: Iterable[str], own: dict[str, str]) -> dict[str, str]:
     """Related words (from the model) made safe to search with: single words, not already
     asked for, not function words, at most ``MAX_RELATED``."""

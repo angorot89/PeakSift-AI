@@ -79,6 +79,7 @@ export const copilot: Messages["copilot"] = {
       assets: "visuels plans de coupe images bibliothèque",
       source: "vidéo transcription importer",
     },
+    findClips: "Trouver des clips",
     newProject: "Nouveau projet",
     newProjectKeywords: "créer importer ajouter",
     nextKeywords: "suivant continuer",

@@ -32,9 +32,19 @@ export type FindClipsResponse = {
 
 const base = (projectId: string, videoId: string) => `/projects/${projectId}/videos/${videoId}/find-clips`;
 
-export const findClips = (projectId: string, videoId: string, query: string, related: boolean,
-  page?: { offset: number; chronological: boolean; terms: string[] }) =>
-  apiFetch<FindClipsResponse>(`${base(projectId, videoId)}?${searchParams(query, related, page)}`);
+export const getSearchWords = (projectId: string, videoId: string) =>
+  apiFetch<string[]>(`${base(projectId, videoId)}/words`);
+
+export type SearchPage = { offset: number; chronological: boolean; terms: string[] };
+
+export const findClips = (
+  projectId: string,
+  videoId: string,
+  query: string,
+  related: boolean,
+  page?: SearchPage,
+  signal?: AbortSignal,
+) => apiFetch<FindClipsResponse>(`${base(projectId, videoId)}?${searchParams(query, related, page)}`, { signal });
 
 /** Keep a found span as a saved moment (idempotent). */
 export const keepFoundClip = (projectId: string, videoId: string, query: string, found: Pick<FoundClip, "start" | "end">) =>

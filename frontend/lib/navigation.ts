@@ -1,6 +1,8 @@
 // Pure navigation rules (no React): the global destinations, the sections inside a project,
 // and which one a path belongs to. Unit-tested with node --test.
 
+export const FIND_CLIPS_HREF = "/home/find-clips";
+
 export type GlobalKey = "home" | "projects" | "shorts" | "schedule" | "analytics" | "brand" | "settings";
 
 export const GLOBAL_NAV: { key: GlobalKey; href: string; label: string }[] = [

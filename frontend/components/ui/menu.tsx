@@ -77,6 +77,7 @@ export function Menu({
         ref={button}
         type="button"
         aria-label={namedByContent ? undefined : label}
+        title={namedByContent ? undefined : label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -89,7 +90,7 @@ export function Menu({
         }}
         className={
           triggerClassName ??
-          "inline-flex size-9 items-center justify-center rounded-control text-muted transition-colors hover:bg-white/[0.06] hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-coarse:size-11 [&_svg]:size-4"
+          "inline-flex size-9 items-center justify-center rounded-control text-muted transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-coarse:size-11 [&_svg]:size-4"
         }
       >
         {trigger}
@@ -117,8 +118,8 @@ export function Menu({
                 close();
                 item.onSelect();
               }}
-              className={`flex min-h-9 w-full items-center gap-2.5 rounded-control px-2.5 text-start text-sm transition-colors outline-none focus-visible:bg-white/[0.08] disabled:cursor-not-allowed disabled:text-subtle pointer-coarse:min-h-11 ${
-                item.tone === "danger" ? "text-rose-200 hover:bg-danger/15 focus-visible:bg-danger/15" : "text-foreground hover:bg-white/[0.06]"
+              className={`flex min-h-9 w-full items-center gap-2.5 rounded-control px-2.5 text-start text-sm transition-colors outline-none focus-visible:bg-foreground/[0.08] disabled:cursor-not-allowed disabled:text-subtle pointer-coarse:min-h-11 ${
+                item.tone === "danger" ? "text-rose-200 hover:bg-danger/15 focus-visible:bg-danger/15" : "text-foreground hover:bg-foreground/[0.06]"
               }`}
             >
               {item.icon ? <item.icon aria-hidden="true" className="size-4 shrink-0" /> : null}

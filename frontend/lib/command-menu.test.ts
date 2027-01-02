@@ -34,7 +34,7 @@ describe("command menu commands", () => {
     assert.deepEqual(sections[3].run, { kind: "navigate", href: `/projects/${P1}/assets` });
     assert.deepEqual(
       commands.filter((c) => c.group === "Go to").map((c) => c.label),
-      ["Home", "Projects", "Shorts", "Schedule", "Analytics", "Brand Studio", "Settings", "New project"],
+      ["Home", "Projects", "Shorts", "Schedule", "Analytics", "Brand Studio", "Settings", "Find clips", "New project"],
     );
     // the current project is not offered as a place to go
     assert.ok(!commands.some((c) => c.group === "Projects" && c.label.startsWith("Bridge")));
@@ -81,6 +81,14 @@ describe("command menu filtering", () => {
     assert.equal(filterCommands(commands, "episode")[0].hint, "Bridge Lab — Épisode 4");
   });
 
+  it("opens the exact Find clips command before asking, even with a similarly named project", () => {
+    const options = buildCommands({ ...inProject, projects: [{ id: "p2", name: "Find clips interview" }] });
+    const results = filterCommands(options, " FIND CLIPS ");
+    assert.deepEqual(results[0].run, { kind: "navigate", href: "/home/find-clips" });
+    assert.equal(results.at(-1)?.run.kind, "ask");
+    assert.equal(filterCommands(options, "find clips about pricing")[0].run.kind, "ask");
+  });
+
   it("asks PeakSift first when the query reads as a question or nothing matches", () => {
     const question = filterCommands(commands, "Which moment should I use?");
     assert.deepEqual(question[0].run, { kind: "ask", question: "Which moment should I use?" });
@@ -125,6 +133,7 @@ describe("command menu in the interface language", () => {
   });
 
   it("finds commands by their translated names and keywords", () => {
+    assert.deepEqual(filterCommands(commands, "trouver des clips")[0].run, { kind: "navigate", href: "/home/find-clips" });
     assert.equal(filterCommands(commands, "ressou")[0].label, "Ressources");
     assert.equal(filterCommands(commands, "plans de coupe")[0].label, "Ressources");
     assert.equal(filterCommands(commands, "statis")[0].label, "Statistiques");

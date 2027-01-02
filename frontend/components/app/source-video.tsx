@@ -241,7 +241,7 @@ export function ClipsSection({ projectId }: { projectId: string }) {
     return <ErrorState title={m.transcription.unavailable} message={transcriptError} onRetry={checkAgain} />;
   }
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {transcript?.status === "completed" ? (
         <FindClips key={videoId} projectId={projectId} videoId={videoId} onKept={() => setMomentsVersion((version) => version + 1)} />
       ) : null}
@@ -254,6 +254,7 @@ export function ClipsSection({ projectId }: { projectId: string }) {
         transcriptionLoaded={!!transcript || !checking}
         renderResults={(run) => (
           <CandidateReview
+            key={run.id}
             projectId={projectId}
             videoId={videoId}
             run={run}

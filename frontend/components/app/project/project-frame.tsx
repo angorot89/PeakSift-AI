@@ -1,11 +1,10 @@
 "use client";
 
-import { ChevronLeft, FolderX, MoreHorizontal, Trash2 } from "lucide-react";
+import { ArrowLeft, ChartNoAxesColumn, ChevronRight, Clapperboard, FolderX, Images, LayoutDashboard, MoreHorizontal, Trash2, Video } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
-import { createContext, type ReactNode, useCallback, useContext, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { DeleteProjectDialog } from "@/components/app/delete-project";
-import { ShellSearch } from "@/components/app/shell-search";
 import { useMessages } from "@/components/i18n/i18n-provider";
 import { EmptyState, ErrorState } from "@/components/app/states";
 import { ButtonLink } from "@/components/ui/button-link";
@@ -27,26 +26,50 @@ export function useProject(): ProjectContextValue {
   return value;
 }
 
+const sectionIcons = {
+  overview: LayoutDashboard,
+  source: Video,
+  clips: Clapperboard,
+  assets: Images,
+  analytics: ChartNoAxesColumn,
+};
+
 /** The project's sections as tabs: always visible, so the creator knows where they are. */
 function ProjectTabs({ projectId, compact }: { projectId: string; compact: boolean }) {
   const words = useMessages().project.frame;
   const pathname = usePathname();
   const location = projectLocation(pathname);
+  const activeTab = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => {
+    const tab = activeTab.current;
+    const nav = tab?.closest("nav");
+    if (!tab || !nav || nav.scrollWidth <= nav.clientWidth) return;
+    const linkBounds = tab.getBoundingClientRect();
+    const navBounds = nav.getBoundingClientRect();
+    if (linkBounds.left < navBounds.left || linkBounds.right > navBounds.right) {
+      nav.scrollBy({ left: linkBounds.left - navBounds.left + (linkBounds.width - navBounds.width) / 2 });
+    }
+  }, [location?.section]);
+
   return (
     <nav aria-label={words.sections} className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
       <ul className={`flex min-w-max gap-1 ${compact ? "" : "border-b border-border"}`}>
         {PROJECT_SECTIONS.map((section) => {
+          const Icon = sectionIcons[section.key];
           const active = location?.section === section.key;
           const exact = active && !location?.clipId;
           return (
             <li key={section.key}>
               <Link
+                ref={active ? activeTab : undefined}
                 href={projectHref(projectId, section.key)}
                 aria-current={exact ? "page" : active ? "location" : undefined}
-                className={`relative flex min-h-11 items-center px-3.5 text-[0.9375rem] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${
-                  active ? "font-medium text-foreground" : "text-muted hover:text-foreground"
+                className={`relative flex min-h-11 items-center gap-2 px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent ${
+                  active ? "font-semibold text-accent-soft" : "text-muted hover:text-foreground"
                 }`}
               >
+                <Icon aria-hidden="true" className="size-4" />
                 {words.sectionNames[section.key]}
                 {active ? (
                   <span aria-hidden="true" className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-accent" />
@@ -117,23 +140,24 @@ export function ProjectFrame({ children }: { children: ReactNode }) {
           <ProjectTabs projectId={project.id} compact />
         </div>
       ) : (
-        <div className="relative mb-8">
-          <div className="mb-5 flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <Link
-                href="/projects"
-                className="-ms-1 mb-1 inline-flex min-h-11 items-center gap-1 rounded-md px-1 text-sm text-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-              >
-                <ChevronLeft aria-hidden="true" className="size-4" />
-                {words.allProjects}
-              </Link>
-              <h1 className="text-page text-balance break-words">{project.name}</h1>
-              <p className="mt-1.5 text-sm text-muted">
+        <div className="relative mb-5">
+          <div className="mb-2 flex items-center justify-between gap-2 sm:gap-3">
+            <Link
+              href="/projects"
+              aria-label={words.allProjects}
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-control text-sm text-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
+              <span className="hidden sm:inline">{words.allProjects}</span>
+            </Link>
+            <ChevronRight aria-hidden="true" className="hidden size-4 shrink-0 text-subtle sm:block rtl:rotate-180" />
+            <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight sm:text-2xl" title={project.name}>
+              <bdi>{project.name}</bdi>
+            </h1>
+            <div className="flex shrink-0 items-center gap-2">
+              <p className="sr-only text-xs text-subtle lg:not-sr-only">
                 {words.created(formatDate(project.created_at))}
               </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <ShellSearch />
               <Menu
                 label={words.actions}
                 trigger={<MoreHorizontal aria-hidden="true" />}

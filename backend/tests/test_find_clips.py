@@ -75,6 +75,14 @@ def test_two_spellings_of_a_word_meet(one, other):
     assert key(one) == key(other)
 
 
+def test_starter_words_are_searchable_as_spoken_and_count_distinct_lines():
+    lines = talk(["Studio studio studio. The part about Café.", "Cafe, pricing.", "price. مدرسة"])
+    assert find_clips.starter_words(lines) == ["Café", "pricing", "Studio", "مدرسة"]
+    assert find_clips.starter_words(talk(["This is the part where I talk. 12345."])) == []
+    for word in find_clips.starter_words(lines):
+        assert find(word, lines)[1]
+
+
 def test_short_and_different_words_stay_apart():
     assert key("cat") != key("car")
     assert key("price") != key("prize")
@@ -299,11 +307,23 @@ def test_requires_authentication_and_ownership(client, db_session):
     url = transcribed(client, db_session)
     client.post("/auth/logout")
     sign_up(client, "other@example.com")
+    assert client.get(f"{url}/words").status_code == 404
     assert client.get(url, params={"q": "cat"}).status_code == 404
     assert (
         client.post(f"{url}/keep", json={"query": "cat", "start": 90, "end": 120}).status_code
         == 404
     )
+
+
+def test_search_shortcuts_use_only_the_selected_completed_transcript(client, db_session):
+    sign_up(client)
+    waiting = transcribed(client, db_session, status="transcribing")
+    assert client.get(f"{waiting}/words").status_code == 409
+    url = transcribed(client, db_session)
+    shortcuts = client.get(f"{url}/words").json()
+    assert len(shortcuts) == 6
+    assert shortcuts[0] == "pricing"
+    assert set(shortcuts) <= set(find_clips.words(" ".join(TALK)))
 
 
 def test_can_page_through_every_topic_match_without_repeating_inference(

@@ -152,6 +152,7 @@ export function ShortCard({ item, run }: { item: ShortItem; run: Run }) {
           at={previewAt(item)}
           hoverPlay
           ratio="vertical"
+          fit={item.preview === "clip" ? "contain" : "cover"}
           icon={Smartphone}
           className="rounded-card border border-border shadow-card transition-[border-color] group-hover/card:border-border-strong"
         >
@@ -205,7 +206,7 @@ export function ShortRow({ item, run }: { item: ShortItem; run: Run }) {
   return (
     <li className={`relative flex items-center gap-4 rounded-card border border-border bg-surface p-3 transition-colors hover:border-border-strong ${item.hidden ? "opacity-70" : ""}`}>
       <Link href={shortHref(item.id)} aria-label={cardLabel(item, words)} className="flex min-w-0 flex-1 items-center gap-4 rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-        <VideoFrame src={previewSrc(item)} at={previewAt(item)} ratio="vertical" icon={Smartphone} className="w-14 shrink-0 rounded-block border border-border sm:w-16" />
+        <VideoFrame src={previewSrc(item)} at={previewAt(item)} fit={item.preview === "clip" ? "contain" : "cover"} ratio="vertical" icon={Smartphone} className="w-14 shrink-0 rounded-block border border-border sm:w-16" />
         <span aria-hidden="true" className="min-w-0 flex-1">
           <span className="block truncate font-medium text-foreground">{item.title}</span>
           <span className="mt-0.5 block truncate text-small text-subtle">

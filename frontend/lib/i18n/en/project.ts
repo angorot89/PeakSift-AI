@@ -268,6 +268,7 @@ export const project = {
       "Moments are ranked by editorial judgement (Top pick, Strong moment, Worth reviewing). They are not predictions of views or engagement.",
   },
   findClips: {
+    placeholder: "Describe a moment…",
     timeOrder: "In video order",
     previous: "Previous matches",
     next: "Next matches",

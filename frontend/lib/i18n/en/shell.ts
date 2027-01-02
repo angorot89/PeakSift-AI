@@ -32,6 +32,7 @@ export const shell = {
   checkingSession: "Checking your session…",
   // Browser tab titles, keyed by the English title each page sets (see I18nProvider).
   tabTitles: {
+    "Find clips": "Find clips",
     "Short analytics": "Short analytics",
     "Analytics": "Analytics",
     "Brand Studio": "Brand Studio",

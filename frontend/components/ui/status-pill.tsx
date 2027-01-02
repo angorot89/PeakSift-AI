@@ -20,8 +20,8 @@ export function StatusPill({ tone, overlay = false, children }: { tone: StatusTo
   const t = tones[tone];
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-caption font-medium whitespace-nowrap ${t.text} ${
-        overlay ? "border-white/10 bg-black/75 backdrop-blur-sm" : t.tint
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-caption font-medium whitespace-nowrap ${
+        overlay ? "border-white/10 bg-black/75 text-white backdrop-blur-sm" : `${t.text} ${t.tint}`
       }`}
     >
       {t.mark === "check" ? (

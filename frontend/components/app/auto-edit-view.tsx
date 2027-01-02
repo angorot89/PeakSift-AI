@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowLeft,
   BarChart3,
   BookOpen,
   Captions,
@@ -26,7 +27,8 @@ import {
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
-import { CreateSteps } from "@/components/app/create/create-steps";
+import { SourceClip } from "@/components/app/create/source-clip";
+import { CreateHeader } from "@/components/app/create/create-steps";
 import { InlineCheck, OptionCard } from "@/components/app/editor/controls";
 import { DraftControls, DraftProgress } from "@/components/app/draft-options";
 import { activePreparation, defaultOptions, timelineChanges, type Preparation } from "@/lib/preparation-rules";
@@ -74,7 +76,7 @@ import {
 } from "@/lib/auto-edit";
 import type { GeneratedClip } from "@/lib/clips";
 import { createHref, editorHref } from "@/lib/edits";
-import { currentFormatLocale, formatDuration } from "@/lib/format";
+import { currentFormatLocale } from "@/lib/format";
 import type { Messages } from "@/lib/i18n/messages";
 import { loadProjectClip } from "@/lib/project-clip";
 import { isProjectId, type Project } from "@/lib/projects";
@@ -153,7 +155,7 @@ function RecipePicker({
     <fieldset className="space-y-3">
       <legend className="text-section">{words.chooseStyle}</legend>
       <p className="-mt-1 text-sm text-muted">{words.styleHint}</p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 @[34rem]/choices:grid-cols-2">
         {recipes.map((recipe) => {
           const Icon = RECIPE_ICONS[recipe.name];
           const checked = value === recipe.name;
@@ -213,7 +215,7 @@ function PlanningState({ plan }: { plan: AutoEditPlan }) {
               ) : step.state === "current" ? (
                 <Spinner />
               ) : (
-                <span className="size-2 rounded-full bg-white/15" />
+                <span className="size-2 rounded-full bg-foreground/15" />
               )}
             </span>
             <span className={step.state === "todo" ? "text-subtle" : "text-foreground"}>
@@ -349,7 +351,7 @@ function PlanReview({ plan, editorLink }: { plan: AutoEditPlan; editorLink: stri
           <ul className="mt-2 space-y-1 text-small text-pretty text-muted">
             {notes.map((text) => (
               <li key={text} className="flex gap-2">
-                <span aria-hidden="true" className="mt-2 size-1 shrink-0 rounded-full bg-white/30" />
+                <span aria-hidden="true" className="mt-2 size-1 shrink-0 rounded-full bg-foreground/30" />
                 <span>{text}</span>
               </li>
             ))}
@@ -602,28 +604,18 @@ function AutoEdit({ project, clip }: { project: Project; clip: GeneratedClip }) 
     });
 
   const editorLink = editorHref(project.id, clip.id);
-  const step = composing || !plan ? 1 : plan.status === "ready" ? 2 : plan.status === "applied" ? 3 : 1;
+  const step = preparing || composing || !plan ? 1 : plan.status === "ready" ? 2 : plan.status === "applied" ? 3 : 1;
   const header = (
-    <PageHeader
-      back={{ href: createHref(project.id, clip.id), label: words.backToStart }}
-      title={words.title}
-      description={
-        <span className="inline-flex flex-wrap items-center gap-x-2">
-          <span className="text-foreground">{clip.title}</span>
-          <span className="tabular text-subtle">· {formatDuration(clip.duration_seconds)}</span>
-        </span>
-      }
-      action={
-        <ButtonLink href={editorLink} variant="ghost">
-          <Pencil aria-hidden="true" />
-          {words.editManually}
-        </ButtonLink>
-      }
-    >
-      <div className="mt-5">
-        <CreateSteps current={step} />
-      </div>
-    </PageHeader>
+    <CreateHeader title={words.title} step={step}>
+      <ButtonLink href={createHref(project.id, clip.id)} size="sm" variant="ghost" className="-ms-3">
+        <ArrowLeft aria-hidden="true" className="rtl:rotate-180" />
+        {words.backToStart}
+      </ButtonLink>
+      <ButtonLink href={editorLink} variant="ghost" size="sm" className="-me-3">
+        <Pencil aria-hidden="true" />
+        {words.editManually}
+      </ButtonLink>
+    </CreateHeader>
   );
 
   if (loadError) {
@@ -656,7 +648,7 @@ function AutoEdit({ project, clip }: { project: Project; clip: GeneratedClip }) 
     );
   } else if (composing || !plan) {
     body = (
-      <div className="space-y-6">
+      <div className="@container/choices space-y-6">
         {job?.stage === "failed" ? (
           <InlineAlert title={words.failedTitle}>{words.drafts.retry}</InlineAlert>
         ) : null}
@@ -741,7 +733,7 @@ function AutoEdit({ project, clip }: { project: Project; clip: GeneratedClip }) 
             ) : null}
           </div>
         ) : null}
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-col flex-wrap gap-2 sm:flex-row">
           <Button size="lg" onClick={() => void start()} disabled={busy !== null}>
             <Wand2 aria-hidden="true" />
             {busy === "create" ? words.starting : words.prepare}
@@ -774,88 +766,96 @@ function AutoEdit({ project, clip }: { project: Project; clip: GeneratedClip }) 
     body = <PlanReview plan={plan} editorLink={editorLink} />;
   }
 
-  const reviewing = !composing && plan && (plan.status === "ready" || plan.status === "applied");
+  const reviewing = !preparing && !composing && plan && (plan.status === "ready" || plan.status === "applied");
   return (
     <>
       {header}
-      <div className="max-w-3xl space-y-6">
-        <section aria-labelledby={`${id}-main`} className="min-w-0 rounded-card border border-border bg-surface">
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6">
-            <div className="min-w-0">
-              <h2 id={`${id}-main`} className="text-title text-foreground">
-                {composing || !plan ? words.autoEdit : words.draftTitle(plan.recipe_label)}
-              </h2>
-              <p className="mt-0.5 text-sm text-muted">{headerNote(words, composing, plan)}</p>
-            </div>
-            {!composing && plan ? (
-              <StatusPill tone={STATUS_TONES[plan.status]}>{words.status[plan.status]}</StatusPill>
+      <div className="@container">
+        <div className="grid items-start gap-5 @min-[53rem]:grid-cols-[minmax(0,1fr)_minmax(19rem,36%)]">
+          <section aria-labelledby={`${id}-main`} className="min-w-0 rounded-card border border-border bg-surface">
+            <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6">
+              <div className="min-w-0 flex-[1_1_16rem]">
+                <h2 id={`${id}-main`} className="text-title text-foreground">
+                  {composing || !plan ? words.autoEdit : words.draftTitle(plan.recipe_label)}
+                </h2>
+                <p className="mt-0.5 text-sm text-muted">{headerNote(words, composing, plan)}</p>
+              </div>
+              {!composing && plan ? (
+                <StatusPill tone={STATUS_TONES[plan.status]}>{words.status[plan.status]}</StatusPill>
+              ) : null}
+            </header>
+            <div className="px-4 py-5 sm:px-6">{body}</div>
+            {error && !reviewing ? (
+              <div className="px-4 pb-4 sm:px-6">
+                <InlineAlert title={m.common.thatDidNotWork}>{error}</InlineAlert>
+              </div>
             ) : null}
-          </header>
-          <div className="px-4 py-5 sm:px-6">{body}</div>
-          {reviewing && plan ? (
-            <div className="flex flex-col gap-2 border-t border-border px-4 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:px-6">
-              {plan.status === "applied" && plan.clip_edit_id ? (
-                <ButtonLink href={planEditorLink(editorLink, plan)} size="lg">
-                  <Clapperboard aria-hidden="true" />
-                  {words.openInEditor}
-                </ButtonLink>
-              ) : plan.status === "applied" ? null : (
-                <Button size="lg" onClick={() => void apply(plan)} disabled={busy !== null}>
-                  <Check aria-hidden="true" />
-                  {busy === "apply" ? words.rendering : words.useEdit}
+          </section>
+          <aside aria-label={m.project.create.theClip} className="contents @min-[53rem]:sticky @min-[53rem]:top-5 @min-[53rem]:row-span-2 @min-[53rem]:flex @min-[53rem]:min-w-0 @min-[53rem]:flex-col @min-[53rem]:gap-4">
+            <div className="order-first min-w-0">
+              <SourceClip key={clip.id} clip={clip} />
+            </div>
+            {reviewing && plan ? (
+              <div className="flex flex-col gap-2">
+                {plan.status === "applied" && plan.clip_edit_id ? (
+                  <ButtonLink href={planEditorLink(editorLink, plan)} size="md">
+                    <Clapperboard aria-hidden="true" />
+                    {words.openInEditor}
+                  </ButtonLink>
+                ) : plan.status === "applied" ? null : (
+                  <Button size="md" onClick={() => void apply(plan)} disabled={busy !== null}>
+                    <Check aria-hidden="true" />
+                    {busy === "apply" ? words.rendering : words.useEdit}
+                  </Button>
+                )}
+                {plan.status === "ready" || !plan.clip_edit_id ? (
+                  <ButtonLink href={`${editorLink}?plan=${plan.id}`} variant="secondary" size="md">
+                    <Pencil aria-hidden="true" />
+                    {words.continueToEditor}
+                  </ButtonLink>
+                ) : null}
+                <Button size="md" variant="ghost" onClick={() => void another(plan)} disabled={busy !== null}>
+                  <Shuffle aria-hidden="true" />
+                  {busy === "regenerate" ? words.starting : words.tryAnother}
                 </Button>
-              )}
-              {plan.status === "ready" || !plan.clip_edit_id ? (
-                <ButtonLink href={`${editorLink}?plan=${plan.id}`} variant="secondary" size="lg">
-                  <Pencil aria-hidden="true" />
-                  {words.continueToEditor}
-                </ButtonLink>
-              ) : null}
-              <Button size="lg" variant="ghost" onClick={() => void another(plan)} disabled={busy !== null} className="sm:ms-auto">
-                <Shuffle aria-hidden="true" />
-                {busy === "regenerate" ? words.starting : words.tryAnother}
-              </Button>
-            </div>
+              </div>
+            ) : null}
+            {reviewing && plan?.status === "ready" ? (
+              <p className="text-xs leading-relaxed text-muted">
+                {words.useNote}
+              </p>
+            ) : null}
+            {reviewing && error ? <InlineAlert title={m.common.thatDidNotWork}>{error}</InlineAlert> : null}
+          </aside>
+          {plans.length && !preparing ? (
+            <details className="group min-w-0 rounded-card border border-border bg-surface">
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-card px-4 py-3 text-sm text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent sm:px-6 [&::-webkit-details-marker]:hidden">
+                <span>
+                  {words.allDrafts} <span className="tabular text-subtle">· {plans.length}</span>
+                </span>
+                <span aria-hidden="true" className="text-subtle transition-transform group-open:rotate-180">
+                  ▾
+                </span>
+              </summary>
+              <div className="space-y-3 border-t border-border px-4 py-4 sm:px-6">
+                <PlanHistory
+                  plans={plans}
+                  selectedId={composing ? null : (plan?.id ?? null)}
+                  onSelect={(p) => {
+                    setSelectedId(p.id);
+                    setComposing(false);
+                  }}
+                />
+                {!composing ? (
+                  <Button size="sm" variant="ghost" onClick={() => setComposing(true)}>
+                    <Plus aria-hidden="true" />
+                    {words.newDraft}
+                  </Button>
+                ) : null}
+              </div>
+            </details>
           ) : null}
-          {reviewing && plan?.status === "ready" ? (
-            <p className="px-4 pb-4 text-small text-subtle sm:px-6">
-              {words.useNote}
-            </p>
-          ) : null}
-          {error ? (
-            <div className="px-4 pb-4 sm:px-6">
-              <InlineAlert title={m.common.thatDidNotWork}>{error}</InlineAlert>
-            </div>
-          ) : null}
-        </section>
-        {plans.length && !preparing ? (
-          <details className="group rounded-card border border-border bg-surface">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-card px-4 py-3 text-sm text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-accent sm:px-6 [&::-webkit-details-marker]:hidden">
-              <span>
-                {words.allDrafts} <span className="tabular text-subtle">· {plans.length}</span>
-              </span>
-              <span aria-hidden="true" className="text-subtle transition-transform group-open:rotate-180">
-                ▾
-              </span>
-            </summary>
-            <div className="space-y-3 border-t border-border px-4 py-4 sm:px-6">
-              <PlanHistory
-                plans={plans}
-                selectedId={composing ? null : (plan?.id ?? null)}
-                onSelect={(p) => {
-                  setSelectedId(p.id);
-                  setComposing(false);
-                }}
-              />
-              {!composing ? (
-                <Button size="sm" variant="ghost" onClick={() => setComposing(true)}>
-                  <Plus aria-hidden="true" />
-                  {words.newDraft}
-                </Button>
-              ) : null}
-            </div>
-          </details>
-        ) : null}
+        </div>
       </div>
     </>
   );

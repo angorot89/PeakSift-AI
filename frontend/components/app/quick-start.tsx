@@ -1,10 +1,13 @@
 "use client";
 
-import { ArrowRight, Captions, Sparkles, UploadCloud, type LucideIcon } from "lucide-react";
+import { ArrowRight, Captions, Scissors, Sparkles, Upload, UploadCloud, type LucideIcon } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useMessages } from "@/components/i18n/i18n-provider";
+import galleryFilm from "@/components/app/gallery-film.png";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { FormError } from "@/components/ui/form-error";
@@ -12,6 +15,7 @@ import { WorkingState } from "@/components/ui/progress";
 import { useToast } from "@/components/ui/toast";
 import { ApiError, errorMessage } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
+import { FIND_CLIPS_HREF } from "@/lib/navigation";
 import { QUICK_START_NAME_MAX, nameFromFile, quickStartNotice } from "@/lib/quick-start";
 import { ACCEPT_ATTRIBUTE, hasAcceptedExtension, quickStart } from "@/lib/videos";
 
@@ -38,12 +42,9 @@ export function fileProblem(file: File): "type" | "empty" | null {
 export function QuickStart({
   market,
   className = "",
-  bare = false,
 }: {
   market?: string;
   className?: string;
-  /** Inside Home's creation box: no card of its own, the box carries the heading. */
-  bare?: boolean;
 }) {
   const m = useMessages();
   const words = m.home.quickStart;
@@ -76,7 +77,7 @@ export function QuickStart({
     event.target.value = ""; // allow re-selecting the same file after an error
   }
 
-  function handleDrop(event: DragEvent<HTMLLabelElement>) {
+  function handleDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
     setDragging(false);
     if (!busy) choose(event.dataTransfer.files);
@@ -98,6 +99,11 @@ export function QuickStart({
         transcription_started: result.transcription_started,
       });
       if (notice) toast(words.notice[notice]);
+      // Home can stay mounted in the navigation cache when the next project opens.
+      setFile(null);
+      setName("");
+      setPhase("idle");
+      setProgress(0);
       router.push(`/projects/${result.project.id}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) setUser(null);
@@ -110,117 +116,114 @@ export function QuickStart({
     <section
       id="start"
       aria-labelledby={headingId}
-      className={`scroll-mt-24 ${bare ? "" : "rounded-card border border-border bg-surface p-4 sm:p-5"} ${className}`}
+      onDragOver={(event) => {
+        event.preventDefault();
+        if (!busy) setDragging(true);
+      }}
+      onDragLeave={(event) => {
+        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false);
+      }}
+      onDrop={handleDrop}
+      className={`gallery-hero relative scroll-mt-24 ${dragging ? "rounded-card bg-accent/5 ring-2 ring-accent" : ""} ${className}`}
     >
-      <div className={bare ? "sr-only" : "flex items-start gap-3"}>
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-block bg-surface-3 text-foreground">
-          <Sparkles aria-hidden="true" className="size-5" />
-        </span>
-        <div className="min-w-0">
-          <h2 id={headingId} className="text-title">
-            {words.title}
-          </h2>
-          <p className="mt-0.5 text-sm text-pretty text-muted">
-            {words.description}
-          </p>
-        </div>
-      </div>
-
-      {!file ? (
-        <label
-          htmlFor={inputId}
-          onDragOver={(event) => {
-            event.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={handleDrop}
-          className={`${bare ? "min-h-36 bg-background/70" : "mt-4 min-h-28"} flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-block border border-dashed px-5 py-6 text-center transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${
-            dragging ? "border-accent bg-accent/10" : `border-border-strong ${bare ? "" : "bg-background"} hover:border-accent/70`
-          }`}
-        >
-          <input
-            id={inputId}
-            type="file"
-            accept={ACCEPT_ATTRIBUTE}
-            onChange={handleChange}
-            className="sr-only"
-            aria-describedby={`${inputId}-hint`}
-          />
-          <UploadCloud aria-hidden="true" className="size-7 text-accent-soft" />
-          <span className="font-medium text-foreground">
-            {words.drop} <span className="text-accent-soft underline decoration-2 underline-offset-4">{words.browse}</span>
-          </span>
-          <span id={`${inputId}-hint`} className="text-small text-muted">
-            {upload.accepted}
-          </span>
-        </label>
-      ) : (
-        <form onSubmit={start} noValidate className={`${bare ? "" : "mt-4"} space-y-4`}>
-          <div className="rounded-block border border-border bg-surface px-4 py-3">
-            <p className="font-medium break-all text-foreground">{file.name}</p>
-            <p className="text-small text-muted">{formatBytes(file.size)}</p>
-          </div>
-
-          {!busy ? (
-            <>
-              <Field
-                id={`${inputId}-name`}
-                label={words.projectName}
-                dir="auto"
-                autoComplete="off"
-                maxLength={QUICK_START_NAME_MAX}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
+      <div className="gallery-intro">
+        <h1 id={headingId} className="gallery-headline">{m.home.create.title}</h1>
+        {!file ? (
+          <div className="gallery-actions">
+            <label htmlFor={inputId} className="cursor-pointer" title={`${words.dragHere} · ${upload.accepted}`}>
+              <input
+                id={inputId}
+                type="file"
+                accept={ACCEPT_ATTRIBUTE}
+                onChange={handleChange}
+                className="peer sr-only"
+                aria-describedby={`${inputId}-hint`}
               />
-              <ol className="grid gap-2 text-small text-muted sm:grid-cols-3">
-                {AFTER.map((step, index) => (
-                  <li key={step.key} className="flex items-center gap-2">
-                    <step.icon aria-hidden="true" className="size-4 shrink-0 text-accent-soft" />
-                    <span>
-                      <span className="tabular text-subtle">{index + 1}. </span>
-                      {words.after[step.key]}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setFile(null);
-                    setError(null);
-                  }}
-                >
-                  {words.chooseAnother}
-                </Button>
-                <Button type="submit">
-                  {words.start}
-                  <ArrowRight aria-hidden="true" />
-                </Button>
-              </div>
-            </>
-          ) : null}
+              <span className="gallery-action gallery-upload peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-accent">
+                <Upload aria-hidden="true" />
+                {words.uploadVideo}
+              </span>
+            </label>
+            <span id={`${inputId}-hint`} className="sr-only">{words.dragHere} · {upload.accepted}</span>
+            <Link href={FIND_CLIPS_HREF} className="gallery-action gallery-find focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
+              <Scissors aria-hidden="true" />
+              {m.project.findClips.title}
+            </Link>
+          </div>
+        ) : (
+          <form onSubmit={start} noValidate className="mt-5 max-w-xl space-y-4 rounded-card border border-border-strong bg-surface p-4">
+            <div className="rounded-block border border-border bg-surface px-4 py-3">
+              <p className="font-medium break-all text-foreground">{file.name}</p>
+              <p className="text-small text-muted">{formatBytes(file.size)}</p>
+            </div>
 
-          {phase === "uploading" ? (
-            <WorkingState
-              label={words.uploading}
-              progress={progress}
-              progressLabel={upload.progress}
-              detail={words.keepOpen}
-            />
-          ) : null}
-          {phase === "processing" ? (
-            <WorkingState label={words.checking} detail={words.uploadComplete} />
-          ) : null}
-        </form>
-      )}
+            {!busy ? (
+              <>
+                <Field
+                  id={`${inputId}-name`}
+                  label={words.projectName}
+                  dir="auto"
+                  autoComplete="off"
+                  maxLength={QUICK_START_NAME_MAX}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+                <ol className="flex flex-wrap gap-3 text-small text-muted">
+                  {AFTER.map((step, index) => (
+                    <li key={step.key} className="flex items-center gap-2">
+                      <step.icon aria-hidden="true" className="size-4 shrink-0 text-accent-soft" />
+                      <span>
+                        <span className="tabular text-subtle">{index + 1}. </span>
+                        {words.after[step.key]}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setFile(null);
+                      setError(null);
+                    }}
+                  >
+                    {words.chooseAnother}
+                  </Button>
+                  <Button type="submit">
+                    {words.start}
+                    <ArrowRight aria-hidden="true" />
+                  </Button>
+                </div>
+              </>
+            ) : null}
 
-      {error ? (
-        <div className="mt-3">
-          <FormError>{error}</FormError>
-        </div>
-      ) : null}
+            {phase === "uploading" ? (
+              <WorkingState
+                label={words.uploading}
+                progress={progress}
+                progressLabel={upload.progress}
+                detail={words.keepOpen}
+              />
+            ) : null}
+            {phase === "processing" ? (
+              <WorkingState label={words.checking} detail={words.uploadComplete} />
+            ) : null}
+          </form>
+        )}
+
+        {error ? (
+          <div className="mt-3">
+            <FormError>{error}</FormError>
+          </div>
+        ) : null}
+      </div>
+      <Image
+        src={galleryFilm}
+        alt=""
+        preload
+        sizes="(max-width: 640px) 92vw, (max-width: 859px) 53vw, (max-width: 1580px) 44vw, 730px"
+        className="pointer-events-none h-auto w-full select-none"
+      />
     </section>
   );
 }

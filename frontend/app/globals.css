@@ -4,23 +4,23 @@
 .theme-dark {
   /* The frame and the canvas: the sidebar sits on the darkest `chrome`, every page sits on a
      rounded `background` canvas inset beside it; panels and controls step up from there. */
-  --chrome: #0d0e11;
-  --background: #15161a;
-  --surface: #1c1d22;
-  --surface-2: #24252b;
-  --surface-3: #2d2f36;
-  --border: #2a2c33;
-  --border-strong: #3a3d46;
+  --chrome: #0b0c11;
+  --background: #101116;
+  --surface: #181a21;
+  --surface-2: #20232c;
+  --surface-3: #292d39;
+  --border: #292c36;
+  --border-strong: #3a4050;
   /* Text: primary, secondary (≥ 7:1 on panels), tertiary metadata (≥ 4.5:1 on every surface). */
   --foreground: #f1f2f5;
-  --muted: #aaadb6;
-  --subtle: #959aa4;
+  --muted: #b6bac8;
+  --subtle: #9a9fb0;
   /* PeakSift blue, the brand colour: `accent-fill` for the primary action with white
      `accent-ink` (5.1:1), `accent` for marks, selection and focus, `accent-soft` for blue text on
      dark (≥ 6:1). */
   --accent: #5b74ff;
-  --accent-soft: #9aabff;
-  --accent-fill: #3d5afe;
+  --accent-soft: #a5b4ff;
+  --accent-fill: #425bf4;
   --accent-fill-hover: #3350f0;
   --accent-ink: #ffffff;
   /* Semantic colours, only where they mean something: success (done, published, growth),
@@ -94,15 +94,15 @@
 
   /* Radius scale: controls < inner blocks and media < cards and dialogs < the page canvas. */
   --radius-control: 0.5rem;
-  --radius-block: 0.75rem;
-  --radius-card: 1rem;
+  --radius-block: var(--block-radius, 0.75rem);
+  --radius-card: var(--panel-radius, 1rem);
   --radius-canvas: 1.25rem;
 
   /* Elevation: panels sit flat on their line; floating things (menus, dialogs, sheets) cast a
      shadow; the primary action carries a soft blue lift. */
-  --shadow-card: 0 1px 0 rgb(0 0 0 / 0.25);
-  --shadow-raised: 0 0 0 1px rgb(0 0 0 / 0.35), 0 18px 40px -16px rgb(0 0 0 / 0.75);
-  --shadow-glow: 0 6px 20px -8px rgb(61 90 254 / 0.7);
+  --shadow-card: var(--panel-shadow, 0 1px 0 rgb(0 0 0 / 0.25));
+  --shadow-raised: var(--menu-shadow, 0 0 0 1px rgb(0 0 0 / 0.35), 0 18px 40px -16px rgb(0 0 0 / 0.75));
+  --shadow-glow: var(--action-shadow, inset 0 1px 0 rgb(255 255 255 / 0.18), 0 3px 12px -6px rgb(50 90 245 / 0.42));
 
   /* Motion: one easing for everything that moves; durations stay short. */
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
@@ -229,13 +229,6 @@ h2,
   font-family: var(--font-display);
 }
 
-/* The current destination in the sidebar: a raised row (plus aria-current). */
-.nav-active {
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-
-/* The project's next best action: a blue edge on the one card that says what to do next. */
 .next-up {
   box-shadow: inset 3px 0 0 var(--accent);
 }

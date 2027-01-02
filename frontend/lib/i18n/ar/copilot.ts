@@ -97,6 +97,7 @@ export const copilot: Messages["copilot"] = {
       assets: "مرئيات لقطات داعمة صور مكتبة",
       source: "فيديو النص المفرغ رفع",
     },
+    findClips: "البحث عن مقاطع",
     newProject: "مشروع جديد",
     newProjectKeywords: "إنشاء رفع إضافة",
     nextKeywords: "التالي متابعة",

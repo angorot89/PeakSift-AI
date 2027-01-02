@@ -10,6 +10,7 @@ the system's (no "worker", "provider", "candidate", "pipeline", "fingerprint" or
 | Route | What it is |
 | --- | --- |
 | `/home` | **Home**: first visit — what PeakSift does and *Create your first project*; afterwards — *Continue working* (one card per project with its next step), *Recent Shorts*, *Recent projects*, and a dismissible *Getting started* checklist until the first Short is ready. `/dashboard` redirects here. |
+| `/home/find-clips` | Choose a recording, search its transcript, preview matches and keep a moment or start a Short. |
 | `/projects`, `/projects/new` | All projects; a new project. |
 | `/projects/[id]` | **Overview**: the next best action (upload and *Start transcription* happen in place), project progress *Source → Clips → Edit → Publish → Learn*, best moments, recent Shorts, facts. |
 | `/projects/[id]/source` | The source video, its details and the transcript. |
@@ -46,10 +47,21 @@ no reachable provider leaves the usual **Start transcription** / **Find moments*
 
 ## Find Clips
 
-On the Moments tab, above the detected moments (`components/app/find-clips.tsx`): the creator
-describes a moment in plain language — "the part where I explain pricing" — and gets the places
-where it was said. Every result is real lines of their own transcript with real timestamps; it
-says which of their words were heard, and which related words if the local model offered any.
+Open **Find clips** from Home, Create new or the command menu. The picker searches project
+and file names and previews the current upload for each project. The **Ready to search** filter
+shows completed transcripts with enough elapsed time for a clip. Other cards link to Source
+to check the upload or transcription. Choosing a recording opens the same search used on the
+project’s Moments tab.
+
+Enter a request such as “the part where I explain pricing” or choose a word from the recording.
+Select a transcript line to play from that point. The player highlights direct and related
+matches and stops at the end of the clip.
+
+- `GET /workspace/recordings` reads only the signed-in creator’s current uploads. A replacement
+  takes precedence as soon as it is uploaded. The response excludes transcript text.
+- `GET …/find-clips/words` returns up to six search terms from the selected transcript. It
+  counts distinct lines for each term and preserves the first spelling heard. Manual search
+  remains available if suggestions fail to load.
 
 - `GET /projects/{id}/videos/{id}/find-clips?q=` — `services/find_clips.py`, pure and
   deterministic: the request is reduced to its spoken words (folded for case, accents and Arabic

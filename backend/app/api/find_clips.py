@@ -97,6 +97,12 @@ def _evidence(found: find_clips.Found) -> list[FoundLine]:
     return lines
 
 
+@router.get("/words", response_model=list[str], dependencies=[per_user("find_clips")])
+def search_words(video: OwnedVideo, db: DbSession) -> list[str]:
+    """Shortcuts for one selected video, using the same validated lines as a search."""
+    return find_clips.starter_words(_lines(db, video))
+
+
 @router.get("", response_model=FindClipsRead, dependencies=[per_user("find_clips")])
 def find(
     video: OwnedVideo,

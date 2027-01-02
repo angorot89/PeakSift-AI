@@ -400,13 +400,19 @@ export function ClipDetectionPanel({
   return (
     <Panel
       id="clips"
+      flush={!!completed}
       title={words.title}
       description={
         completed
-          ? `${words.found(completed.candidate_count)}${completed.completed_at ? ` · ${formatDate(completed.completed_at)}` : ""}`
+          ? (
+            <>
+              {words.found(completed.candidate_count)}
+              {completed.completed_at ? <span className="max-sm:sr-only"> · {formatDate(completed.completed_at)}</span> : null}
+            </>
+          )
           : words.description
       }
-      status={selected && !startingNew ? <StatusBadge status={selected.status} stale={isDetectionActive(selected.status) && selected.is_stale} /> : undefined}
+      status={selected && !startingNew && !completed ? <StatusBadge status={selected.status} stale={isDetectionActive(selected.status) && selected.is_stale} /> : undefined}
       actions={
         completed ? (
           <Button variant="ghost" size="sm" onClick={() => setStartingNew(true)} disabled={busy}>

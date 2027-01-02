@@ -146,6 +146,20 @@ def test_silent_audio_yields_an_empty_result(fake_whisper, tmp_path):
     assert result.language == "en"
 
 
+def test_digital_silence_skips_inference_even_with_a_prompt(fake_whisper, tmp_path, monkeypatch):
+    pcm = np.zeros(16000, dtype=np.float32)
+    monkeypatch.setattr(provider_module, "_decode_pcm", lambda *_: pcm)
+    provider = FasterWhisperProvider(get_settings())
+    result = provider.transcribe(request(tmp_path, prompt="prior speech"))
+    assert result.text == "" and result.segments == ()
+    assert result.language is None and result.language_probability is None
+    assert not any(model.calls for model in provider_module._MODEL_CACHE.values())
+
+    # This is an exact silence check, not a gate that can suppress quiet recordings.
+    pcm[0] = 1e-7
+    assert provider.transcribe(request(tmp_path)).text == "Hello world"
+
+
 def test_malformed_segments_are_rejected(fake_whisper, tmp_path):
     fake_whisper.next_segments = [FakeSegment(3.0, 1.0, "backwards")]
 

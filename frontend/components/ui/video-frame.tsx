@@ -25,6 +25,7 @@ export function VideoFrame({
   className = "",
   children,
   hoverPlay = false,
+  fit = "cover",
   until,
 }: {
   /** An owner-checked media URL (`videoContentUrl`, `clipContentUrl`, `editContentUrl`). */
@@ -38,6 +39,7 @@ export function VideoFrame({
   children?: ReactNode;
   /** Play (muted) while a mouse rests on the frame. */
   hoverPlay?: boolean;
+  fit?: "contain" | "cover";
   /** With `hoverPlay`: where the moment ends (it loops from `at`); the end of the video otherwise. */
   until?: number;
 }) {
@@ -102,7 +104,7 @@ export function VideoFrame({
           aria-hidden="true"
           tabIndex={-1}
           onLoadedData={() => setPainted(true)}
-          className={`relative size-full object-cover transition-opacity duration-300 ${painted ? "opacity-100" : "opacity-0"}`}
+          className={`relative size-full ${fit === "contain" ? "bg-[#090b12] object-contain" : "object-cover"} transition-opacity duration-300 ${painted ? "opacity-100" : "opacity-0"}`}
         />
       ) : null}
       {/* A soft floor so overlay text stays readable on any frame. */}

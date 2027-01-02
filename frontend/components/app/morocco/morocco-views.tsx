@@ -2,6 +2,7 @@
 
 import {
   ArrowRight,
+  ChevronDown,
   Globe,
   ImageIcon,
   Languages,
@@ -21,6 +22,7 @@ import { ErrorState } from "@/components/app/states";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useMessages } from "@/components/i18n/i18n-provider";
 import { ButtonLink } from "@/components/ui/button-link";
+import { Menu } from "@/components/ui/menu";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { inputClasses } from "@/components/ui/input-styles";
@@ -52,7 +54,7 @@ const loadFormats = () => listTemplateStarters("ma");
 
 /** Global or Morocco Mode: saves the creator's default market for new projects (it never changes
  * existing projects or Shorts) and opens that mode. Morocco Mode always includes Global. */
-export function ModeSwitch({ current }: { current: "global" | "morocco" }) {
+export function ModeSwitch({ current, compact = false }: { current: "global" | "morocco"; compact?: boolean }) {
   const m = useMessages();
   const words = m.morocco;
   const router = useRouter();
@@ -74,9 +76,38 @@ export function ModeSwitch({ current }: { current: "global" | "morocco" }) {
       setBusy(null);
     }
   }
+  if (compact) {
+    return (
+      <div className="min-w-0">
+        <Menu
+          label={words.modeSwitch.group}
+          namedByContent
+          triggerClassName="flex min-h-9 max-w-full items-center gap-2.5 rounded-control border border-border bg-transparent px-3 text-sm font-medium transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:min-h-11"
+          trigger={
+            <>
+              <Globe aria-hidden="true" className="size-[18px] shrink-0" />
+              <span className="truncate">
+                <span className="max-sm:hidden">{words.modes.global} / {words.modes.morocco}</span>
+                <span className="sm:hidden">{words.modes[saved]}</span>
+              </span>
+              <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+            </>
+          }
+          items={MODES.map((mode) => ({
+            label: words.modes[mode.key],
+            icon: mode.key === "global" ? Globe : Languages,
+            disabled: !!busy || (current === mode.key && saved === mode.key),
+            onSelect: () => void choose(mode),
+          }))}
+        />
+        <span className="sr-only" role="status">{words.modeSwitch.newProjects(defaultModeLabel(saved, words.modes))}</span>
+        {error ? <p role="alert" className="text-small text-danger">{error}</p> : null}
+      </div>
+    );
+  }
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <div role="group" aria-label={words.modeSwitch.group} className="inline-flex gap-1 rounded-block border border-border bg-surface/80 p-1">
+    <div className="flex flex-wrap items-center gap-3 max-sm:w-full max-sm:[&>div]:w-full max-sm:[&_button]:flex-1">
+      <div role="group" aria-label={words.modeSwitch.group} className="inline-flex max-w-full gap-1 rounded-block border border-border bg-surface/80 p-1" title={words.modeSwitch.newProjects(defaultModeLabel(saved, words.modes))}>
         {MODES.map((mode) => (
           <button
             key={mode.key}
@@ -84,7 +115,7 @@ export function ModeSwitch({ current }: { current: "global" | "morocco" }) {
             aria-pressed={current === mode.key}
             disabled={busy !== null}
             onClick={() => void choose(mode)}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-control px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait ${
+            className={`inline-flex items-center justify-center gap-2 rounded-control font-medium min-h-11 px-4 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait ${
               current === mode.key ? "bg-surface-3 text-foreground shadow-[inset_0_0_0_1px_var(--border-strong)]" : "text-muted hover:text-foreground"
             }`}
           >
