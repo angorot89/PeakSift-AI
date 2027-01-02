@@ -17,6 +17,19 @@ class SourceSummary(BaseModel):
     duration_seconds: float | None
 
 
+class RecordingRead(BaseModel):
+    """The current upload for a project, without the transcript or any storage details."""
+
+    project_id: uuid.UUID
+    project_name: str
+    video_id: uuid.UUID
+    filename: str
+    duration_seconds: float | None
+    video_status: str
+    transcript_status: str | None
+    speech: Literal["none", "short", "review", "available"] | None
+
+
 class TranscriptSummary(BaseModel):
     status: str
     progress_percent: int

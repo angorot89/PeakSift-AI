@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
 from app.models import Project
-from app.schemas.workspace import HomeRead, ProjectSummaryRead, RendersRead
+from app.schemas.workspace import HomeRead, ProjectSummaryRead, RecordingRead, RendersRead
 from app.services import workspace_summary as workspace
 
 router = APIRouter(tags=["workspace"])
@@ -21,6 +21,12 @@ router = APIRouter(tags=["workspace"])
 @router.get("/workspace/home", response_model=HomeRead)
 def workspace_home(current_user: CurrentUser, db: DbSession) -> dict:
     return workspace.home(db, current_user.id)
+
+
+@router.get("/workspace/recordings", response_model=list[RecordingRead])
+def workspace_recordings(current_user: CurrentUser, db: DbSession) -> list[dict]:
+    """Current source videos and their transcript availability for Find Clips."""
+    return workspace.recordings(db, current_user.id)
 
 
 @router.get("/workspace/renders", response_model=RendersRead)

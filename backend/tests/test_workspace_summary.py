@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import select
 
-from app.models import ClipCandidate, Project, PublishedContent, PublishJob, User
+from app.models import ClipCandidate, Project, PublishedContent, PublishJob, User, Video
 from app.services.performance.provenance import PROVENANCE_VERSION
 from tests.test_auto_edit_model import make_plan, ready
 from tests.test_clip_edit_api import ready_clip, sign_up
@@ -23,6 +23,75 @@ def me(db, email):
 def test_signed_out_is_refused(client):
     client.cookies.clear()
     assert client.get("/workspace/home").status_code == 401
+    assert client.get("/workspace/recordings").status_code == 401
+
+
+def test_recordings_only_returns_my_sources_and_no_transcript_text(client, db_session):
+    sign_up(client, "private@example.com")
+    ready_clip(db_session, "private@example.com")
+    client.cookies.clear()
+    sign_up(client, "finder@example.com")
+    create_project(client, "Still empty")
+    assert client.get("/workspace/recordings").json() == []
+    video = ready_clip(db_session, "finder@example.com")["clip"].video
+    assert client.get("/workspace/recordings").json() == [
+        {
+            "project_id": str(video.project_id),
+            "project_name": "Stream",
+            "video_id": str(video.id),
+            "filename": "s.mp4",
+            "duration_seconds": 60.0,
+            "video_status": "ready",
+            "transcript_status": "completed",
+            "speech": "short",
+        }
+    ]
+
+
+def test_recordings_do_not_search_silence_or_unfinished_transcripts(client, db_session):
+    sign_up(client, "quiet@example.com")
+    video = ready_clip(db_session, "quiet@example.com", transcript=False)["clip"].video
+    # Even with lines already saved, search must wait for transcription to finish.
+    (row,) = client.get("/workspace/recordings").json()
+    assert row["transcript_status"] == "transcribing" and row["speech"] is None
+    video.transcription.status = "completed"
+    video.transcription.segments[0].end_time = 25.0
+    db_session.commit()
+    (row,) = client.get("/workspace/recordings").json()
+    assert row["speech"] == "available"
+    video.transcription.full_text = "x" * 28 + " " + "x" * 30 + "\ufffd"
+    db_session.commit()
+    (row,) = client.get("/workspace/recordings").json()
+    assert row["speech"] == "review"
+    video.transcription.full_text = "x" * 28 + " real speech"
+    db_session.commit()
+    (row,) = client.get("/workspace/recordings").json()
+    assert row["speech"] == "available"
+    video.transcription.full_text = ""
+    video.transcription.segments.clear()
+    db_session.commit()
+    (row,) = client.get("/workspace/recordings").json()
+    assert row["transcript_status"] == "completed" and row["speech"] == "none"
+
+
+def test_recordings_use_the_latest_upload_even_when_it_is_not_ready(client, db_session):
+    sign_up(client, "new@example.com")
+    old = ready_clip(db_session, "new@example.com")["clip"].video
+    replacement = Video(
+        project=old.project,
+        original_filename="new.mp4",
+        storage_key=f"videos/{uuid.uuid4().hex}.mp4",
+        content_type="video/mp4",
+        file_size=42,
+        status="processing_metadata",
+        created_at=old.created_at + timedelta(seconds=1),
+    )
+    db_session.add(replacement)
+    db_session.commit()
+    (row,) = client.get("/workspace/recordings").json()
+    assert row["video_id"] == str(replacement.id)
+    assert row["transcript_status"] is None and row["speech"] is None
+    assert row["video_status"] == "processing_metadata"
 
 
 def test_an_empty_project_has_nothing_to_report(client, db_session):

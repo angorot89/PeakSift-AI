@@ -31,6 +31,8 @@ from app.models import (
     PublishedContent,
     PublishJob,
     Transcription,
+    TranscriptionStatus,
+    TranscriptSegment,
     Video,
 )
 from app.services.clip_edit.pipeline import is_stale
@@ -283,6 +285,71 @@ def project_summary(db: Session, project: Project) -> dict:
     summary["last_activity_at"] = max(a for a in activity if a is not None)
     summary["next_action"] = next_action(summary).read()
     return summary
+
+
+def recordings(db: Session, user_id: uuid.UUID) -> list[dict]:
+    """One small row per current source, including projects beyond Home's recent list.
+
+    Pick the upload before checking readiness, just as Source and Moments do. A pending
+    replacement must never silently fall back to the previous video's transcript.
+    """
+    latest = (
+        select(Video.id)
+        .where(Video.project_id == Project.id)
+        .order_by(Video.created_at.desc(), Video.id.desc())
+        .limit(1)
+        .correlate(Project)
+        .scalar_subquery()
+    )
+    # A playable match must be made of whole transcript lines. Long silent intros and
+    # outros cannot make a few seconds of speech into a minimum-length result.
+    span = (
+        select(func.max(TranscriptSegment.end_time) - func.min(TranscriptSegment.start_time))
+        .where(
+            TranscriptSegment.transcription_id == Transcription.id,
+            Transcription.status == TranscriptionStatus.COMPLETED,
+            func.trim(TranscriptSegment.text) != "",
+        )
+        .scalar_subquery()
+    )
+    # Some older silent uploads have a complete "transcript" made up of a single
+    # repeated character, sometimes ending in a Unicode replacement character. Flag
+    # only the whole-string case. Never mutate the transcript or discard mixed speech.
+    repeated = Transcription.full_text.regexp_match(r"^(\S)(\s*\1){15,}" + "\ufffd*$")
+    statement = (
+        select(
+            Project.id.label("project_id"),
+            Project.name.label("project_name"),
+            Video.id.label("video_id"),
+            Video.original_filename.label("filename"),
+            Video.duration_seconds,
+            Video.status.label("video_status"),
+            Transcription.status.label("transcript_status"),
+            span.label("span"),
+            repeated.label("repeated"),
+        )
+        .select_from(Project)
+        .join(Video, Video.id == latest)
+        .outerjoin(Transcription, Transcription.video_id == Video.id)
+        .where(Project.user_id == user_id)
+        .order_by(Video.created_at.desc(), Video.id.desc())
+    )
+    minimum = get_settings().clip_detection_min_clip_seconds
+    result = []
+    for row in db.execute(statement).mappings():
+        item = dict(row)
+        seconds = item.pop("span")
+        needs_review = item.pop("repeated")
+        item["speech"] = None
+        if row.transcript_status == TranscriptionStatus.COMPLETED:
+            if needs_review:
+                item["speech"] = "review"
+            elif seconds is None:
+                item["speech"] = "none"
+            else:
+                item["speech"] = "short" if seconds < minimum else "available"
+        result.append(item)
+    return result
 
 
 def home(db: Session, user_id: uuid.UUID) -> dict:
