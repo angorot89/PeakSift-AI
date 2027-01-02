@@ -4,7 +4,7 @@
 
 import { type CopilotPage, QUESTION_MAX, type QuestionWords, starters } from "./copilot-rules.ts";
 import { copilot as englishCopilot } from "./i18n/en/copilot.ts";
-import { type GlobalKey, GLOBAL_NAV, PROJECT_SECTIONS, projectHref, SETTINGS_NAV } from "./navigation.ts";
+import { type GlobalKey, FIND_CLIPS_HREF, GLOBAL_NAV, PROJECT_SECTIONS, projectHref, SETTINGS_NAV } from "./navigation.ts";
 
 export type CommandGroup = "Next step" | "This project" | "Go to" | "Projects" | "Ask PeakSift";
 
@@ -39,7 +39,7 @@ export type CommandWords = {
   nav: Record<GlobalKey, string>;
   menu: Pick<
     typeof englishCopilot.menu,
-    "sections" | "sectionKeywords" | "newProject" | "newProjectKeywords" | "nextKeywords" | "projectKeywords" | "groups"
+    "sections" | "sectionKeywords" | "findClips" | "newProject" | "newProjectKeywords" | "nextKeywords" | "projectKeywords" | "groups"
   >;
   questions: QuestionWords;
 };
@@ -92,6 +92,13 @@ export function buildCommands(source: CommandSource): Command[] {
     });
   }
   commands.push({
+    id: "go:finder",
+    group: "Go to",
+    label: words.menu.findClips,
+    keywords: group("Go to").trim(),
+    run: { kind: "navigate", href: FIND_CLIPS_HREF },
+  });
+  commands.push({
     id: "go:new",
     group: "Go to",
     label: words.menu.newProject,
@@ -131,6 +138,7 @@ function rank(command: Command, query: string, words: string[]): number | null {
   const label = fold(command.label);
   const rest = fold(`${command.hint ?? ""} ${command.keywords ?? ""} ${command.group}`);
   if (!words.every((word) => label.includes(word) || rest.includes(word))) return null;
+  if (command.group === "Go to" && label === query) return -1;
   if (label.startsWith(query)) return 0;
   if (label.split(/[\s—–·:-]+/).some((part) => part.startsWith(words[0]))) return 1;
   if (label.includes(query)) return 2;
@@ -158,7 +166,10 @@ export function filterCommands(commands: Command[], query: string): Command[] {
     // a suggested question typed out in full is the typed question
     .filter((command) => !(command.run.kind === "ask" && fold(command.run.question) === folded));
   const ask: Command = { id: "ask:typed", group: "Ask PeakSift", label: text, run: { kind: "ask", question: text } };
-  return looksLikeQuestion(text) || matches.length === 0 ? [ask, ...matches] : [...matches, ask];
+  // "Find clips" starts with a question verb, but Enter on the exact page name
+  // should open that page. A longer request still goes to Ask PeakSift first.
+  const destination = matches[0]?.group === "Go to" && fold(matches[0].label) === folded;
+  return !destination && (looksLikeQuestion(text) || !matches.length) ? [ask, ...matches] : [...matches, ask];
 }
 
 /** The commands by group, groups in order of their first command (order within kept). */

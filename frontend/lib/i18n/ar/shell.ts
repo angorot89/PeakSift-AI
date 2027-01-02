@@ -32,6 +32,7 @@ export const shell: Messages["shell"] = {
   loggingOut: "جارٍ تسجيل الخروج…",
   checkingSession: "جارٍ التحقق من جلستك…",
   tabTitles: {
+    "Find clips": "البحث عن مقاطع",
     "Short analytics": "إحصاءات المقطع القصير",
     "Analytics": "الإحصاءات",
     "Brand Studio": "استوديو العلامة",

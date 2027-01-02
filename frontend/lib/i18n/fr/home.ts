@@ -3,6 +3,21 @@ import type { Messages } from "../en/index.ts";
 export const home: Messages["home"] = {
   tones: { attention: "À vérifier : ", action: "Prêt pour vous : ", waiting: "En cours : ", done: "Terminé : " },
   create: { title: "Qu’allez-vous clipper aujourd’hui ?", newEmpty: "Nouveau projet vide", findClips: "Trouver des clips dans une vidéo" },
+  finder: {
+    intro: "Choisissez une vidéo pour rechercher des mots dans sa transcription et revoir les passages correspondants.",
+    filter: "Rechercher un projet ou un fichier",
+    all: "Toutes les vidéos",
+    ready: "Prêtes à explorer",
+    change: "Changer de vidéo",
+    review: "Vérifier la transcription",
+    spoken: "Dans cette transcription",
+    short: "Pas assez de paroles pour un clip",
+    noResults: "Aucune vidéo ne correspond",
+    tryAgain: "Essayez un autre nom ou effacez les filtres.",
+    reset: "Effacer les filtres",
+    more: "Afficher plus de vidéos",
+    unavailable: "Cette vidéo n’est plus disponible pour la recherche.",
+  },
   tools: {
     title: "Outils",
     findClips: { title: "Trouver des clips", text: "Demandez un moment avec vos propres mots" },

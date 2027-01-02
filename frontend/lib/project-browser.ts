@@ -1,6 +1,6 @@
 export type ProjectSort = "newest" | "oldest" | "name";
 
-function normalize(value: string) {
+export function normalize(value: string) {
   // Fold accents and Arabic vocalization without stripping non-Latin text.
   return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 }

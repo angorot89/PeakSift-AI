@@ -32,6 +32,9 @@ export type FindClipsResponse = {
 
 const base = (projectId: string, videoId: string) => `/projects/${projectId}/videos/${videoId}/find-clips`;
 
+export const getSearchWords = (projectId: string, videoId: string) =>
+  apiFetch<string[]>(`${base(projectId, videoId)}/words`);
+
 export type SearchPage = { offset: number; chronological: boolean; terms: string[] };
 
 export const findClips = (

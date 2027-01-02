@@ -29,6 +29,7 @@ import { FrameTag, VideoFrame } from "@/components/ui/video-frame";
 import { EmailStatus } from "@/components/auth/email-status";
 import { editContentUrl } from "@/lib/edits";
 import { formatDuration } from "@/lib/format";
+import { FIND_CLIPS_HREF } from "@/lib/navigation";
 import { useApi } from "@/lib/use-api";
 import { shortHref, statusLabel } from "@/lib/shorts";
 import { useStoredFlag } from "@/lib/use-stored-flag";
@@ -40,7 +41,7 @@ import {
   versionTag,
 } from "@/lib/workspace";
 
-function CreateBox({ momentsHref }: { momentsHref: string | null }) {
+function CreateBox() {
   const words = useMessages().shell;
   return (
     <div className="gallery-start">
@@ -48,7 +49,7 @@ function CreateBox({ momentsHref }: { momentsHref: string | null }) {
         <span className="text-xl font-bold tracking-tight sm:text-2xl">{words.nav.home}</span>
         <ModeSwitch current="global" compact />
       </div>
-      <QuickStart momentsHref={momentsHref ?? "/projects"} />
+      <QuickStart />
     </div>
   );
 }
@@ -59,7 +60,7 @@ type Tool = { title: string; text: string; href: string; icon: LucideIcon; tint:
 function Tools({ momentsHref }: { momentsHref: string | null }) {
   const words = useMessages().home.tools;
   const tools: Tool[] = [
-    { ...words.findClips, href: momentsHref ?? "/projects", icon: Search, tint: "bg-accent/20 text-accent-soft" },
+    { ...words.findClips, href: FIND_CLIPS_HREF, icon: Search, tint: "bg-accent/20 text-accent-soft" },
     { ...words.autoEdit, href: momentsHref ?? "/projects", icon: Wand2, tint: "bg-violet/20 text-violet-200" },
     { ...words.shorts, href: "/shorts", icon: Smartphone, tint: "bg-success/20 text-emerald-200" },
     { ...words.schedule, href: "/schedule", icon: CalendarClock, tint: "bg-warning/20 text-amber-200" },
@@ -103,7 +104,7 @@ function Welcome() {
   ];
   return (
     <div className="space-y-6">
-      <CreateBox momentsHref={null} />
+      <CreateBox />
       <section aria-labelledby="how-heading">
         <h2 id="how-heading" className="mb-4 text-section">
           {words.howTitle}
@@ -245,12 +246,12 @@ function Returning({ home }: { home: Home }) {
   // Keep the server's priorities, including work on projects older than the recent list.
   const priority = new Set(home.continue_items.map((item) => item.project_id));
   const others = home.projects.filter((project) => !priority.has(project.id));
-  // Find Clips and Auto Edit start from a project's moments: the most recent project with a video.
+  // Auto Edit starts in the most recent project with a video.
   const withSource = home.projects.find((p) => p.source);
   const momentsHref = withSource ? `/projects/${withSource.id}/clips` : null;
   return (
     <div>
-      <CreateBox momentsHref={momentsHref} />
+      <CreateBox />
 
       <GettingStarted home={home} />
 

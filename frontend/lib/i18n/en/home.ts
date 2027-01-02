@@ -2,6 +2,21 @@
 export const home = {
   tones: { attention: "Needs attention: ", action: "Ready for you: ", waiting: "In progress: ", done: "Done: " },
   create: { title: "What will you clip today?", newEmpty: "New empty project", findClips: "Find clips in a video" },
+  finder: {
+    intro: "Choose a video to search its transcript and preview matching moments.",
+    filter: "Search by project or file name",
+    all: "All videos",
+    ready: "Ready to search",
+    change: "Choose another video",
+    review: "Check transcript",
+    spoken: "From this transcript",
+    short: "Too little speech for a clip",
+    noResults: "No matching videos",
+    tryAgain: "Try another name or clear the filters.",
+    reset: "Clear filters",
+    more: "Show more videos",
+    unavailable: "This recording is no longer available to search.",
+  },
   tools: {
     title: "Tools",
     findClips: { title: "Find Clips", text: "Ask for a moment in your own words" },

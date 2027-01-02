@@ -15,6 +15,7 @@ import { WorkingState } from "@/components/ui/progress";
 import { useToast } from "@/components/ui/toast";
 import { ApiError, errorMessage } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
+import { FIND_CLIPS_HREF } from "@/lib/navigation";
 import { QUICK_START_NAME_MAX, nameFromFile, quickStartNotice } from "@/lib/quick-start";
 import { ACCEPT_ATTRIBUTE, hasAcceptedExtension, quickStart } from "@/lib/videos";
 
@@ -41,11 +42,9 @@ export function fileProblem(file: File): "type" | "empty" | null {
 export function QuickStart({
   market,
   className = "",
-  momentsHref,
 }: {
   market?: string;
   className?: string;
-  momentsHref: string;
 }) {
   const m = useMessages();
   const words = m.home.quickStart;
@@ -146,7 +145,7 @@ export function QuickStart({
               </span>
             </label>
             <span id={`${inputId}-hint`} className="sr-only">{words.dragHere} · {upload.accepted}</span>
-            <Link href={momentsHref} className="gallery-action gallery-find focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
+            <Link href={FIND_CLIPS_HREF} className="gallery-action gallery-find focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
               <Scissors aria-hidden="true" />
               {m.project.findClips.title}
             </Link>

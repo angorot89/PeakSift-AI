@@ -2,7 +2,7 @@
 
 import { Bookmark, Check, ChevronLeft, ChevronRight, Clock3, Search, Sparkles, Wand2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { FoundMoment } from "@/components/app/found-moment";
 import { useMessages } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,10 @@ type Props = {
   projectId: string;
   videoId: string;
   /** A found span became a saved moment: the moments below should reload. */
-  onKept: () => void;
+  onKept?: () => void;
+  /** The workspace finder pairs the form with a preview and the video's own words. */
+  shortcuts?: string[];
+  children?: ReactNode;
 };
 
 const spanKey = (found: FoundClip) => `${found.start}-${found.end}`;
@@ -33,7 +36,7 @@ const spanKey = (found: FoundClip) => `${found.start}-${found.end}`;
  * lines of the creator's own transcript, never a guess. Keeping a result makes it a saved
  * moment, so it flows into clips, Auto Edit and the editor like any other.
  */
-export function FindClips({ projectId, videoId, onKept }: Props) {
+export function FindClips({ projectId, videoId, onKept, shortcuts, children }: Props) {
   const messages = useMessages();
   const m = messages.project;
   const words = m.findClips;
@@ -56,6 +59,10 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
   const kept = found && (found.candidate_id !== null || keptNow.has(spanKey(found)));
   const pages = response && resultPages(response);
   const busy = paging || searching || !!action;
+  const showPreview = !!children && !response && !searching;
+  const examples = shortcuts ?? words.examples;
+
+  useEffect(() => () => request.current?.abort(), []);
 
   function editQuery(value: string) {
     setQuery(value);
@@ -116,7 +123,7 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
       // Both endpoints are idempotent. Keep succeeds independently if the renderer is offline.
       const candidate = await keepFoundClip(projectId, videoId, response.query, found);
       setKeptNow((previous) => new Set(previous).add(key));
-      if (!kept) onKept();
+      if (!kept) onKept?.();
       if (intent === "keep") {
         toast(words.keptToast);
       } else {
@@ -136,79 +143,87 @@ export function FindClips({ projectId, videoId, onKept }: Props) {
     <section
       id="find-clips"
       aria-labelledby="find-clips-heading"
-      className="scroll-mt-24 rounded-card border border-accent/25 bg-linear-to-br from-accent/10 via-surface to-surface p-3 shadow-card sm:p-4"
+      className={shortcuts ? "scroll-mt-24 border-t border-border pt-5" : "scroll-mt-24 rounded-card border border-accent/25 bg-linear-to-br from-accent/10 via-surface to-surface p-3 shadow-card sm:p-4"}
     >
-      <h2 id="find-clips-heading" className="sr-only">{words.title}</h2>
-      <p id="find-clips-description" className="sr-only">{words.description}</p>
-      <form onSubmit={submit} role="search" className="flex items-center gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control border border-border-strong bg-background ps-3 pe-1 focus-within:border-accent/60 focus-within:ring-2 focus-within:ring-accent/40">
-          <Sparkles aria-hidden="true" className="size-4 shrink-0 text-accent-soft" />
-          <label htmlFor={inputId} className="sr-only">{words.label}</label>
-          <input
-            ref={input}
-            id={inputId}
-            readOnly={!!action}
-            type="search"
-            dir="auto"
-            autoComplete="off"
-            enterKeyHint="search"
-            maxLength={FIND_CLIPS_QUERY_MAX}
-            placeholder={words.placeholder}
-            aria-describedby="find-clips-description"
-            value={query}
-            onChange={(event) => editQuery(event.target.value)}
-            className="h-10 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-subtle pointer-coarse:h-11 [&::-webkit-search-cancel-button]:hidden"
-          />
-          {query ? (
-            <IconButton
-              size="sm"
-              disabled={!!action}
-              aria-label={messages.home.projects.clear}
-              onClick={() => { editQuery(""); input.current?.focus(); }}
-            >
-              <X aria-hidden="true" />
-            </IconButton>
-          ) : null}
-        </div>
-        <Button type="submit" className="min-w-11 max-sm:px-3" disabled={!canSearch(query) || busy}>
-          {searching ? <Spinner /> : <Search aria-hidden="true" />}
-          <span className="max-sm:sr-only">{searching ? words.searching : words.title}</span>
-        </Button>
-      </form>
+      <div className={showPreview ? "grid min-w-0 items-center gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-8" : ""}>
+        <div className="min-w-0">
+          <h2 id="find-clips-heading" className={showPreview ? "mb-4 text-3xl font-extrabold tracking-tight sm:text-4xl" : "sr-only"}>{words.title}</h2>
+          <p id="find-clips-description" className="sr-only">{words.description}</p>
+          <form onSubmit={submit} role="search" className="@container flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control border border-border-strong bg-surface ps-3 pe-1 focus-within:border-accent/60 focus-within:ring-2 focus-within:ring-accent/40">
+              <Sparkles aria-hidden="true" className="size-4 shrink-0 text-accent-soft" />
+              <label htmlFor={inputId} className="sr-only">{words.label}</label>
+              <input
+                ref={input}
+                id={inputId}
+                readOnly={!!action}
+                type="search"
+                dir="auto"
+                autoComplete="off"
+                enterKeyHint="search"
+                maxLength={FIND_CLIPS_QUERY_MAX}
+                placeholder={words.placeholder}
+                aria-describedby="find-clips-description"
+                value={query}
+                onChange={(event) => editQuery(event.target.value)}
+                className="h-10 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-subtle pointer-coarse:h-11 [&::-webkit-search-cancel-button]:hidden"
+              />
+              {query ? (
+                <IconButton
+                  size="sm"
+                  disabled={!!action}
+                  aria-label={messages.home.projects.clear}
+                  onClick={() => { editQuery(""); input.current?.focus(); }}
+                >
+                  <X aria-hidden="true" />
+                </IconButton>
+              ) : null}
+            </div>
+            <Button type="submit" className="min-w-11 @max-[26rem]:px-3" disabled={!canSearch(query) || busy}>
+              {searching ? <Spinner /> : <Search aria-hidden="true" />}
+              <span className="@max-[26rem]:sr-only">{searching ? words.searching : words.title}</span>
+            </Button>
+          </form>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <label className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-2 text-xs text-muted pointer-coarse:min-h-11">
-          <input
-            type="checkbox"
-            checked={related}
-            disabled={busy}
-            onChange={(event) => {
-              setRelated(event.target.checked);
-              setResponse(null);
-              setError(null);
-            }}
-            className="size-4 accent-[var(--accent)]"
-          />
-          {words.includeRelated}
-        </label>
-        {!response && !searching ? (
-          <div className="hidden min-w-0 flex-1 items-center gap-1.5 overflow-x-auto p-1 [scrollbar-width:none] sm:order-first sm:flex">
-            <span className="me-1 shrink-0 text-xs text-subtle">{words.try}</span>
-            {words.examples.map((example) => (
-              <button
-                key={example}
-                type="button"
-                onClick={() => {
-                  setQuery(example);
-                  void run(example);
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <label className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-2 text-xs text-muted pointer-coarse:min-h-11">
+              <input
+                type="checkbox"
+                checked={related}
+                disabled={busy}
+                onChange={(event) => {
+                  setRelated(event.target.checked);
+                  setResponse(null);
+                  setError(null);
                 }}
-                className="min-h-8 shrink-0 rounded-full border border-border bg-background/40 px-2.5 text-xs text-muted transition-colors hover:border-accent/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-coarse:min-h-11"
-              >
-                {example}
-              </button>
-            ))}
+                className="size-4 accent-[var(--accent)]"
+              />
+              {words.includeRelated}
+            </label>
+            {!response && !searching && examples.length > 0 ? (
+              <div className={shortcuts ? "mt-3 flex w-full flex-wrap items-center gap-2" : "hidden min-w-0 flex-1 items-center gap-1.5 overflow-x-auto p-1 [scrollbar-width:none] sm:order-first sm:flex"}>
+                <span className={shortcuts ? "w-full text-sm font-semibold" : "me-1 shrink-0 text-xs text-subtle"}>
+                  {shortcuts ? messages.home.finder.spoken : words.try}
+                </span>
+                {examples.map((example) => (
+                  <button
+                    key={example}
+                    type="button"
+                    onClick={() => {
+                      setQuery(example);
+                      void run(example);
+                    }}
+                    dir="auto"
+                    className="min-h-8 max-w-full shrink-0 truncate rounded-full border border-border-strong bg-surface px-3 text-small text-muted transition-colors hover:border-accent/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-coarse:min-h-11"
+                  >
+                    {example}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
-        ) : null}
+        </div>
+        {showPreview ? <div className="min-w-0 lg:order-first">{children}</div> : null}
       </div>
 
       {error ? (

@@ -77,6 +77,7 @@ export const copilot = {
     sectionKeywords: { clips: "moments shorts", assets: "visuals b-roll images library", source: "video transcript upload" } as Partial<
       Record<"overview" | "source" | "clips" | "assets" | "analytics", string>
     >,
+    findClips: "Find clips",
     newProject: "New project",
     newProjectKeywords: "create upload add",
     nextKeywords: "next continue",

@@ -15,6 +15,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
+  Scissors,
   Settings,
   Smartphone,
   Plus,
@@ -36,7 +37,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { IconButton } from "@/components/ui/icon-button";
 import { Menu } from "@/components/ui/menu";
 import { isCommandShortcut } from "@/lib/command-menu";
-import { activeGlobal, GLOBAL_NAV, projectLocation, SETTINGS_NAV, type GlobalKey } from "@/lib/navigation";
+import { activeGlobal, FIND_CLIPS_HREF, GLOBAL_NAV, projectLocation, SETTINGS_NAV, type GlobalKey } from "@/lib/navigation";
 import { listProjects, type Project } from "@/lib/projects";
 import { useStoredFlag } from "@/lib/use-stored-flag";
 
@@ -120,7 +121,7 @@ function AskButton({ onNavigate }: { onNavigate?: () => void }) {
 
 function CreateNew({ onNavigate }: { onNavigate?: () => void }) {
   const router = useRouter();
-  const words = useMessages().shell;
+  const { shell: words, project } = useMessages();
   const go = (href: string) => {
     onNavigate?.();
     router.push(href);
@@ -134,6 +135,7 @@ function CreateNew({ onNavigate }: { onNavigate?: () => void }) {
       trigger={<Plus className="size-5" aria-hidden="true" />}
       items={[
         { label: words.uploadVideo, icon: Upload, onSelect: () => go("/home#start") },
+        { label: project.findClips.title, icon: Scissors, onSelect: () => go(FIND_CLIPS_HREF) },
         { label: words.newEmptyProject, icon: FolderPlus, onSelect: () => go("/projects/new") },
         { label: words.createShort, icon: Smartphone, onSelect: () => go("/shorts") },
       ]}

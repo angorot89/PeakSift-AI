@@ -63,7 +63,7 @@ export function FoundMoment({ found, videoId }: { found: FoundClip; videoId: str
         <span dir="auto" className="min-w-0 break-words text-muted">{summary}</span>
       </div>
       <div className="grid min-w-0 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <div ref={setStage} className="flex min-w-0 flex-col justify-center bg-black fullscreen:h-full">
+        <div ref={setStage} className="theme-dark flex min-w-0 flex-col justify-center bg-black fullscreen:h-full">
           {failed ? (
             <p className="p-6 text-center text-sm text-muted" role="alert">{words.previewFailed}</p>
           ) : (
